@@ -315,7 +315,7 @@ export function soloScorecard(game, human, round, navigation, currentCell) {
     sum('Round total',c => c.total.grand) + sum('Running total',c => c.running,'grand-total') + '</tbody>';
   return '<section class="panel card-panel solo-scorecards"><h2>Table scorecards</h2><div class="controls">' +
     '<strong>Round ' + round + ' of ' + game.max_rounds + '</strong>' + navigation + '</div>' +
-    (currentCell ? '<p class="choice-key">Choose a score in your column, then confirm. <b>★</b> Highest score including bonuses.</p>' : '') +
+    (currentCell ? '<p class="choice-key">Tap a score to lock it in 3 seconds. Tap again to cancel. <b>★</b> Highest score including bonuses.</p>' : '') +
     scrollTable('Table scorecards, round ' + round,table,'solo-score-table') + '</section>';
 }
 

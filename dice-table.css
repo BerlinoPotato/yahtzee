@@ -296,3 +296,22 @@ button.dice-tap[aria-pressed="true"]:hover { background: transparent; }
     clip-path: none;
   }
 }
+
+@media (max-width:720px) {
+  [data-player-rail] .dice-table { position:relative; }
+  [data-player-rail] .dice-play-area { display:grid; grid-template:"tray right" auto / minmax(0,1fr) clamp(56px,16vw,76px); align-items:stretch; gap:5px; padding:5px; border-bottom:3px solid #986a40; background:radial-gradient(ellipse at 30% 0%,#356b49,#1d4b39 75%); }
+  [data-player-rail] .dice-throw-left, [data-player-rail] .dice-roll-count { display:none; }
+  [data-player-rail] .dice-throw-right { width:100%; height:100%; min-height:64px; gap:3px; background:#f7ce71; color:#302c18; border:1px solid #f8dfa0; }
+  [data-player-rail] .dice-throw-right:disabled { background:#dcc590; color:#51442c; }
+  [data-player-rail] .dice-throw-right > span { display:none; }
+  [data-player-rail] .rail-rolls { display:block; font-size:.7rem; font-weight:650; }
+  [data-player-rail] .dice-tray { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); align-items:center; height:74px; border:0; border-radius:0; background:transparent; box-shadow:none; }
+  [data-player-rail] :is(.dice-canvas,.dice-divider,.dice-held-label,.dice-roll-status) { visibility:hidden; }
+  [data-player-rail] .dice-tap:not([hidden]) { display:grid; place-items:center; grid-template-columns:minmax(0,1fr); position:relative; inset:auto; transform:none !important; width:100%; height:64px; padding:1px; }
+  [data-player-rail] .dice-tap .dice-fallback-face { display:grid; width:min(100%,var(--face-size,38px)); }
+  [data-player-rail] .dice-held-check { bottom:5px; right:0; }
+  [data-player-rail] .dice-settings { position:absolute; margin:0; right:0; top:0; width:0; z-index:4; }
+  [data-player-rail] .dice-settings summary { position:absolute; right:3px; bottom:3px; height:36px; min-height:36px; font-size:0; gap:0; padding-inline:10px; color:white; }
+  [data-player-rail] .dice-settings[open] summary { color:#174a33; }
+  [data-player-rail] .dice-audio { position:absolute; top:0; right:4px; width:min(300px,90vw); background:white; padding:.5rem; border:1px solid #abc2b4; border-radius:.5rem; color:#193e31; z-index:1; }
+}

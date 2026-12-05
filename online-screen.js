@@ -49,10 +49,11 @@ function patchGameChildren(parent, template) {
 
 export function mountOnline(root, route, endpoint) {
   const events = new AbortController();
+  const railMedia = window.matchMedia('(max-width:720px)');
   const historyOnly = !endpoint && route.kind === 'main';
   const service = endpoint || historyOnly ? new OnlineService(route,endpoint) : null;
   const s = {
-    route, game:null, role:'main', slot:null, historyOnly, unavailable:!service, online:false, connection:service ? 'Connecting' : 'Unavailable',
+    route, mobileRail:railMedia.matches, game:null, role:'main', slot:null, historyOnly, unavailable:!service, online:false, connection:service ? 'Connecting' : 'Unavailable',
     busy:false, pending:null, rolling:false, form:{gameName:'',rounds:13,timerSeconds:60,timeoutPolicy:'warning',rollDurationMs:5000,playerName:''},
     tab:'main', links:{}, notice:'', now:Date.now(), offset:0
   };
@@ -482,6 +483,7 @@ export function mountOnline(root, route, endpoint) {
     else if (action === 'extend') act(action,{seconds:30});
     else play(action,id);
   });
+  on(railMedia,'change',() => { s.mobileRail = railMedia.matches; draw(); });
   on(document,'visibilitychange',() => {
     if (document.hidden) { cancelScore(); service?.stopWatching(); s.online = false; silentSnapshot = true; clearConfirmation(); }
     else refresh();

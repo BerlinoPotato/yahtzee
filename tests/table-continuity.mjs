@@ -33,11 +33,25 @@ try {
   await desktop.getByRole('heading',{name:'Your turn',exact:true}).waitFor();
   const tray=phone.locator('.dice-tray');
   await tray.waitFor();
+  const rail=phone.locator('.dice-throw-right');
+  await phone.locator('.solo-scorecards').scrollIntoViewIfNeeded();
+  await phone.evaluate(()=>scrollTo(0, document.body.scrollHeight));
+  const bounds=await phone.evaluate(()=>{
+    const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+    const area=rect('.dice-play-area'), dice=rect('.dice-tray'), roll=rect('.dice-throw-right');
+    return {pinned:Math.abs(rect('.online-turn').top)<2, inside:roll.right<=area.right && roll.left>=dice.right-1,
+      tall:roll.height>=dice.height-2, leftVisible:rect('.dice-throw-left').width>0};
+  });
+  assert.deepEqual(bounds,{pinned:true,inside:true,tall:true,leftVisible:false});
+  await phone.locator('.rail-scores summary').click();
+  await phone.locator('.rail-scores .online-runners').waitFor();
+  await phone.locator('.rail-scores summary').click();
+  await phone.evaluate(()=>scrollTo(0,180));
   await phone.evaluate(()=>{
     const tray=document.querySelector('.dice-tray');
     window.trayProbe={removed:false,min:Infinity,max:-Infinity};
     const sample=()=>{
-      const y=tray.getBoundingClientRect().top+scrollY;
+      const y=tray.getBoundingClientRect().top-tray.closest(".online-turn").getBoundingClientRect().top;
       window.trayProbe.min=Math.min(window.trayProbe.min,y);
       window.trayProbe.max=Math.max(window.trayProbe.max,y);
       requestAnimationFrame(sample);
@@ -47,10 +61,16 @@ try {
       if(events.some(e=>Array.from(e.removedNodes).some(el=>el===tray || el.contains?.(tray)))) window.trayProbe.removed=true;
     }).observe(document.querySelector('#app'),{subtree:true,childList:true});
   });
-  await phone.locator('[data-dice-action="roll"]').click();
+  const settings = phone.locator('.dice-settings');
+  await settings.locator('summary').click();
+  await settings.getByRole('button',{name:'XL',exact:true}).click();
+  await settings.locator('summary').click();
+  await rail.click();
   const choice=phone.locator('[data-rank="best"] [data-online="select"]:enabled').first();
   await choice.waitFor();
   const first=phone.locator('[data-dice-index="0"]');
+  const pip=first.locator('.is-pip').first();
+  assert.ok((await pip.boundingBox()).width>=3,'die pips visible at phone width');
   await first.click();
   await desktop.locator('[data-dice-index="0"][data-dice-held="true"]').waitFor();
   assert.equal(await desktop.locator('[data-dice-index="0"]').getAttribute('data-dice-face'),await first.getAttribute('data-dice-face'));

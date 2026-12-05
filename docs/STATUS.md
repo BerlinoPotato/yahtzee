@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## Mobile right rail, 0.7.3
+
+The selected Right rail layout applies to active Online and Solo player tables at widths up to 720px. Five dice stay in one row with Roll beside them. The sticky turn bar contains Scores and Settings. Playwright verified phone and desktop geometry, scorecard access while pinned, held-die continuity between independent sessions, size selection, and timed scoring. The local unit suite passed 126 tests. Production rollout tracked separately.
+
 ## Mobile table previews
 
 Five standalone HTML layouts compare sticky dice trays and in-felt Roll buttons. Each places the scorecard immediately below the felt and hides score badges behind Scores. Isolated Playwright verified all five at 320, 390 and 1100 pixels, including pinned geometry, zero gap to the scorecard, holds, rerolls, score disclosure, and cancellation. Prototype choices are stored on the reviewing device. Live game data and rules are separate.

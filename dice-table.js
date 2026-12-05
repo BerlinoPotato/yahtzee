@@ -17,7 +17,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
   const sizes = { M: 1, L: 1.22, XL: 1.45 };
   const rollButton = (side, action, label) =>
     '<button class="primary dice-throw dice-throw-' + side + '" type="button" data-dice-action="' +
-    action + '" aria-label="' + label + '"><span aria-hidden="true">&#x2684;</span>Roll</button>';
+    action + '" aria-label="' + label + '"><span aria-hidden="true">&#x2684;</span>Roll<small class="rail-rolls"></small></button>';
   root.innerHTML = '<div class="dice-play-area">' + rollButton('left', 'roll-left', 'Roll dice (left)') +
     '<div class="dice-tray" data-dice-scene="flat">' +
     '<span class="dice-held-label">Held dice</span><div class="dice-divider" aria-hidden="true"></div>' +
@@ -113,6 +113,10 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
     const summary = Number.isInteger(rollsRemaining)
       ? count + (model?.dice.length ? ' to reroll' : ' dice') + ' · ' + rollsRemaining +
         (rollsRemaining === 1 ? ' roll left' : ' rolls left') : '';
+    const remaining = Number.isInteger(rollsRemaining) ? rollsRemaining + ' left' : '';
+    for (const label of root.querySelectorAll('.rail-rolls')) {
+      if (label.textContent !== remaining) label.textContent = remaining;
+    }
     if (rollCount.textContent !== summary) rollCount.textContent = summary;
     for (const target of targets) target.disabled = rolling || !canHold || target.hidden;
   }
