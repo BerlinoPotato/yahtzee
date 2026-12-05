@@ -17,6 +17,29 @@ function humanScore(record, category, now) {
   return human(record, 'confirm', now + 900);
 }
 
+test('signed-in and invited solo humans can advance after the last robot finishes the round', () => {
+  for (const invited of [false, true]) {
+    const fields = { rounds: 2, roundPodium: true };
+    const uid = invited ? 'visitor' : 'sam';
+    let room = invited
+      ? transition(null, 'admin', create({ ...fields, playerUid: uid }), at(), true).record
+      : start(fields);
+    for (let category = 0; category < 13; category++) {
+      for (const action of ['roll', 'select', 'confirm']) {
+        const cmd = request(action, { category, version: room.public.version, turnId: room.public.turn.id });
+        room = transition(room, uid, cmd, at(room.public.updatedAt + 1000), false, !invited).record;
+      }
+      while (room.public.turn?.slot === '1') room = elapse(room, at(room.nextDeadlineAt));
+    }
+    assert.equal(room.public.status, 'intermission');
+    assert.equal(room.nextDeadlineAt, 0);
+    const cmd = request('next-round', { version: room.public.version });
+    assert.throws(() => transition(room, 'other', cmd, at(), false, true), status(403));
+    room = transition(room, uid, cmd, at(room.public.updatedAt + 1000), false, !invited).record;
+    assert.equal(room.public.turn.id, '2:1:0');
+  }
+});
+
 test('signed-in and invited solo humans can edit their robot profiles', () => {
   const invited = transition(null, 'admin', create({playerUid:'visitor'}), at(), true).record;
   for (const [room, uid, approved] of [[start(), 'sam', true], [invited, 'visitor', false]]) {

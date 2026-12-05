@@ -196,11 +196,12 @@ try {
   assert.equal(await a.locator('input[data-category]:enabled').count(), 0);
   const publicMarkup = await main.locator('body').innerHTML();
   for (const secret of [host, alice.secret, bob.secret]) assert.ok(!publicMarkup.includes(secret));
+  await main.locator('.round-podium [data-podium-action="dismiss"]').click();
   await action(main,'tab').filter({hasText:name}).first().click();
   await inspectMatrix(main);
   assert.equal(await main.locator('b').filter({hasText:/^Alice$/}).count(), 0);
   await setHidden(a, true);
-  await submit(admin, 'advance').click();
+  await admin.locator('.round-podium [data-podium-action="continue"]').click();
   await admin.getByRole('button', { name: 'Open round 3', exact: true }).waitFor();
   assert.equal((await readGame(id)).meta.round, 2);
   assert.equal(await a.locator('input[data-category]').count(), 0, 'hidden player does not reload the scorecard');
@@ -213,6 +214,7 @@ try {
   for (const [rounds, size] of [[6,2],[10,3],[13,4]]) {
     const fixture = await completedGame(rounds, size);
     await main.goto(site + '#main/' + fixture.game.id);
+    await main.locator('.round-podium [data-podium-action="dismiss"]').click();
     const total = main.locator('output[aria-label="Final score"]').first();
     await total.waitFor();
     if (rounds === 13) {

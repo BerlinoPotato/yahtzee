@@ -1,6 +1,8 @@
 import {escape} from './js/html.js';
 import {scoreOptions, scoreTotals as totals, scoresForRound, gameTotals} from './js/dice-scoring.mjs';
 import {avatarMarkup, profileEditor} from './profile.js';
+import {physicalRoundResult} from './firebase-model.js';
+import {roundPodium} from './podium.js';
 
 export const CATEGORIES = [
   { label: 'Ones', dice: [1], rule: 'Sum of ones', max: 5 },
@@ -461,9 +463,14 @@ export function render(model) {
     return masthead('Yahtzee Live') + feedback(model) + '<section class="panel"><h2>Open game</h2>' +
       button('Retry', 'retry', { disabled: model.busy }) + '</section>';
   }
-  if (route.kind === 'admin') return showAdmin(model, data.game, data.players);
-  if (route.kind === 'play') return showPlay(model, data.game, data.player);
-  return showMain(model, data.game, data.players);
+  const page = route.kind === 'admin' ? showAdmin(model,data.game,data.players) :
+    route.kind === 'play' ? showPlay(model,data.game,data.player) : showMain(model,data.game,data.players);
+  if (model.connection !== 'Live') return page;
+  const result = route.kind === 'play' ? data.roundResult : physicalRoundResult(data.game,data.players);
+  if (!result) return page;
+  const reopen = '<button type="button" data-podium-action="reopen">View round ' + result.round + ' results</button>';
+  return page + (model.dismissedPodium === data.game.round ? reopen :
+    roundPodium({...result,canContinue:route.kind === 'admin' && !model.busy}));
 }
 
 export { escape, masthead, scorecard, standings, totals };

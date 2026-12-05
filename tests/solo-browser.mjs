@@ -159,6 +159,7 @@ try {
   await player.goto(original);
   await humanTurn(player).waitFor();
   for (let i = 1; i < 13; i++) await lockScore(player);
+  await player.locator('[data-podium-action="dismiss"]').click();
   await player.getByRole('heading', { name: 'Game complete' }).waitFor();
   assert.deepEqual(errors, []);
   console.log('PASS Solo browser: approval and revocation, repeat games, independent invitation, visible robot turn, saved scores after refresh, held die, one-robot full round and three-robot rotation.');

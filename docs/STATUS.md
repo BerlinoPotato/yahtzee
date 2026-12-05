@@ -1,8 +1,12 @@
 # Yahtzee Live status
 
+## Round podium, 0.9.0
+
+December 5, 23:35 Bangkok. Verified round-only totals, bonuses, tied winners, optional photos, local dismissal and reopening. New Online and Solo games pause at intermission; existing rooms retain their original progression. The Physical host uses the existing round advance and final Finish game action. Legacy private Physical links without access to the roster have only their own card. The full unit run passed 141 checks; the final podium and Online view tests passed 22 checks. Isolated Playwright exercised two concurrent Firebase emulator sessions in both Online Solo and Physical, including dismissal, authorized continuation, persistence and live updates. Before deployment Render reported 0.8.0. Pending production checks are the Pages publish and Render 0.9.0 health capability.
+
 ## Consistent 3D dice, 0.8.1
 
-December 5, 23:23 Bangkok. Next checkpoint by 23:53. Score confirmation used five cloned flat faces over the live canvas. Reused the live scene for scoring and increased only the upper pip radius from 0.094 to 0.114. The new browser regression reproduced the five unwanted tiles before the change. Isolated Playwright passed at 360, 390 and 1262 pixels after the fix, including an incoming roll interrupting the recap, settled values, holding, sizing and fallback controls.
+December 5, 23:23 Bangkok. Next checkpoint by 23:53. Score confirmation used five cloned flat faces over the live canvas. Reused the live scene for scoring and increased only the upper pip radius from 0.094 to 0.114. The new browser regression reproduced the five unwanted tiles before the change. Isolated Playwright passed at 360, 390 and 1262 pixels after the fix, including an incoming roll interrupting the recap, settled values, holding, sizing and fallback controls. The emulator-backed solo browser suite passed a full one-robot round and a three-robot rotation. GitHub Pages published ec347a7 (run 47542160431). Isolated Playwright verified the deployed 3D roll and five recap face values using synthetic hands at 390px and 1262px.
 
 ## 3D rail and game profiles
 

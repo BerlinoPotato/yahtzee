@@ -159,6 +159,12 @@ function confirm(record, option, context, timedOut) {
   }
   mark(game, context, 'round-completed', { round: game.round });
   if (game.round < game.max_rounds) {
+    if (game.roundPodium === true) {
+      game.status = 'intermission';
+      record.nextDeadlineAt = 0;
+      delete game.turn;
+      return;
+    }
     game.round++;
     beginTurn(record, game.turnOrder[0], context);
     return;
@@ -334,6 +340,17 @@ function applyAdmin(record, request, context) {
   }
 }
 
+function startNextRound(record, access, context) {
+  const game = record.public;
+  requireThat(access.role === 'admin' || (game.solo === true && access.slot === '0'),
+    403, 'Only an administrator or the solo player can start the next round.');
+  requireThat(game.status === 'intermission' && game.round < game.max_rounds,
+    409, 'This game is not waiting for the next round.');
+  game.round++;
+  game.status = 'playing';
+  beginTurn(record, game.turnOrder[0], context);
+}
+
 function applyProfile(game, access, request) {
   const player = game.players.find(candidate => candidate.id === request.slot);
   requireThat(player, 404, 'Player not found.');
@@ -397,6 +414,7 @@ function createGame(uid, request, context) {
   const game = {
     id: request.gameId, mode: 'online', ruleset: columnRuleset, name: readName(request.name), max_rounds: request.rounds, round: 1,
     status: 'setup', version: 1, createdAt: context.now, updatedAt: context.now,
+    ...(request.roundPodium === true ? { roundPodium: true } : {}),
     settings: readSettings(solo ? { rollDurationMs: request.rollDurationMs } : request,
       { timerSeconds: solo ? 0 : 60, timeoutPolicy: 'warning', rollDurationMs: defaultRollDuration }),
     players: [], turnOrder: [], events: []
@@ -450,6 +468,7 @@ export function transition(record, uid, request, context, isAdmin = false, isSol
     next = normalizedRecord(record);
     updateVersion(next.public, context.now);
     if (request.action === 'profile') applyProfile(next.public, access, request);
+    else if (request.action === 'next-round') startNextRound(next, access, context);
     else if (access.role === 'admin') slot = applyAdmin(next, request, context);
     else applyPlayer(next, access.slot, request, context);
   }

@@ -268,6 +268,37 @@ for (const rounds of [1, 6, 10, 13, 50]) {
   });
 }
 
+test('opted-in tables pause after a full column and resume once on an administrator command', () => {
+  let record = move(lobby({ rounds: 2, roundPodium: true }), host, 'start');
+  assert.throws(() => move(record, host, 'next-round'), status(409));
+  for (let round = 1; round <= 2; round++) {
+    for (let category = 0; category < 13; category++) {
+      for (const actor of [alice, bob]) {
+        record = score(move(record, actor, 'roll'), actor, category);
+      }
+    }
+    assert.equal(record.public.round, round);
+    assert.equal(record.public.turn, undefined);
+    assert.equal(record.nextDeadlineAt, 0);
+    if (round === 1) {
+      assert.equal(session(record, alice).public.status, 'intermission');
+      assert.equal(record.public.event.type, 'round-completed');
+      assert.equal(elapse(record, at(100000)), record);
+      assert.throws(() => move(record, alice, 'next-round'), status(403));
+      assert.throws(() => move(record, alice, 'roll'), status(409));
+      const cmd = command(record, 'next-round');
+      record = transition(record, host, cmd, at(), true).record;
+      assert.equal(record.public.turn.id, '2:1:0');
+      assert.equal(record.nextDeadlineAt, 61000);
+      assert.equal(transition(record, host, cmd, at(), true).replayed, true);
+      assert.throws(() => move(record, host, 'next-round'), status(409));
+    }
+  }
+  assert.equal(record.public.status, 'finished');
+  assert.deepEqual(record.public.winners, ['0', '1']);
+  assert.throws(() => move(record, host, 'next-round'), status(409));
+});
+
 test('Joker and additional Yahtzee eligibility restart in each new column', () => {
   const categoryOrder = [11, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12];
   let record = move(lobby(), host, 'start');

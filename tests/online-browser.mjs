@@ -117,6 +117,7 @@ try {
   await Promise.all([watcher(a,'Bo').waitFor(),active(b).waitFor(),watcher(main,'Bo').waitFor()]);
   stage = 'complete six rounds';
   for(let turn=1;turn<2*6*13;turn++) {
+    if (turn % 26 === 0) await host.locator('[data-podium-action="continue"]').click();
     const p = turn%2 ? b : a;
     await active(p).waitFor();
     await rollButton(p).click();
@@ -125,6 +126,7 @@ try {
     await choice.click();
     if (cross) await action(p,'confirm').click();
   }
+  await main.locator('[data-podium-action="dismiss"]').click();
   await main.getByRole('heading',{name:'Game complete'}).waitFor();
   const total = await main.locator('output[aria-label="Final score"]').first().textContent();
   assert.match(total,/^\d+$/);

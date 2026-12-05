@@ -5,7 +5,7 @@ import {
   getDatabase, connectDatabaseEmulator, ref, get, set, update, onValue, goOffline, query, orderByChild, equalTo
 } from './firebase-sdk.js';
 import { getAdminUser } from './admin-auth.js';
-import { advanceMeta, credentialsFor, gameData, newSecret, playerData, problem } from './firebase-model.js';
+import { advanceMeta, credentialsFor, gameData, newSecret, physicalRoundResult, playerData, problem } from './firebase-model.js';
 
 const issuedPlayers = new Map();
 export const clearPhysicalInvites = () => issuedPlayers.clear();
@@ -117,7 +117,7 @@ function routeCard(id, slot, raw) {
   if (slot === undefined) return card;
   const player = card.players.find(item => item.id === slot);
   if (!player) throw denial();
-  return {game:card.game, player};
+  return {game:card.game, player, roundResult:physicalRoundResult(card.game,card.players)};
 }
 
 export class FirebaseGame {

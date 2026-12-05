@@ -221,3 +221,13 @@ test('recent solo scores retain the last locked category for every scoring seat 
   assert.match(recent,/Bo crossed out Full house · 0 points/i);
   assert.doesNotMatch(recent,/Ones/);
 });
+test('the completed round podium credits only this round including bonuses and controls continuation by role', () => {
+  const game = normalizeOnline({...raw,status:'intermission',round:2,roundPodium:true,ruleset:'column13',turn:null,
+    players:[{id:'0',name:'Ada',scores:[{round:1,category:0,value:3},{round:2,category:12,value:22,extra:1}]}]});
+  const s = {game,role:'main',route:{kind:'main'}};
+  assert.deepEqual(onlineViews.onlineRoundPodium(s).players.map(p=>p.total),[122]);
+  assert.equal(onlineViews.onlineRoundPodium(s).canContinue,false);
+  assert.equal(onlineViews.onlineRoundPodium({...s,role:'admin',route:{kind:'admin'}}).canContinue,true);
+  assert.equal(onlineViews.onlineRoundPodium({...s,role:'player',slot:'0',game:{...game,solo:true}}).canContinue,true);
+  assert.equal(onlineViews.onlineRoundPodium({...s,game:{...game,status:'playing'}}),null);
+});

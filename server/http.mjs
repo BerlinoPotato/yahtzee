@@ -62,7 +62,7 @@ export function onlineServer({ store, verifyIdToken, allowedOrigins, retentionSe
       response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     }
     const route = request.url;
-    if (request.method === 'GET' && route === '/health') return send(200, { ok: true, version:manifest.version });
+    if (request.method === 'GET' && route === '/health') return send(200, { ok: true, version:manifest.version, roundPodium: true });
     if (route === '/maintenance/retention' && sweepKey) {
       if (request.method !== 'POST') return send(405, { error:'POST required.' });
       const supplied = Buffer.from(request.headers.authorization ?? '');

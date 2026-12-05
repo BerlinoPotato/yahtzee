@@ -237,6 +237,20 @@ function history(s) {
     (player ? scorecard(game,player,{scope:'all',draft:{}}) : standings(game,game.players));
 }
 
+export function onlineRoundPodium({game, role, slot, route}) {
+  if (!game || !['intermission','finished'].includes(game.status)) return null;
+  const round = game.round;
+  const players = game.players.map(player => {
+    const through = n => gameTotals(game, player.scores.filter(entry => entry.round <= n)).grand;
+    return {name:display(player), avatar:player.avatar, total:through(round) - through(round - 1)};
+  });
+  const finished = game.status === 'finished';
+  return {round,players,finished,canContinue:!finished && (
+    (role === 'admin' && route.kind === 'admin') ||
+    (game.solo === true && role === 'player' && game.players.some(p => p.id === slot && !p.robot))
+  )};
+}
+
 export function renderOnline(s) {
   if (s.unavailable || s.denied) return masthead('Online game','Online dice') + feedback(s) +
     '<section class="panel"><h2>' + (s.denied ? 'This link is unavailable' : 'Online play is unavailable on this site') +
@@ -252,7 +266,9 @@ export function renderOnline(s) {
       (play ? '<form data-online-form="name">' + inputName('displayName','Display name',s.form.displayName ?? slotOf(game,s.slot)?.name) +
       submit('Save name',s.busy || !s.online) + '</form>' + (s.profiles ? button('Player profiles','profiles') : '') : linkActions(button,'main')) + '</section>');
   }
-  return head + (game.status === 'playing' && game.turn ? table(s) : '') +
+  const summary = ['intermission','finished'].includes(game.status) ?
+    '<div class="controls">' + button('Round ' + game.round + ' results','round-results') + '</div>' : '';
+  return head + summary + (game.status === 'playing' && game.turn ? table(s) : '') +
     (game.status === 'finished' && s.hadTable ? '<div data-online-table></div>' : '') +
     (play && game.status === 'playing' ? '' : lastConfirmation(game) + recentScores(game)) + (admin ? management(s) : '') +
     (!admin && !play ? '<div class="controls online-share">' + linkActions(button,'main') + '</div>' : '') + history(s) +

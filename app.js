@@ -36,7 +36,7 @@ function draw() {
   if (html === lastHTML) return;
   const focused = document.activeElement;
   const controls = 'input,select,button,a';
-  const identity = el => [el.tagName, el.name, el.dataset.category, el.dataset.action,
+  const identity = el => [el.tagName, el.name, el.dataset.category, el.dataset.action, el.dataset.podiumAction,
     el.dataset.id, el.getAttribute('href'), el.form?.dataset.action, el.form?.dataset.profileSlot].join('|');
   const focusKey = app.contains(focused) && focused.matches(controls) ? identity(focused) : null;
   const selection = focusKey && focused.tagName === 'INPUT' ? focused.selectionStart : null;
@@ -46,6 +46,7 @@ function draw() {
   const reviewOpen = app.querySelector('[data-score-review]')?.open;
   const profilesOpen = app.querySelector('.profile-editor')?.open;
   const profileDrafts = [...app.querySelectorAll('form[data-profile-slot]')];
+  const wasShowingPodium = Boolean(app.querySelector('.round-podium[open]'));
   app.innerHTML = html;
   lastHTML = html;
   const editor = app.querySelector('.profile-editor');
@@ -68,6 +69,20 @@ function draw() {
   const review = app.querySelector('[data-score-review]');
   if (review && reviewOpen !== undefined) review.open = reviewOpen;
   if (scorecardColumn(app) !== previousColumn) revealScorecardColumn(app);
+  const podium = app.querySelector('.round-podium');
+  if (podium) {
+    if (!wasShowingPodium) current.podiumReturnFocus = focusKey;
+    podium.showModal();
+    if (wasShowingPodium && focusKey) {
+      [...podium.querySelectorAll('button')].find(el => identity(el) === focusKey)?.focus();
+    }
+  } else if (wasShowingPodium) {
+    const previous = [...app.querySelectorAll(controls)].find(el => identity(el) === current.podiumReturnFocus && !el.disabled);
+    const target = previous || app.querySelector('[data-podium-action="reopen"]') || app.querySelector('h1');
+    if (target?.matches('h1')) target.tabIndex = -1;
+    target?.focus({preventScroll:true});
+    current.podiumReturnFocus = null;
+  }
 }
 
 function drawCatalog(state) {
@@ -483,6 +498,14 @@ app.addEventListener('click', event => {
     return;
   }
   if (!current || current.gated || current.route.mode === 'online') return;
+  const podiumAction = event.target.closest('button[data-podium-action]')?.dataset.podiumAction;
+  if (podiumAction) {
+    if (podiumAction === 'continue' && (current.route.kind !== 'admin' || current.busy || current.connection !== 'Live')) return;
+    current.dismissedPodium = podiumAction === 'reopen' ? null : current.data.game.round;
+    if (podiumAction === 'continue') change('advance');
+    else draw();
+    return;
+  }
   if (event.target.closest('[data-score-review] > summary')) requestAnimationFrame(()=>revealScorecardColumn(app));
   const button = event.target.closest('button[data-action]');
   if (!button || button.disabled) return;
@@ -527,6 +550,13 @@ app.addEventListener('click', event => {
   if (action === 'rotate') change(action, id);
 
 });
+
+app.addEventListener('cancel', event => {
+  if (current?.route.mode === 'online' || !event.target.matches('.round-podium')) return;
+  event.preventDefault();
+  current.dismissedPodium = current.data.game.round;
+  draw();
+}, true);
 
 function resume(event) {
   if (!current || current.gated || current.route.mode === 'online') return;

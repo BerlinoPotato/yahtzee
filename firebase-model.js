@@ -1,3 +1,5 @@
+import {gameTotals} from './js/dice-scoring.mjs';
+
 const hex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 export const newSecret = () => hex(crypto.getRandomValues(new Uint8Array(16)));
 
@@ -42,6 +44,21 @@ export function gameData(id, raw) {
 export function playerData(id, meta, slot, player) {
   if (!meta) throw problem('Game not found.', 404);
   return { game: { id, ...meta }, player: playerRecord(slot, player) };
+}
+
+export function physicalRoundResult(game, players) {
+  const finished = game.status === 'finished';
+  if (!players?.length || (!finished && (game.status !== 'playing' || game.round === game.max_rounds))) return null;
+  const required = game.ruleset === 'column13' ? 13 : 1;
+  if (!players.every(player => player.scores.filter(score => score.round === game.round).length === required)) return null;
+  return {
+    round:game.round, finished,
+    players:players.map(({name,avatar,scores}, index) => {
+      const total = gameTotals(game,scores).grand;
+      const previous = gameTotals(game,scores.filter(score => score.round < game.round)).grand;
+      return {name:name || 'Player ' + (index + 1),avatar,total:total - previous};
+    })
+  };
 }
 
 export function advanceMeta({ name, max_rounds, round, status, ruleset }) {
