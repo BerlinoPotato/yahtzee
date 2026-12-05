@@ -1,6 +1,6 @@
 # Yahtzee Live
 
-Yahtzee Live supports a shared physical scorecard. The Online expansion adds a virtual table with trusted dice and live spectators. See the release status for current availability. The host creates a 6-, 10- or 13-round game and shares a private link with each player. Players enter one score per round. The host opens the next round after everyone confirms. MAIN is the read-only scoreboard.
+Yahtzee Live supports a shared physical scorecard. The Online expansion adds a virtual table with trusted dice and live spectators. See the release status for current availability. The host creates a 6-, 10- or 13-round game and shares a private link with each player. In the published v0.3.0 game, players enter one score per round. The host opens the next round after everyone confirms. MAIN is the read-only scoreboard.
 
 ## Run locally
 
@@ -8,10 +8,12 @@ Use Node.js 24, Java 21, npm and a local Chrome installation. Run `npm ci` and `
 
 Run `npm test` for focused checks, `npm run test:rules` for database authorization, and `npm run test:browser` for independent browser sessions. Run the last two with the emulators online. Browser tests also need the static server.
 
-## Play and host
+## Play and host in version 0.4
 
-1. Create a game and save the private host link. Add players and share each private player link directly with its owner. Players can choose a name before the game starts.
-2. Share MAIN with spectators. Anyone with that link can read names and scores. Save it to revisit the final results.
+The shared admin catalog also permits manual deletion after a game is more than 72 hours old. Deleting a room removes its saved scores and invalidates invitations. The production rollout and account setup are tracked in [deployment](docs/DEPLOYMENT.md).
+
+1. Sign in with an approved Google account on the start page and create a game. Add players and share each private player link directly with its owner. Players can choose a name before the game starts.
+2. Approved admins can open MAIN or administer any game from All games. Players open their individual invitations without signing in.
 3. Start the game. Each player enters a score in one unused category, including zero, and confirms it. The confirmation is permanent. The host advances each completed round and selects Finish game after the final round.
 4. A player who loses a link can ask the host to generate a replacement. Replacing a link revokes the previous one and preserves the scorecard.
 
@@ -25,8 +27,12 @@ Start with AGENTS.md, docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/GAME_RULE
 reference/original.html is the latest individual scorecard; it includes dice pip graphics, all-round matrix, validation, local storage, bonuses, sharing. It is not connected to a shared database. reference/first-multiplayer-local.html is an older single-device experiment. The screenshot illustrates a score of 309. backend is a reconstructed starter implementation, not a tested release. No deployed frontend is included; Codex must build it using the existing reference design.
 
 ## Two game modes
-In Physical mode a player may enter five dice for scoring assistance or enter points manually. Hosts advance completed rounds. Online mode gives each player a turn at the shared table. Hold dice between rolls, select a category and confirm once to pass play. MAIN can watch without an invitation. Private player and host links should be shared only with their intended recipients.
+In Physical mode a player may enter five dice for scoring assistance or enter points manually. Hosts advance completed rounds. Online mode gives each player a turn at the shared table. Hold dice between rolls, select a category and confirm once to pass play. Approved admins can watch on MAIN. Send private player links only to their intended recipients.
 
 The live baseline is the Physical release. Online production availability requires a verified trusted HTTPS service. See [release status](docs/STATUS.md), [milestones](docs/BACKLOG.md) and the [approved master requirements](docs/MASTER_REQUIREMENTS.md).
 
 For local Online play, also run `npm ci --prefix server`, `npm run build:dice` and `npm run online:local`. Select **Online dice** on the home screen. See the [trusted service setup](docs/DEPLOYMENT.md) for host configuration and the [provider decision](docs/ARCHITECTURE.md) for the Spark billing boundary.
+
+The local v0.3.1 preview gives new games 13 scoring turns per player in each column. Players alternate after each score or cross. Bonuses reset for the next column. Reopen an existing game to continue under its original rules.
+
+In the local 0.3.2 preview, choose a scoring square in the current column of the full scorecard. Light-blue stars mark the largest immediate score including bonuses. Hosts can set roll duration up to ten seconds and directly copy each invitation.

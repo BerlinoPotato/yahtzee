@@ -173,3 +173,62 @@ test('admin must wait for all names and scores before advancing', () => {
   options.data.players = [alex, sam].map(p => ({ ...p, scores: [{ ...score(0, 0, 13), player_id: p.id }] }));
   assert.doesNotMatch(render(options), /<button[^>]* disabled>Finish game<\/button>/);
 });
+
+const columnGame = {...game,round:2,status:'playing',ruleset:'column13',activeSlot:alex.id,ordinal:2};
+const card = [3,6,9,12,15,18,18,0,25,30,40,50,20].map((value,category)=>({
+  ...score(category,value,1),ordinal:category+1,...(!value && {crossed:true})
+}));
+
+test('column scorecards show repeated categories, crossed boxes, round bonuses and a cumulative game total', () => {
+  const player = {...alex,scores:[...card,{...score(0,1,2),ordinal:1}]};
+  const data = {game:columnGame,players:[player,sam]};
+  const detail = render({data,tab:alex.id});
+  const firstRow = detail.match(/<span class="category">Ones<\/span>.*?<\/tr>/)[0];
+  assert.match(firstRow,/title="Confirmed score">3<\/td><td class="locked" title="Confirmed score">1<\/td>/);
+  assert.match(firstRow,/<td>4<\/td><\/tr>/);
+  assert.match(detail,/aria-label="Crossed"[^>]*>×/);
+  assert.match(detail,/Round 2[^<]*1\/13/);
+  assert.match(detail,/Upper 1\/63 · \+0 bonus/);
+  assert.match(detail,/<output aria-label="Current score"[^>]*>282<\/output>/);
+  assert.match(render({data}),/<td class="locked">281<\/td><td class="locked">1<\/td>/);
+  assert.match(render({data}),/Turn 2 of 13 · Alex to play/);
+});
+
+test('Physical alternates players, allows repeated categories next round, and waits for 13 confirmations before advance', () => {
+  const player = {...alex,scores:[...card,{...score(1,0,2),crossed:true,ordinal:1}]};
+  const options = {route:{kind:'play'},data:{game:columnGame,player},scope:'current'};
+  const html = render(options);
+  assert.match(html,/data-action="score"/);
+  assert.match(html,/Turn 2 of 13/);
+  assert.match(html,/name="value" data-category="0"/);
+  assert.doesNotMatch(html,/name="value" data-category="1"|name="extra"/);
+  const other = {...columnGame,activeSlot:sam.id};
+  assert.doesNotMatch(render({...options,data:{game:other,player}}),/data-action="score"/);
+  assert.match(render({...options,data:{game:other,player}}),/Waiting for your turn/);
+  const admin = data=>render({route:{kind:'admin'},data:{game:columnGame,players:data}});
+  const full = {...sam,scores:card.map(s=>({...s,round:2}))};
+  assert.match(admin([player,full]),/Turn 2 of 13 · Alex to play/);
+  assert.match(admin([player,full]),/disabled>Open round 3/);
+  assert.doesNotMatch(admin([{...full,id:alex.id},full]),/disabled>Open round 3/);
+});
+
+test('calculated Physical choices rank immediate bonuses, show ties, and confirm in the same square', () => {
+  const game = {...columnGame,round:1,ordinal:6};
+  const diceScores = [6,9,12,5,30].map((v,i)=>score(i+1,v,1));
+  const s = {route:{kind:'play'},scope:'current',data:{game,player:{...alex,scores:diceScores}},draft:{category:'',value:'',faces:'11223'}};
+  const html = render(s);
+  assert.match(html,/>R6<\/th>/);
+  const cell = (markup,n) => markup.match(new RegExp('<td[^>]*data-choice="'+n+'"[^>]*>(.*?)</td>'))?.[0];
+  assert.match(cell(html,0),/data-rank="best"/);
+  assert.match(cell(html,0),/35 upper bonus/);
+  assert.match(cell(html,12),/data-rank="positive"/);
+  assert.match(cell(html,11),/data-rank="cross".*?×/);
+  assert.doesNotMatch(html,/name="assisted"|class="score-actions"/);
+  const selected = render({...s,draft:{...s.draft,category:'0',value:'2'}});
+  assert.match(cell(selected,0),/Proposed.*?type="submit".*?Confirm score/);
+  const pending = render({...s,draft:{...s.draft,category:'0',value:'2'},pendingScore:{request:{}}});
+  assert.match(cell(pending,12),/button[^>]* disabled/);
+  assert.match(cell(pending,0),/type="submit" class="primary inline-confirm">Check saved score/);
+  const options = render({...s,data:{game,player:alex},draft:{...s.draft,faces:'22223'}});
+  for (const category of [6,7,12]) assert.match(cell(options,category),/data-rank="best"/);
+});

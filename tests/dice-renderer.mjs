@@ -38,21 +38,84 @@ async function open(width, motion, noWebGL = false) {
   await page.evaluate(async () => {
     const { mountDiceTable } = await import('./dice-table.js');
     window.actions = [];
+    window.readyFaces = [];
     window.widget = mountDiceTable(document.querySelector('#desk'), {
       onThrow: () => window.actions.push('roll'),
       onSelect: index => window.actions.push(index),
-      onRollingChange: rolling => window.actions.push(rolling),
+      onRollingChange: rolling => {
+        window.actions.push(rolling);
+        if (!rolling) window.readyFaces.push(Array.from(document.querySelectorAll('[data-dice-index]'),
+          target => Number(target.dataset.diceRenderedFace)));
+      },
     });
   });
   return page;
 }
 
 const base = { dice: [1, 3, 5, 2, 4], held: [false, true, false, false, false], turnId: 'turn',
-  version: 1, rollId: 'first', canRoll: true, canHold: true, rollsRemaining: 2 };
+  version: 2, rollId: 'first', rollMs: 900, canRoll: true, canHold: true, rollsRemaining: 2 };
 const display = (page, state) => page.evaluate(data => window.widget.render(data), state);
 const dice = page => page.locator('[data-dice-index]');
+const unrolled = { ...base, version: 0, rollId: '', dice: [], held: [] };
+const first = { ...base, version: 1, held: [false, false, false, false, false] };
+const startLandingTrace = page => page.evaluate(() => {
+  window.landings = [];
+  window.trace = new MutationObserver(() => {
+    for (const target of document.querySelectorAll('[data-dice-rendered-phase="landing"]')) {
+      window.landings.push([Number(target.dataset.diceIndex), Number(target.dataset.diceRenderedFace)]);
+    }
+  });
+  window.trace.observe(document.querySelector('.dice-tray'), {
+    subtree: true, attributes: true, attributeFilter: ['style', 'data-dice-rendered-phase'],
+  });
+});
+const stopLandingTrace = page => page.evaluate(() => { window.trace.disconnect(); return window.landings; });
 
 try {
+  const spacing = await browser.newPage();
+  await spacing.goto('http://127.0.0.1:' + site.address().port);
+  const crowded = await spacing.evaluate(async () => {
+    const { createDiceScene } = await import('./dice-scene.js');
+    const host = document.querySelector('#desk');
+    host.style.cssText = 'width:528px;height:303px';
+    const canvas = document.createElement('canvas');
+    canvas.width = 528; canvas.height = 303;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    let groups = 0;
+    const scene = createDiceScene(host, {onImpact() {}, onFrame(points) {
+      if (!points.every(Boolean)) return;
+      ctx.drawImage(host.querySelector('canvas'), 0, 0, 528, 303);
+      const { data } = ctx.getImageData(0, 0, 528, 303);
+      const occupied = new Uint8Array(528);
+      for (let x = 0; x < 528; x++) {
+        let ivory = false;
+        for (let y = 0; y < 303; y++) {
+          const i = (y * 528 + x) * 4;
+          if (data[i] > 180 && data[i+1] > 155 && data[i+2] > 105 && data[i+3] > 220) { ivory = true; break; }
+        }
+        occupied[x] = Number(ivory);
+      }
+      groups = 1;
+      for (let i = 1; i < points.length; i++) {
+        // Check the space between neighboring centers. Pips can split a thin ivory edge.
+        const between = occupied.subarray(Math.ceil(points[i-1].x + 5), Math.floor(points[i].x - 5));
+        if (between.includes(0)) groups++;
+      }
+    }});
+    const failures = [];
+    for (const seed of ['first', 'mobile', 'five', 'throw', 'strike', 'quick', 'demo', 'dice']) {
+      for (const elapsed of [0, 450, 1350, 3000, 4800, 7050, 8180, 8890, 9000]) {
+        scene.show([1,3,5,2,4], Array(5).fill(false), { roll:[0,1,2,3,4], seed,
+          timing:{elapsed, duration:9000, endsAt:Date.now()+9000-elapsed} });
+        if (groups !== 5) failures.push({seed, elapsed, groups});
+      }
+      if (failures.length) break;
+    }
+    scene.destroy();
+    return failures;
+  });
+  assert.deepEqual(crowded, [], 'all five rendered dice have separate silhouettes throughout the throw');
+  await spacing.close();
   const flat = await open(360, 'reduce', true);
   await display(flat, base);
   await flat.locator('[data-dice-scene="flat"]').waitFor();
@@ -70,16 +133,74 @@ try {
   await display(flat, { ...base, canHold: false, canRoll: false });
   assert.equal(await held.isEnabled(), false);
   assert.equal(await flat.getByRole('button', { name: 'Roll dice', exact: true }).isEnabled(), false);
+  const deadline = await flat.evaluate(data => {
+    const rollAt = Date.now();
+    const settlesAt = rollAt + 5000;
+    window.widget.render({ ...data, rollId: 'five-seconds', version: 3, rollAt, settlesAt, rollMs: 5000 });
+    return settlesAt;
+  }, base);
+  await flat.getByText('Rolling dice…').waitFor();
+  assert.equal(await flat.getByRole('button', { name: 'Roll dice', exact: true }).isEnabled(), false);
+  await flat.waitForFunction(time => {
+    return Date.now() >= time - 1000 && document.querySelector('.dice-table').dataset.diceRolling === 'true';
+  }, deadline, { timeout: 6500 });
+  await flat.locator('[data-dice-rolling="false"]').waitFor();
+  assert.ok(await flat.evaluate(time => Date.now() >= time, deadline), 'reduced motion settles at the published deadline');
   await flat.close();
 
+  const skipped = await open(390, 'no-preference');
+  await display(skipped, unrolled);
+  await skipped.locator('[data-dice-scene="webgl"]').waitFor();
+  await skipped.evaluate(data => {
+    requestAnimationFrame = () => 0;
+    window.widget.render(data);
+  }, first);
+  await skipped.locator('[data-dice-rolling="false"]').waitFor();
+  assert.deepEqual(await skipped.evaluate(() => window.readyFaces[0]), first.dice,
+    'a first roll with dropped animation frames draws the ready faces before notification');
+  await skipped.close();
+
   const three = await open(390, 'no-preference');
-  await display(three, base);
+  await display(three, unrolled);
   await three.locator('[data-dice-scene="webgl"]').waitFor();
+  await startLandingTrace(three);
+  await display(three, first);
+  await three.locator('[data-dice-rolling="false"]').waitFor();
+  const firstLandings = await stopLandingTrace(three);
+  assert.ok(firstLandings.length, 'the first roll rendered physical landing frames');
+  assert.ok(firstLandings.every(([index, face]) => first.dice[index] === face), 'the first landing kept the visible values');
+  assert.deepEqual(await three.evaluate(() => window.readyFaces[0]), first.dice,
+    'the first roll’s ready callback sees all five visible authoritative values');
+  await three.getByRole('button', { name: 'Hold die 2, 3', exact: true }).tap();
+  assert.deepEqual(await three.evaluate(() => window.actions), [true, false, 1]);
+  await three.evaluate(() => { window.actions.length = 0; });
+  await display(three, base);
+  await three.locator('[data-dice-index="1"][data-dice-rendered-phase="held"]').waitFor();
   assert.equal(await dice(three).nth(1).evaluate(target => getComputedStyle(target).backgroundColor), 'rgba(0, 0, 0, 0)',
     'the pressed-state target does not cover the held 3D die');
-  const reroll = { ...base, version: 2, rollId: 'second', dice: [6, 3, 2, 4, 1] };
+  const badge = dice(three).nth(1).locator('.dice-held-check');
+  await badge.waitFor();
+  assert.equal(await badge.evaluate(check => getComputedStyle(check).backgroundColor), 'rgb(17, 102, 60)');
+  const dieRect = await dice(three).nth(1).boundingBox();
+  const checkRect = await badge.boundingBox();
+  assert.ok(checkRect.x > dieRect.x && checkRect.x + checkRect.width <= dieRect.x + dieRect.width,
+    'the green badge overlaps the held die hit target instead of outlining it');
+  assert.ok(checkRect.y > dieRect.y + dieRect.height / 2, 'the check leaves the top pips visible');
+  if (process.env.DICE_SCREENSHOT) {
+    await three.locator('.dice-tray').screenshot({ path: process.env.DICE_SCREENSHOT });
+  }
+  const reroll = { ...base, version: 3, rollId: 'second', dice: [6, 3, 2, 4, 1] };
+  await startLandingTrace(three);
+  const heldPose = await dice(three).nth(1).evaluate(target => ({
+    position: target.style.transform, face: target.dataset.diceRenderedFace,
+  }));
   await display(three, reroll);
   await three.locator('[data-dice-rolling="true"]').waitFor();
+  assert.ok(await dice(three).evaluateAll(targets => {
+    const rail = targets.find(target => target.dataset.diceHeld === 'true').getBoundingClientRect();
+    return targets.every(target => target.dataset.diceHeld === 'true' ||
+      target.getBoundingClientRect().top >= rail.top + 20);
+  }), 'rolling dice stay visibly below the held rail rather than overlapping held dice');
   assert.equal(await dice(three).nth(1).getAttribute('data-dice-face'), '3');
   assert.equal(await dice(three).nth(0).isEnabled(), false);
   await three.locator('[data-dice-rolling="false"]').waitFor();
@@ -90,21 +211,28 @@ try {
   const actualTops = await dice(three).evaluateAll(elements =>
     elements.map(element => Number(element.dataset.diceRenderedFace)));
   assert.deepEqual(actualTops, reroll.dice);
+  const landings = await stopLandingTrace(three);
+  assert.ok(landings.length, 'the live camera rendered at least one landing frame');
+  assert.ok(landings.every(([index, face]) => reroll.dice[index] === face),
+    'every landing frame retains the authoritative face');
+  assert.deepEqual(await dice(three).nth(1).evaluate(target => ({
+    position: target.style.transform, face: target.dataset.diceRenderedFace,
+  })), heldPose, 'reroll leaves the held die on the same rendered face and position');
   await dice(three).nth(0).tap();
   await display(three, reroll);
   assert.deepEqual(await three.evaluate(() => window.actions), [true, false, 0]);
   const firstDie = dice(three).nth(0);
   const playY = (await firstDie.boundingBox()).y;
   const heldAgain = [true, true, false, false, false];
-  await display(three, { ...reroll, version: 3, held: heldAgain });
+  await display(three, { ...reroll, version: 4, held: heldAgain });
   await three.waitForFunction(y => document.querySelector('[data-dice-index="0"]').getBoundingClientRect().y < y - 28, playY);
   assert.equal(await firstDie.getAttribute('data-dice-rendered-face'), '6');
-  await display(three, { ...reroll, version: 4 });
+  await display(three, { ...reroll, version: 5 });
   await three.waitForFunction(y => Math.abs(document.querySelector('[data-dice-index="0"]').getBoundingClientRect().y - y) < 2, playY);
   await three.evaluate(data => {
-    window.widget.render({ ...data, version: 5, rollId: 'third' });
+    window.widget.render({ ...data, version: 6, rollId: 'third' });
     if (document.querySelector('.dice-table').dataset.diceRolling !== 'true') throw new Error('Expected a live roll');
-    window.widget.render({ ...data, version: 6, rollId: 'third', held: [true, true, false, false, false] });
+    window.widget.render({ ...data, version: 7, rollId: 'third', held: [true, true, false, false, false] });
   }, reroll);
   await three.locator('[data-dice-rolling="false"]').waitFor({ timeout: 3000 });
   assert.equal(await firstDie.getAttribute('aria-pressed'), 'true');
@@ -115,21 +243,68 @@ try {
     document.dispatchEvent(new Event('visibilitychange'));
     delete document.hidden;
     document.dispatchEvent(new Event('visibilitychange'));
-  }, { ...reroll, version: 7, rollId: 'fourth', dice: resumedFaces });
+  }, { ...reroll, version: 8, rollId: 'fourth', dice: resumedFaces });
+  await three.locator('[data-dice-rolling="false"]').waitFor();
+  const resumedScene = await three.locator('.dice-tray').evaluate(tray => [tray.dataset.diceScene, tray.dataset.diceFallback]);
+  if (resumedScene[0] === 'flat') assert.equal(resumedScene[1], 'performance');
   assert.deepEqual(await dice(three).evaluateAll(elements =>
-    elements.map(element => Number(element.dataset.diceRenderedFace))), resumedFaces);
+    elements.map(element => Number(element.dataset.diceRenderedFace ?? element.dataset.diceFace))), resumedFaces);
+  const catchup = await three.evaluate(data => {
+    const settlesAt = Date.now() + 1100;
+    window.widget.render({ ...data, version: 9, rollId: 'catchup', rollMs: 5000,
+      rollAt: settlesAt - 5000, settlesAt, silent: true });
+    return settlesAt;
+  }, { ...reroll, dice: resumedFaces });
+  await three.locator('[data-dice-rolling="true"]').waitFor();
+  await three.locator('[data-dice-rolling="false"]').waitFor();
+  assert.ok(await three.evaluate(time => Date.now() >= time, catchup), 'WebGL catch-up keeps the authoritative deadline');
   await three.getByRole('button', { name: 'Enable sound' }).tap();
   await three.getByRole('button', { name: 'Mute sound' }).waitFor();
   await three.getByRole('button', { name: 'Mute sound' }).tap();
   await three.getByRole('button', { name: 'Enable sound' }).waitFor();
-  await three.locator('canvas').evaluate(canvas => {
-    canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
-  });
-  await three.locator('[data-dice-scene="flat"]').waitFor();
-  assert.equal(await firstDie.getAttribute('data-dice-face'), '2');
-  assert.ok(await firstDie.isEnabled(), 'renderer loss keeps the hold control usable');
+  const finalScene = await three.locator('.dice-tray').evaluate(tray => [tray.dataset.diceScene, tray.dataset.diceFallback]);
+  if (finalScene[0] === 'flat') assert.equal(finalScene[1], 'performance');
   await three.evaluate(() => window.widget.destroy());
   assert.equal(await three.locator('#desk canvas').count(), 0);
+  await three.close();
+
+  const graphics = await open(390, 'no-preference');
+  await display(graphics, base);
+  await graphics.locator('[data-dice-scene="webgl"]').waitFor();
+  await graphics.locator('canvas').evaluate(canvas => {
+    canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+  });
+  await graphics.locator('[data-dice-scene="flat"]').waitFor();
+  assert.equal(await dice(graphics).first().getAttribute('data-dice-face'), '1');
+  assert.ok(await dice(graphics).first().isEnabled(), 'renderer loss keeps the hold control usable');
+  await graphics.close();
+
+  const long = await open(390, 'no-preference');
+  await display(long, base);
+  await long.locator('[data-dice-scene="webgl"]').waitFor();
+  const observedHold = await dice(long).nth(1).evaluate(target => [target.style.transform, target.dataset.diceRenderedFace]);
+  const longDeadline = await long.evaluate(data => {
+    const settlesAt = Date.now() + 4200;
+    window.widget.render({ ...data, rollId: 'ten-second-roll', rollMs: 10000, canRoll: false, canHold: false,
+      rollAt: settlesAt - 10000, settlesAt });
+    return settlesAt;
+  }, reroll);
+  const positions = targets => targets.map(target => {
+    const { left, top } = target.getBoundingClientRect();
+    return { left, top, phase: target.dataset.diceRenderedPhase };
+  });
+  const initial = await dice(long).evaluateAll(positions);
+  await long.waitForTimeout(620);
+  const moved = await dice(long).evaluateAll(positions);
+  const distances = moved.map((point, index) => Math.hypot(point.left - initial[index].left, point.top - initial[index].top));
+  assert.ok(distances.some((distance, index) => index !== 1 && distance >= 2),
+    'the later part of a ten-second reroll has visible movement: ' + JSON.stringify([moved.map(point => point.phase), distances]));
+  assert.deepEqual(await dice(long).nth(1).evaluate(target => [target.style.transform, target.dataset.diceRenderedFace]), observedHold,
+    'a late observer sees exactly the same held location and rendered face throughout the roll');
+  await long.locator('[data-dice-rolling="false"]').waitFor();
+  assert.ok(await long.evaluate(time => Date.now() >= time, longDeadline));
+  const observerValues = await dice(long).evaluateAll(targets => targets.map(target => Number(target.dataset.diceFace)));
+  assert.deepEqual(observerValues, reroll.dice);
   console.log('PASS mobile WebGL result, direct holding, duplicate broadcast, GPU cleanup, reduced-motion fallback and spectator blocking.');
 } finally {
   await browser.close();

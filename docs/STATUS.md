@@ -1,5 +1,60 @@
 # Yahtzee Live status
 
+## Google admin access and retention
+
+Work began December 5 at 19:52 Bangkok; checkpoint due by 20:22. Version 0.4.0 is verified in the local preview. The owner approved shared Google administrator access and manual game deletion more than 72 hours after creation. Only valid player links bypass the admin sign-in screen. The replacement admin entry was saved and the earlier address removed in the emulator. Owner confirmed the Google provider is enabled in production. The existing CLI session returned HTTP 403 on project registration and could not read the production allowlist. The public Firebase configuration confirmed the Pages hostname was absent from authorized domains. Production permission rules, the live allowlist, domain approval and real Google sign-in still require cutover or verification.
+
+Implementation order: enforce verified Google and private membership in RTDB and the trusted API; gate protected routes and expose shared game management; verify denial, player-link continuity, admin revocation, and the deletion cutoff in independent sessions. Existing undated rooms receive a server timestamp at their first admin observation to avoid guessing their age. No automatic deletion.
+
+Local verification passed 103 unit checks, 11 RTDB policy/configuration checks, and four live Online emulator scenarios. Chrome verified two admins managing each other's games, confirmation and cancellation of eligible deletions, preservation of newer games, old admin-link protection, login-free player links, revocation offline and across tabs, Physical 6/10/13-round regression, and authenticated Online history. Online deletion retains only a private marker so delayed creation retries cannot recreate deleted games. The production-shaped Pages build contained the expected 21 assets plus generated config and excluded the local emulator sign-in helper.
+
+The Online browser run committed all 156 turns; its final live MAIN assertion timed out while the emulator rules were being replaced. After correction, the same completed room reopened with 78 scores per player, and an isolated final-turn browser test verified live propagation to an independent signed-in MAIN viewer. The interrupted run is retained as partial evidence. The 360px scorecard, held-dice, lost-response recovery and separate Physical/Online direct-copy checks also passed.
+
+## Local preview 0.3.6
+
+December 5, 19:46 Bangkok, checkpoint due by 20:16. Simplified the private Online player route. During play, the personal scorecard follows the turn header and dice controls directly. Opponents’ totals, score announcements and proposals and the large personal score banner are omitted. Personal totals remain in the matrix. MAIN retains its public scoreboard and proposals.
+
+All 28 Online and shared view tests passed. At 360px on the local preview, Chrome verified that the private scorecard immediately follows the dice section, the extra score panels are absent, and score selection and inline confirmation work through the handoff to the next player.
+
+## Local preview 0.3.5
+
+December 5, 19:44 Bangkok, checkpoint due by 20:14. Removed the extra synthesized throw, collision and landing sounds from Online rolls. Each audible roll uses the supplied 1.071-second recording once at natural speed, ending at the host-selected settlement time. Chrome decoded the real MP3 during a ten-second roll and verified silence before the clip, audio at landing, and silence afterward. Nine focused checks passed. Port 4175 served the updated modules, bundle and MP3.
+
+## Local preview 0.3.4
+
+Investigation began at 19:31 Bangkok, with a checkpoint due by 20:01. At the reported 528 × 303 tray size, a Chrome WebGL regression reproduced five tumbling dice appearing as three silhouettes at four timestamps. The camera projects depth across the same pixels, and the animation allows lateral travel and blends each die independently into its landing position. The updated renderer reserves horizontal clearance for the full tilted cube during both tumbling and landing. The live port 4175 preview served the rebuilt bundle.
+
+Chrome verified visible separation between all five dice across 72 sampled frames (eight seeded nine-second rolls). The mobile WebGL suite passed, including holding, landing faces, reduced motion and spectator behavior. All nine dice presentation checks passed.
+
+## Local preview 0.3.3
+
+Investigation started at 19:29 Bangkok, checkpoint due by 19:59. The local Online API rejected the new port 4175 preview origin with HTTP 403 before the create action reached Firebase. Added port 4175 to the emulator-only list of permitted local origins.
+
+After restarting the local API, the 4175 preflight returned 204. Chrome on that preview reproduced a pending create with six rounds and nine-second rolls, then successfully opened the admin view using Check action once connectivity was restored.
+
+## Local feedback preview 0.3.2
+
+The December 5 investigation began at 19:11 Bangkok, with a checkpoint due by 19:41. Local only. Production remains at the earlier verified release.
+
+- **Dice.** A dropped first-roll frame let the selection callback see temporary rendered faces instead of the five official values. Final faces are now drawn before enabling hold or score controls. Reroll trajectories stay clear of the held rail. The loading fallback conceals moving dice until settlement; already-held dice remain visible. Chrome regression tests verified first-tap timing, a held reroll, late observers, delayed acknowledgments, and visible travel during a ten-second roll.
+- **Sound and timing.** The previous roll produced a continuous filtered-noise tail without any contact. New short sounds follow release, physical contacts and landing; felt, wood and die collisions have different timbres. Three Chrome waveform checks passed, including quiet intervals with no impact. Audible realism still needs listener feedback. Hosts can choose quick (0.9 seconds) or any whole second from 1 to 10. The default remains five seconds.
+- **Scorecards.** Immediate score gains include the upper bonus and additional Yahtzee bonus. Tied highest choices get light-blue starred squares, other positive choices have a secondary style, and legal cross-outs are marked separately. Selection and confirmation occur inside the current round of the full personal scorecard.
+- **Copy.** Direct Copy buttons accompany Share wherever a link is available. A player invite must still pass its revocation check. Browser acceptance verified working private invitations, separate host and public MAIN links, bypassing the native share sheet, and refusal to copy a replaced invite in both modes.
+
+Local verification passed all 101 automated tests. At 360px in Chrome, separate Physical and Online sessions verified 48px score targets, the active round beside the sticky category labels, bonus-aware choices, inline confirmation, and persisted scores and crosses. The first-roll, audio and sharing checks above ran against the local preview. Listening on a phone and validation inside LINE remain open.
+
+The supplied stereo MP3 decodes to 1.071 seconds. The preview on localhost port 4175 plays it once during the final bounce. A Chrome Web Audio check loaded the actual file and verified scheduling for 0.9-, 5- and 10-second rolls, with no recorded cue scheduled while muted. The four-context Physical browser regression also passed.
+
+## Local feedback preview 0.3.1
+
+Local revision started 18:53 Bangkok, December 5, with checkpoint due by 19:23. The owner clarified that one column contains 13 scoring turns per player, each with up to three throws. Players alternate after each permanent score or cross. Both modes start fresh categories and bonuses in each new column. Already-created games keep their rules. These changes are available on the local preview; production remains at the verified release below.
+
+The table now has brighter top faces with stronger pip contrast, muted side pips, and a green held check attached at the die's side. Select an eligible cell directly in the current scorecard and confirm in that cell. Active choices briefly highlight following a roll; reduced-motion users see a static cue. New games default to a five-second roll with host-selectable 0.9- and three-second alternatives. Synthesized rolling and collision sounds follow the server settlement time.
+
+Verification: 91 unit/regression tests passed, including 25 trusted-engine tests for new and legacy games. Six Firebase rule scenarios passed, including an entire six-column Physical game and rejection of an extra bonus based on an earlier column. Two trusted-service emulator scenarios passed. Four Chrome sessions verified new Physical turns/crossing, then legacy private link, recovery and locking behavior. A first recovery test reused an existing browser connection while installing its packet hook; rerunning in a fresh document with historical listener behavior restored passed. Dedicated renderer tests covered actual rendered faces, late joins, five-second audio envelope, reduced motion and context loss. The visual review at 390px moved the green check clear of the upward pips. Sound character and physical LINE devices still require listening/device feedback.
+
+Final local Online acceptance used four independent Chrome sessions on the real Auth and RTDB emulators. Two players completed six columns, 78 scoring turns each (156 locked entries), while the host and MAIN watched. The browser test checked the five-second creation default, selected the quick timing for the long game, held and released dice, previewed and confirmed from scorecard cells, restored a disconnected viewer and reached the final standings. The local source scan covered 39 files. No production deployment or billing change was made for this increment.
+
 ## Release 20261205.07, production acceptance record
 
 **Physical v0.3.0 is live. Online v0.3.0 is verified locally.** [Open the live game](https://berlinopotato.github.io/yahtzee/). [GitHub Pages workflow 47515962538](https://github.com/BerlinoPotato/yahtzee/actions/runs/47515962538) built and published application commit a0dbdd5. The released site uses the existing Firebase project on Spark. No production rules or billing settings changed.

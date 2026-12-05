@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import { deleteApp, initializeApp } from 'firebase-admin/app';
 import { getDatabase } from 'firebase-admin/database';
+import { adminIdentity, database } from '../tests/live.mjs';
 import { transition } from './turn-engine.mjs';
 
 const local = 'http://127.0.0.1';
@@ -32,19 +33,13 @@ async function post(path, actor, body) {
   return { status: reply.status, data: await reply.json() };
 }
 
-async function readPublic(gameId) {
-  const response = await fetch(local + ':9000/onlineGames/' + gameId + '/public.json?ns=' + namespace);
-  assert.equal(response.status, 200);
-  return response.json();
-}
-
 function success(result) {
   assert.equal(result.status, 200, result.data.error);
   return result.data;
 }
 
 test('trusted HTTP requests enforce Firebase roles and settle concurrent receipts in RTDB', async () => {
-  const [host, first, second, replacement] = await Promise.all(Array.from({ length: 4 }, login));
+  const [host, first, second, replacement] = await Promise.all([adminIdentity(), login(), login(), login()]);
   const gameId = id();
   const preflight = await fetch(api + '/online/actions', { method: 'OPTIONS', headers: { Origin: front } });
   assert.equal(preflight.status, 204);
@@ -52,7 +47,21 @@ test('trusted HTTP requests enforce Firebase roles and settle concurrent receipt
   assert.equal((await fetch(api + '/online/actions', { method: 'OPTIONS', headers: { Origin: 'https://else.example' } })).status, 403);
   assert.equal((await post('session', null, { gameId })).status, 401);
   const create = { gameId, requestId: id(), action: 'create', name: 'Online fixture', rounds: 6, timerSeconds: 0 };
+  assert.equal((await post('actions', first, create)).status,403);
   let state = success(await post('actions', host, create)).public;
+  assert.ok(state.createdAt > 0);
+  assert.equal((await post('delete',host,{gameId})).status,409);
+  const admin2 = await adminIdentity();
+  assert.equal(success(await post('session',admin2,{gameId})).role,'admin');
+  assert.ok(success(await post('list',admin2,{})).some(row => row.id === gameId && row.createdAt === state.createdAt));
+  assert.equal((await post('list',first,{})).status,403);
+  assert.equal((await post('delete',first,{gameId})).status,403);
+  const publicPath = '/onlineGames/' + gameId + '/public';
+  await database(publicPath,{denied:true});
+  await database(publicPath,{account:first,denied:true});
+  assert.equal((await database(publicPath,{account:admin2})).id,gameId);
+  assert.equal(state.settings.rollDurationMs, 5000);
+  assert.equal(state.ruleset, 'column13');
   assert.equal(success(await post('actions', host, create)).public.version, state.version);
   const command = (action, fields = {}) => ({
     gameId, requestId: id(), version: state.version, turnId: state.turn?.id, action, ...fields
@@ -66,12 +75,15 @@ test('trusted HTTP requests enforce Firebase roles and settle concurrent receipt
   assert.equal((await move(host, 'add', { playerUid: first.uid, name: 'First' })).slot, '0');
   assert.equal((await move(host, 'add', { playerUid: second.uid, name: 'Second' })).slot, '1');
   await move(host, 'start');
+  assert.equal(state.turn.id, '1:1:0');
   assert.equal((await post('actions', second, command('roll'))).status, 403);
   const roll = command('roll', { dice: [6, 6, 6, 6, 6] });
   const replies = await Promise.all([post('actions', first, roll), post('actions', first, roll)]);
   const [committed, replayed] = replies.map(success);
   assert.deepEqual(committed.public.turn.dice, replayed.public.turn.dice);
   assert.equal(committed.public.turn.rolls, 1);
+  assert.equal(committed.public.event.durationMs, 5000);
+  assert.equal(committed.public.turn.settlesAt - committed.public.event.at, 5000);
   state = committed.public;
   await delay(Math.max(state.turn.settlesAt - Date.now(), 0) + 25);
   await move(first, 'hold', { index: 0, held: true });
@@ -81,11 +93,12 @@ test('trusted HTTP requests enforce Firebase roles and settle concurrent receipt
   const rival = { ...confirm, requestId: id() };
   const results = await Promise.all([post('actions', first, confirm), post('actions', first, rival)]);
   assert.deepEqual(results.map(result => result.status).sort(), [200, 409]);
-  state = (await readPublic(gameId));
+  state = (await database(publicPath,{account:first}));
   const score = Object.values(state.players[0].scores)[0];
   assert.equal(score.value, state.events.findLast(event => event.type === 'roll').dice.reduce((sum, face) => sum + face, 0));
   assert.equal(score.extra, 0);
   assert.equal(state.turn.slot, '1');
+  assert.equal(state.turn.id, '1:1:1');
   assert.equal(Object.hasOwn(state, 'hostUid'), false);
   const privateUrl = local + ':9000/onlineGames/' + gameId + '.json?ns=' + namespace;
   assert.ok([401, 403].includes((await fetch(privateUrl)).status));
@@ -96,7 +109,19 @@ test('trusted HTTP requests enforce Firebase roles and settle concurrent receipt
   })).status));
   await move(host, 'rotate', { slot: '1', playerUid: replacement.uid });
   assert.equal((await post('session', second, { gameId })).status, 403);
+  await database(publicPath,{account:second,denied:true});
   assert.equal(success(await post('session', replacement, { gameId })).slot, '1');
+  await move(replacement, 'roll');
+  const missingFace = [1, 2, 3, 4, 5, 6].find(face => !state.turn.dice.includes(face));
+  await delay(Math.max(state.turn.settlesAt - Date.now(), 0) + 25);
+  await move(replacement, 'select', { category: missingFace - 1 });
+  await move(replacement, 'confirm');
+  const published = await database(publicPath,{account:first});
+  assert.equal(published.round, 1);
+  assert.equal(published.turn.id, '1:2:0');
+  assert.equal(published.players[1].scores[0].ordinal, 1);
+  assert.equal(published.players[1].scores[0].value, 0);
+  assert.equal(published.players[1].scores[0].crossed, true);
 });
 
 test('persisted overdue turn resolves autonomously without a session or an action', async t => {
@@ -108,7 +133,7 @@ test('persisted overdue turn resolves autonomously without a session or an actio
   let record = null;
   function seed(action, fields) {
     record = transition(record, 'test-timer-host', { gameId, requestId: id(),
-      version: record?.public.version, action, ...fields }, context).record;
+      version: record?.public.version, action, ...fields }, context,true).record;
   }
   seed('create', { name: 'Expired turn fixture', rounds: 6, timerSeconds: 30, timeoutPolicy: 'auto' });
   seed('add', { name: 'First', playerUid: 'test-timer-first' });
@@ -117,12 +142,71 @@ test('persisted overdue turn resolves autonomously without a session or an actio
   await getDatabase(app).ref('onlineGames/' + gameId).set(record);
   let snapshot;
   for (let attempt = 0; attempt < 40; attempt++) {
-    snapshot = await readPublic(gameId);
+    snapshot = (await getDatabase(app).ref('onlineGames/' + gameId + '/public').get()).val();
     if (snapshot?.turn?.slot === '1') break;
     await delay(100);
   }
   assert.equal(snapshot.turn.slot, '1');
+  assert.equal(snapshot.turn.id, '1:1:1');
+  assert.equal(snapshot.players[0].scores[0].ordinal, 1);
   assert.equal(Object.values(snapshot.players[0].scores).length, 1);
   assert.equal(snapshot.events.filter(event => event.type === 'timer-expired').length, 1);
   assert.equal(snapshot.events.filter(event => event.type === 'turn-completed').length, 1);
+});
+
+
+test('only current allowlisted administrators delete games after their trusted retention period', async t => {
+  process.env.FIREBASE_DATABASE_EMULATOR_HOST = '127.0.0.1:9000';
+  const app = initializeApp({projectId:project,databaseURL:'https://' + namespace + '.firebaseio.com'},id());
+  t.after(() => deleteApp(app));
+  const db = getDatabase(app);
+  const [admin,oldHost,outsider] = await Promise.all([adminIdentity(), login(), adminIdentity(undefined,false)]);
+  const gameId = id();
+  const now = Date.now() - 73 * 60 * 60 * 1000;
+  const record = transition(null, oldHost.uid, {gameId,requestId:id(),action:'create',name:'Legacy fixture',rounds:6},
+    {now,dice:[]}, true).record;
+  delete record.public.createdAt;
+  const game = db.ref('onlineGames/' + gameId);
+  await game.set(record);
+  for (const actor of [oldHost,outsider]) {
+    assert.equal((await post('session',actor,{gameId})).status,403);
+    assert.equal((await post('delete',actor,{gameId})).status,403);
+    assert.equal((await post('list',actor,{})).status,403);
+    await database('/onlineGames/' + gameId + '/public',{account:actor,denied:true});
+  }
+  let row = success(await post('list',admin,{})).find(entry => entry.id === gameId);
+  assert.deepEqual(row,{id:gameId,name:'Legacy fixture',createdAt:now});
+  await game.child('public/events').remove();
+  const observed = Date.now();
+  row = success(await post('list',admin,{})).find(entry => entry.id === gameId);
+  assert.ok(row.createdAt >= observed);
+  assert.equal((await post('delete',admin,{gameId,createdAt:now})).status,409);
+  await game.child('firstObservedAt').set(now);
+  const allow = db.ref('adminEmails/' + admin.email.replaceAll('.',','));
+  await allow.remove();
+  assert.equal((await post('delete',admin,{gameId})).status,403);
+  await allow.set(true);
+  assert.equal(success(await post('delete',admin,{gameId})).deleted,true);
+  assert.equal((await game.child('public').get()).exists(),false);
+});
+
+test('replaying creation after deletion cannot reopen an Online game or its invitations', async t => {
+  process.env.FIREBASE_DATABASE_EMULATOR_HOST = '127.0.0.1:9000';
+  const app = initializeApp({projectId:project,databaseURL:'https://' + namespace + '.firebaseio.com'},id());
+  t.after(() => deleteApp(app));
+  const db = getDatabase(app);
+  const [admin,player] = await Promise.all([adminIdentity(),login()]);
+  const gameId = id();
+  const game = db.ref('onlineGames/' + gameId);
+  const create = {gameId, requestId:id(), action:'create', name:'Delayed receipt fixture', rounds:6};
+  const {version} = success(await post('actions',admin,create)).public;
+  success(await post('actions',admin,{gameId,requestId:id(),version,action:'add',name:'Player',playerUid:player.uid}));
+  await game.child('public/createdAt').set(Date.now() - 73 * 3600000);
+  success(await post('delete',admin,{gameId}));
+  assert.equal((await post('actions',admin,create)).status,404);
+  assert.equal((await post('session',player,{gameId})).status,404);
+  assert.equal((await post('session',admin,{gameId})).status,404);
+  assert.ok(!success(await post('list',admin,{})).some(row => row.id === gameId));
+  assert.deepEqual((await game.get()).val(),{deleted:true});
+  await database('/onlineGames/' + gameId + '/public',{account:player,denied:true});
 });

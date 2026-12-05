@@ -2,11 +2,13 @@ import { FIREBASE_CONFIG, EMULATORS } from './config.js';
 import {
   initializeApp, deleteApp, initializeAuth, inMemoryPersistence, connectAuthEmulator,
   createUserWithEmailAndPassword, signInWithEmailAndPassword, updateCurrentUser,
-  getDatabase, connectDatabaseEmulator, ref, get, set, update, onValue, goOffline
+  getDatabase, connectDatabaseEmulator, ref, get, set, update, onValue, goOffline, query, orderByChild, equalTo
 } from './firebase-sdk.js';
+import { getAdminUser } from './admin-auth.js';
 import { advanceMeta, credentialsFor, gameData, newSecret, playerData, problem } from './firebase-model.js';
 
 const issuedPlayers = new Map();
+export const clearPhysicalInvites = () => issuedPlayers.clear();
 const denial = () => problem('This private game link is unavailable. Ask the host for a current link.', 403);
 
 function friendly(error, write = false) {
@@ -62,21 +64,60 @@ const value = async (db, path) => (await get(ref(db, path))).val();
 export { client as createFirebaseClient, identify as authenticateSeed, friendly as firebaseError };
 
 async function access(db, user, route) {
-  if (route.kind === 'main') return { id: route.id };
-  if (route.kind === 'admin') {
-    if (await value(db, 'hosts/' + route.id) !== user.uid) throw denial();
-    return { id: route.id };
-  }
+  if (route.kind === 'main' || route.kind === 'admin') return { id: route.id };
   const link = await value(db, 'links/' + user.uid);
   if (!link) throw denial();
   return { id: link.game, slot: link.slot };
 }
 
+const serverTime = { '.sv': 'timestamp' };
+
+// The first admin visit starts a conservative age clock for an undated legacy
+// game. A simultaneous visitor may have supplied the timestamp first.
+async function stampLegacy(db, id) {
+  const path = 'games/' + id + '/createdAt';
+  try { await set(ref(db, path), serverTime); }
+  catch (error) { if (!Number.isFinite(await value(db, path))) throw error; }
+  return value(db, path);
+}
+
+export function listPhysicalGames(user) {
+  return isolated(user, async ({ db }) => {
+    const games = await value(db, 'games');
+    return Promise.all(Object.entries(games || {}).filter(([, game]) => game?.meta).map(async ([id, game]) => ({
+      id, name: game.meta.name, createdAt: game.createdAt ?? await stampLegacy(db, id)
+    })));
+  });
+}
+
+export function deletePhysicalGame(user, id) {
+  if (!/^[a-f0-9]{32}$/.test(id)) throw problem('Invalid game ID.', 400);
+  return isolated(user, async ({ db }) => {
+    const links = await get(query(ref(db, 'links'), orderByChild('game'), equalTo(id)));
+    const changes = { ['games/' + id]: null, ['hosts/' + id]: null, ['owners/' + id]: null };
+    links.forEach(link => { changes['links/' + link.key] = null; });
+    await update(ref(db), changes);
+  }, true);
+}
+
 async function readCard(db, { id, slot }) {
   const gamePath = 'games/' + id;
-  if (slot === undefined) return gameData(id, await value(db, gamePath));
-  const [meta, player] = await Promise.all([value(db, gamePath + '/meta'), value(db, gamePath + '/players/' + slot)]);
-  return playerData(id, meta, slot, player);
+  if (slot === undefined) {
+    const raw = await value(db, gamePath);
+    if (raw?.meta && raw.createdAt == null) await stampLegacy(db, id);
+    return routeCard(id, slot, raw);
+  }
+  const meta = await value(db,gamePath + '/meta');
+  if (meta?.ruleset === 'column13') return routeCard(id,slot,await value(db,gamePath));
+  return playerData(id,meta,slot,await value(db,gamePath + '/players/' + slot));
+}
+
+function routeCard(id, slot, raw) {
+  const card = gameData(id, raw);
+  if (slot === undefined) return card;
+  const player = card.players.find(item => item.id === slot);
+  if (!player) throw denial();
+  return {game:card.game, player};
 }
 
 export class FirebaseGame {
@@ -88,7 +129,11 @@ export class FirebaseGame {
   async identity() {
     if (this.closed) throw problem('Game view closed.', 409);
     if (!this.reader) this.reader = client();
-    if (this.route.kind === 'main') return null;
+    if (this.route.kind === 'main' || this.route.kind === 'admin') {
+      const user = await getAdminUser();
+      await updateCurrentUser(this.reader.auth, user);
+      return user;
+    }
     if (!this.login) this.login = bounded(identify(this.reader.auth, this.route.secret)).catch(error => {
       this.login = null;
       throw friendly(error);
@@ -100,7 +145,9 @@ export class FirebaseGame {
     const user = await this.identity();
     return isolated(user, async ({ db }) => {
       this.target = await access(db, user, this.route);
-      return readCard(db, this.target);
+      const result = await readCard(db, this.target);
+      this.column = result.game.ruleset === 'column13';
+      return result;
     });
   }
 
@@ -115,13 +162,14 @@ export class FirebaseGame {
     };
     listen('.info/connected', connected => onConnection(Boolean(connected)));
     const base = 'games/' + id;
-    if (slot === undefined) {
-      listen(base, raw => onData(gameData(id, raw)));
-    } else {
+    if (slot !== undefined) {
       const uid = this.reader.auth.currentUser.uid;
       listen('owners/' + id + '/' + slot, actual => { if (actual !== uid) onError(denial()); });
+    }
+    if (slot === undefined || this.column) listen(base, raw => onData(routeCard(id, slot, raw)));
+    else {
       let meta, player;
-      const emit = () => { if (meta !== undefined && player !== undefined) onData(playerData(id, meta, slot, player)); };
+      const emit = () => { if (meta !== undefined && player !== undefined) onData(playerData(id,meta,slot,player)); };
       listen(base + '/meta', next => { meta = next; emit(); });
       listen(base + '/players/' + slot, next => { player = next; emit(); });
     }
@@ -144,14 +192,14 @@ export class FirebaseGame {
   async change(action, body, data) {
     if (action === 'create') {
       const id = newSecret();
-      const secret = newSecret();
-      return isolated(null, async ({ auth, db }) => {
-        const host = await identify(auth, secret, true);
+      const host = await getAdminUser();
+      return isolated(host, async ({ db }) => {
         await update(ref(db), {
           ['hosts/' + id]: host.uid,
-          ['games/' + id + '/meta']: { name: body.name, max_rounds: body.rounds, round: 1, status: 'setup' }
+          ['games/' + id + '/createdAt']: serverTime,
+          ['games/' + id + '/meta']: { name: body.name, max_rounds: body.rounds, ruleset: 'column13', round: 1, status: 'setup' }
         });
-        return { id, secret };
+        return { id, secret: id };
       }, true);
     }
     const user = await this.identity();
@@ -169,7 +217,7 @@ export class FirebaseGame {
       };
       if (add) changes[gamePath + '/players/' + targetSlot + '/name'] = body.name;
       await isolated(user, ({db}) => update(ref(db), changes), true);
-      issuedPlayers.set(secret, uid);
+      if (!this.closed) issuedPlayers.set(secret, uid);
       return { id: targetSlot, secret };
     }
     return isolated(user, async ({db}) => {
@@ -178,6 +226,11 @@ export class FirebaseGame {
       if (action === 'name') return set(ref(db, playerPath + '/name'), body.name);
       if (action === 'score') {
         const { round, category, value, extra } = body;
+        if (data.game.ruleset === 'column13') {
+          return set(ref(db, playerPath + '/cards/' + round + '/' + body.ordinal), {
+            category, value, extra, ordinal: body.ordinal, ...(body.crossed ? { crossed:true } : {})
+          });
+        }
         return set(ref(db, playerPath + '/scores/' + round), { category, value, extra });
       }
       throw problem('Unknown game action.', 400);

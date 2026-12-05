@@ -17,6 +17,17 @@ test('the six authoritative faces stay up after arbitrary upright yaw', () => {
   }
 });
 
+test('the same physical landing can display any official face without another turn', () => {
+  assert.equal(typeof model.rollFaceOffset, 'function');
+  for (const originalTop of [1, 2, 3, 4, 5, 6]) {
+    const physicalOrientation = model.faceUp(originalTop, 0.71);
+    for (const officialFace of [1, 2, 3, 4, 5, 6]) {
+      const offset = model.rollFaceOffset(physicalOrientation, officialFace);
+      assert.equal(model.topFace(model.multiplyRotations(physicalOrientation, offset)), officialFace);
+    }
+  }
+});
+
 test('held dice are excluded from the same live reroll in every view', () => {
   assert.equal(typeof model.createDicePresentation, 'function');
   const present = model.createDicePresentation(() => 1000);
@@ -53,6 +64,17 @@ test('a changed hold moves independently and a Yahtzee is recognized without inv
   const result = present({ ...base, rollId: 'roll-2', dice: [5, 5, 5, 5, 5] });
   assert.equal(result.yahtzee, true);
   assert.deepEqual(result.dice, [5, 5, 5, 5, 5]);
+});
+
+test('authoritative timing takes precedence and allows a late viewer to join the live roll', () => {
+  assert.equal(typeof model.rollTiming, 'function');
+  assert.deepEqual(model.rollTiming({}, 10000), { startsAt: 10000, endsAt: 15000, duration: 5000, elapsed: 0, remaining: 5000 });
+  assert.deepEqual(model.rollTiming({ rollAt: 2000, settlesAt: 7000, rollMs: 3000 }, 5900),
+    { startsAt: 2000, endsAt: 7000, duration: 5000, elapsed: 3900, remaining: 1100 });
+  assert.equal(model.rollTiming({ rollAt: 2000, settlesAt: 2000, rollMs: 0 }, 2000).remaining, 0);
+  const live = { ...base, rollId: 'server-roll', rollAt: 2000, settlesAt: 7000, silent: true };
+  assert.deepEqual(model.createDicePresentation(() => 5900)(live).animate, [0, 2, 3, 4]);
+  assert.deepEqual(model.createDicePresentation(() => 7001)(live).animate, []);
 });
 
 test('timer audio plays each second and final warning at most once per turn', () => {

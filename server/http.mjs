@@ -60,7 +60,7 @@ export function onlineServer({ store, verifyIdToken, allowedOrigins, onError = (
     }
     const route = request.url;
     if (request.method === 'GET' && route === '/health') return send(200, { ok: true });
-    if (route !== '/online/session' && route !== '/online/actions') return send(404, { error: 'Not found.' });
+    if (!['/online/session','/online/actions','/online/list','/online/delete'].includes(route)) return send(404, { error: 'Not found.' });
     if (request.method === 'OPTIONS') return send(204);
     if (request.method !== 'POST') {
       response.setHeader('Allow', 'POST, OPTIONS');
@@ -70,17 +70,23 @@ export function onlineServer({ store, verifyIdToken, allowedOrigins, onError = (
     try {
       const token = request.headers.authorization?.match(/^Bearer ([A-Za-z0-9_.-]{1,6000})$/i)?.[1];
       if (!token) throw new GameError(401, 'A valid Firebase login is required.');
-      let uid;
+      let claims;
       try {
-        ({ uid } = await verifyIdToken(token));
+        claims = await verifyIdToken(token);
       } catch {
         throw new GameError(401, 'A valid Firebase login is required.');
       }
-      consume(uid);
+      consume(claims.uid);
       const body = await readJson(request);
+      const admin = await store.isAdmin(claims);
+      if (route === '/online/list' || route === '/online/delete') {
+        if (!admin) throw new GameError(403, 'Administrator access is required.');
+        if (route === '/online/list') return send(200, await store.list());
+      }
       if (!validGameId(body.gameId)) throw new GameError(400, 'Invalid game ID.');
-      const result = route === '/online/session' ? await store.session(body.gameId, uid) :
-        await store.action(uid, body);
+      if (route === '/online/delete') return send(200, await store.delete(body.gameId));
+      const result = route === '/online/session' ? await store.session(body.gameId, claims.uid, admin) :
+        await store.action(claims.uid, body, admin);
       return send(200, result);
     } catch (error) {
       if (error instanceof GameError) return send(error.status, { error: error.message });

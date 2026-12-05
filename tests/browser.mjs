@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { chromium } from 'playwright';
-import { completedGame, readGame } from './live.mjs';
+import { completedGame, readGame, loginAdmin, identity, seedLegacyRoom } from './live.mjs';
 import { capturePlayerLink, verifyPrivateLinks } from './link-check.mjs';
 import { verifyDisposedWrite } from './disposed-write.mjs';
 
@@ -88,11 +88,43 @@ async function dropScoreAcknowledgement(page, id, slot, round) {
 try {
   const [admin, a, b, main] = await Promise.all([390, 360, 390, 360].map(session));
   await admin.goto(site);
+  await loginAdmin(admin);
   await field(admin, 'gameName').fill('Saturday dice');
   await field(admin, 'rounds').selectOption('6');
   await submit(admin, 'create').click();
-  await admin.waitForURL(/#admin\/[0-9a-f]{32}\/[0-9a-f]{32}$/);
-  const [, id, host] = new URL(admin.url()).hash.split('/');
+  await admin.waitForURL(/#admin\/[0-9a-f]{32}(?:\/[0-9a-f]{32})?$/);
+  const [, columnId] = new URL(admin.url()).hash.split('/');
+  const p0 = await rosterSlot(admin,columnId,'0','Alice');
+  const p1 = await rosterSlot(admin,columnId,'1','Bo');
+  await Promise.all([a.goto(p0.url.href), b.goto(p1.url.href), main.goto(site+'#main/'+columnId)]);
+  await loginAdmin(main);
+  await submit(admin,'advance').click();
+  await a.locator('input[data-category="8"]').fill('0');
+  await submit(a,'score').click();
+  await b.locator('input[data-category="0"]').fill('3');
+  await submit(b,'score').click();
+  await a.locator('input[data-category="12"]').waitFor();
+  assert.equal(await a.locator('input[data-category="8"]').count(),0);
+  await field(a,'faces').fill('66666');
+  const choice = a.locator('td[data-choice="11"][data-rank="best"]');
+  const square = choice.locator('[data-action="assisted"]');
+  assert.equal(await a.locator('.category-table thead th').count(),8);
+  assert.ok(await square.evaluate(el=>el.offsetWidth >= 48 && el.offsetWidth === el.offsetHeight));
+  await square.click();
+  await choice.getByRole('button',{name:'Confirm score'}).click();
+  await b.locator('input[data-category="12"]').waitFor();
+  const firstCard = (await readGame(columnId)).players[0].cards[1];
+  assert.equal(firstCard[1].crossed,true);
+  assert.equal(firstCard[2].value,50);
+  assert.equal(await submit(admin,'advance').isEnabled(),false);
+  console.log('PASS new Physical columns: Alice and Bo alternate, a crossed box locks, the next score stays in R1, assisted scoring works.');
+
+  // Continue the original recovery and link-rotation regression on an actual legacy room.
+  await Promise.all([a,b,main].map(page=>page.goto('about:blank')));
+  const account = await identity();
+  const id = randomBytes(16).toString('hex'), host=account.secret;
+  await seedLegacyRoom(id,account.id,{name:'Legacy table',max_rounds:6,round:1,status:'setup'});
+  await admin.goto(site+'#admin/'+id+'/'+host);
   const alice = await rosterSlot(admin, id, '0', '');
   const bob = await rosterSlot(admin, id, '1', 'Bo');
   assert.ok(alice.secret !== bob.secret);
@@ -128,7 +160,7 @@ try {
   await b.getByRole('button', {name:'Confirm & lock round 1'}).waitFor();
   await field(b, 'faces').fill('44444');
   await b.getByText('Yahtzee!', {exact:true}).waitFor();
-  await field(b, 'assisted').selectOption('11');
+  await b.locator('td [data-action="assisted"][data-id="11"]').click();
   await submit(b, 'score').click();
   await main.getByText('50', {exact:true}).first().waitFor();
   assert.equal(await input.inputValue(), '0', 'zero draft survived another player’s live update and switching views');
@@ -156,7 +188,7 @@ try {
   assert.equal(await a.locator('input[data-category="0"]:enabled').count(), 0);
   assert.equal(await a.locator('input[data-category]:enabled').count(), 12);
   await verifyDisposedWrite(a, id, alice.slot);
-  await verifyPrivateLinks(admin, id, host, bob.slot, b);
+  await verifyPrivateLinks(admin, id, bob.slot, b);
   for (const [rounds, size] of [[6,2],[10,3],[13,4]]) {
     const fixture = await completedGame(rounds, size);
     await main.goto(site + '#main/' + fixture.game.id);

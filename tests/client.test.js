@@ -15,7 +15,7 @@ test('hash parser accepts exactly the three game link shapes and an empty home',
   assert.deepEqual(readRoute('#main/' + id), { kind: 'main', id });
   assert.deepEqual(readRoute('#admin/' + id + '/' + secret), { kind: 'admin', id, secret });
   assert.deepEqual(readRoute('#play/' + secret), { kind: 'play', secret });
-  for (const malformed of ['#main/' + id + '/' + secret, '#play/', '#admin/' + id, '#other', '#main/%2F']) {
+  for (const malformed of ['#main/' + id + '/' + secret, '#play/', '#admin/' + id + '/', '#other', '#main/%2F']) {
     assert.deepEqual(readRoute(malformed), { kind: 'invalid' });
   }
 });
@@ -50,46 +50,21 @@ test('an ambiguous submission requires an independently fetched matching score i
   }
 });
 
-test('only public game history survives reload, while the open host page can share its issued links', () => {
-  const items = new Map();
-  const storage = { getItem: key => items.get(key) || null, setItem: (key, value) => items.set(key, value) };
-  const host = gameLibrary(storage);
-  host.visit(id, 'Friday', secret);
-  host.playerLink(id, secret, playerId, playerSecret);
-  assert.equal(host.adminLink(id), secret);
-  assert.equal(host.playerLink(id, secret, playerId), playerSecret);
-  assert.equal(host.playerLink(id, playerSecret, playerId), '');
-  const stored = JSON.stringify([...items]);
-  assert.ok(!stored.includes(secret) && !stored.includes(playerSecret));
-  const reopened = gameLibrary(storage);
-  reopened.visit(id, 'Friday');
-  assert.deepEqual(reopened.recent(), [{ id, name: 'Friday', admin: false }]);
-  assert.equal(reopened.adminLink(id), '');
-  reopened.visit(id, 'Friday', secret);
-  assert.equal(reopened.playerLink(id, secret, playerId), '');
-  host.playerLink(id, secret, playerId, '');
-  assert.equal(host.playerLink(id, secret, playerId), '');
+test('issued player links stay in memory and are cleared on admin sign-out', () => {
+  const removed = [];
+  const host = gameLibrary({removeItem:key=>removed.push(key)});
+  assert.deepEqual(removed, ['yahtzee.live.recent']);
+  host.playerLink(id,playerId,playerSecret);
+  assert.equal(host.playerLink(id,playerId),playerSecret);
+  assert.equal(gameLibrary().playerLink(id,playerId),'');
+  host.clear();
+  assert.equal(host.playerLink(id,playerId),'');
 });
 
-test('unavailable local storage leaves a newly issued link usable in the open tab', () => {
-  const denied = () => { throw new Error('Storage disabled'); };
-  const host = gameLibrary({ getItem: denied, setItem: denied });
-  host.visit(id, 'Private game', secret);
-  host.playerLink(id, secret, playerId, playerSecret);
-  assert.equal(host.playerLink(id, secret, playerId), playerSecret);
-  assert.equal(host.adminLink(id), secret);
-  assert.equal(host.persistent, false);
-});
-
-test('a quota error keeps the open host’s private links and updated public history usable', () => {
-  const items = new Map();
-  const storage = { getItem: key => items.get(key) || null, setItem: (key, value) => items.set(key, value) };
-  const host = gameLibrary(storage);
-  host.visit(id, 'Friday', secret);
-  host.playerLink(id, secret, playerId, playerSecret);
-  storage.setItem = () => { throw new Error('Quota exceeded'); };
-  host.visit(id, 'Saturday');
-  assert.equal(host.adminLink(id), secret);
-  assert.equal(host.playerLink(id, secret, playerId), playerSecret);
-  assert.deepEqual(host.recent(), [{ id, name: 'Saturday', admin: true }]);
+test('unavailable storage leaves private sharing usable for the signed-in session', () => {
+  const host = gameLibrary({removeItem() { throw Error('Storage disabled'); }});
+  host.playerLink(id,playerId,playerSecret);
+  assert.equal(host.playerLink(id,playerId),playerSecret);
+  host.playerLink(id,playerId,'');
+  assert.equal(host.playerLink(id,playerId),'');
 });

@@ -1,3 +1,4 @@
+import { loginAdmin } from './live.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
@@ -61,6 +62,7 @@ async function verifyTableTurn(a,b,main) {
   for (const p of [b,main]) assert.equal(await die(p,0).isDisabled(),true);
   await die(a,0).click();
   for(const p of pages) await p.locator('[data-dice-index="0"][data-dice-held="true"]').waitFor();
+  if(process.env.CAPTURE_TABLE) await a.locator('[data-online-table]').screenshot({path:'.local/held-table.png'});
   await die(a,0).click();
   for(const p of pages) await p.locator('[data-dice-index="0"][data-dice-held="false"]').waitFor();
   await die(a,0).click();
@@ -81,35 +83,45 @@ let stage = 'create';
 try {
   const [host,a,b,main] = await Promise.all([390,360,390,360].map(pageFor));
   await host.goto(site);
+  await loginAdmin(host);
   await host.getByRole('link',{name:'Online dice'}).click();
   await form(host,'create').locator('[name=gameName]').fill('Friday online table');
   await form(host,'create').locator('[name=rounds]').selectOption('6');
+  assert.equal(await form(host,'create').locator('[name=rollDurationMs]').inputValue(),'5000');
+  await form(host,'create').locator('[name=rollDurationMs]').selectOption('900');
   await submit(host,'create').click();
   await form(host,'add').waitFor();
   const invites = [await add(host,'Alice',0),await add(host,'Bo',1)];
   const mainHash = await host.getByRole('link',{name:'View MAIN'}).getAttribute('href');
   await Promise.all([a.goto(invites[0]),b.goto(invites[1]),main.goto(site+mainHash)]);
+  await loginAdmin(main);
   await action(host,'start').click();
   await Promise.all([active(a).waitFor(),watcher(b,'Alice').waitFor(),watcher(main,'Alice').waitFor()]);
   await Promise.all([fits(a),fits(b),fits(main)]);
-  await b.locator('[data-score-review] summary').click();
   const reviewOpen = () => b.locator('[data-score-review]').getAttribute('open');
+  assert.notEqual(await reviewOpen(),null);
+  assert.equal(await b.locator('.category-table thead th').count(),8);
+  await b.locator('[data-score-review] summary').click();
   stage = 'live roll and holds';
   await verifyTableTurn(a,b,main);
-  assert.notEqual(await reviewOpen(),null);
+  assert.equal(await reviewOpen(),null);
+  await b.locator('[data-score-review] summary').click();
   await b.context().setOffline(true);
   await b.locator('.connection').filter({hasText:/Offline|Reconnecting/}).waitFor();
-  await action(a,'select').filter({hasText:'Chance'}).click();
+  const chance = a.locator('td [data-online="select"][data-id="12"]');
+  await chance.click();
+  await a.locator('td:has([data-online="confirm"])').waitFor();
   await main.locator('.online-proposal').filter({hasText:'Chance'}).waitFor();
   await b.context().setOffline(false);
-  for (const p of [b,main]) await p.locator('.online-proposal').filter({hasText:'Chance'}).waitFor();
+  await b.locator('.connection').filter({hasText:'Live'}).waitFor();
+  assert.equal(await b.locator('.online-proposal').count(),0);
   await main.reload();
   await watcher(main,'Alice').waitFor();
   await main.locator('.online-proposal').filter({hasText:'Chance'}).waitFor();
   await action(a,'confirm').click();
   await Promise.all([watcher(a,'Bo').waitFor(),active(b).waitFor(),watcher(main,'Bo').waitFor()]);
   stage = 'complete six rounds';
-  for(let turn=1;turn<12;turn++) {
+  for(let turn=1;turn<2*6*13;turn++) {
     const p = turn%2 ? b : a;
     await active(p).waitFor();
     await rollButton(p).click();

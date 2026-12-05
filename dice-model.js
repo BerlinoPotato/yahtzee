@@ -23,6 +23,20 @@ export function topFace([x, y, z, w]) {
   return best;
 }
 
+export function multiplyRotations([ax, ay, az, aw], [bx, by, bz, bw]) {
+  return [
+    aw * bx + ax * bw + ay * bz - az * by,
+    aw * by - ax * bz + ay * bw + az * bx,
+    aw * bz + ax * by - ay * bx + az * bw,
+    aw * bw - ax * bx - ay * by - az * bz,
+  ];
+}
+
+export function rollFaceOffset(physicalLanding, officialFace) {
+  const [x, y, z, w] = faceUp(topFace(physicalLanding));
+  return multiplyRotations([-x, -y, -z, w], faceUp(officialFace));
+}
+
 function remember(seen, id) {
   if (!id || seen.has(id)) return false;
   seen.add(id);
@@ -32,6 +46,15 @@ function remember(seen, id) {
 
 function isLive(at, now, maxAge) {
   return at == null || (Number.isFinite(at) && at <= now + 1500 && at >= now - maxAge);
+}
+
+export function rollTiming({ rollAt, settlesAt, rollMs }, now = Date.now()) {
+  const configured = Number.isFinite(rollMs) && rollMs >= 0 ? rollMs : 5000;
+  const startsAt = Number.isFinite(rollAt) ? rollAt : Number.isFinite(settlesAt) ? settlesAt - configured : now;
+  const endsAt = Number.isFinite(settlesAt) && settlesAt >= startsAt ? settlesAt : startsAt + configured;
+  const duration = endsAt - startsAt;
+  const elapsed = Math.max(0, Math.min(duration, now - startsAt));
+  return { startsAt, endsAt, duration, elapsed, remaining: Math.max(0, endsAt - now) };
 }
 
 export function createDicePresentation(now = Date.now) {
@@ -45,15 +68,17 @@ export function createDicePresentation(now = Date.now) {
       ? [...state.dice] : [];
     const held = Array.from({ length: 5 }, (_, index) => Boolean(state.held?.[index]));
     const time = now();
+    const timing = rollTiming(state, time);
     const hydrated = Boolean(previous);
     const changedRoll = remember(rolls, state.rollId);
     const sameRoll = previous?.rollId === state.rollId && previous?.turnId === state.turnId;
-    const animate = hydrated && visible && changedRoll && isLive(state.rollAt, time, 2500)
+    const sharedTiming = Number.isFinite(state.rollAt) && Number.isFinite(state.settlesAt);
+    const animate = (hydrated || sharedTiming) && visible && changedRoll && timing.remaining > 0 && timing.startsAt <= time + 1500
       ? dice.flatMap((_, index) => held[index] ? [] : [index]) : [];
     const holdChanges = hydrated && visible && sameRoll
       ? held.flatMap((value, index) => value === previous.held[index] ? [] : [{ index, held: value }]) : [];
-    const cues = (state.cues || []).filter(cue => remember(sounds, cue.id) && hydrated && visible && isLive(cue.at, time, 4000));
+    const cues = (state.cues || []).filter(cue => remember(sounds, cue.id) && hydrated && visible && !state.silent && isLive(cue.at, time, 4000));
     previous = { version, rollId: state.rollId, turnId: state.turnId, held };
-    return { dice, held, animate, holdChanges, cues, yahtzee: dice.length === 5 && dice.every(value => value === dice[0]) };
+    return { dice, held, animate, timing, holdChanges, cues, yahtzee: dice.length === 5 && dice.every(value => value === dice[0]) };
   };
 }

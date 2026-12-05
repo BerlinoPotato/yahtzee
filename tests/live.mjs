@@ -7,6 +7,29 @@ const authOrigin = 'http://127.0.0.1:9099';
 const namespace = 'demo-yahtzee-default-rtdb';
 const capability = () => randomBytes(16).toString('hex');
 
+// Use the Auth emulator's simulated Google provider, never a live Google account.
+export async function adminIdentity(email = 'host-' + capability() + '@example.test', approved = true) {
+  const claims = {sub:email, email, email_verified:true, aud:'demo-yahtzee', iss:'https://accounts.google.com'};
+  const credential = [ {alg:'none',typ:'JWT'}, claims ].map(part =>
+    Buffer.from(JSON.stringify(part)).toString('base64url')).join('.') + '.';
+  const response = await fetch(authOrigin + '/identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=demo-yahtzee', {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
+      requestUri:'http://localhost', returnSecureToken:true,
+      postBody:new URLSearchParams({providerId:'google.com',id_token:credential}).toString()
+    })
+  });
+  const result = await response.json();
+  assert.equal(response.status,200,'emulator Google authentication: ' + (result.error?.message || 'OK'));
+  if (approved) {
+    const entry = '/adminEmails/' + encodeURIComponent(email.toLowerCase().replaceAll('.',','));
+    const saved = await fetch(databaseOrigin + entry + '.json?ns=' + namespace, {
+      method:'PUT',headers:{Authorization:'Bearer owner','Content-Type':'application/json'},body:'true'
+    });
+    assert.equal(saved.status,200,'allowlisted emulator fixture');
+  }
+  return {id:result.localId,token:result.idToken,email};
+}
+
 export async function identity(secret = capability(), method = 'signUp') {
   const url = authOrigin + '/identitytoolkit.googleapis.com/v1/accounts:' + method + '?key=demo-yahtzee';
   const body = { ...await credentialsFor(secret), returnSecureToken: true };
@@ -18,6 +41,13 @@ export async function identity(secret = capability(), method = 'signUp') {
   const result = await response.json();
   assert.ok(response.ok, 'Auth emulator ' + method + ' returned ' + response.status + ' (' + (result.error?.message ?? '') + ')');
   return { id: result.localId, token: result.idToken, secret };
+}
+
+export async function loginAdmin(page, account) {
+  const { email } = account || await adminIdentity();
+  assert.equal(new URL(page.url()).hostname, '127.0.0.1');
+  await page.locator('[name="emulatorEmail"]').fill(email);
+  await page.locator('[data-auth="login"]').click();
 }
 
 export async function database(path, { method = 'GET', body, account, denied = false } = {}) {
@@ -38,8 +68,10 @@ export async function database(path, { method = 'GET', body, account, denied = f
   return data;
 }
 
-export function readGame(id) {
-  return database('/games/' + id);
+let reader;
+export async function readGame(id) {
+  reader ??= adminIdentity();
+  return database('/games/' + id, {account:await reader});
 }
 
 export async function readPlayerCapability(secret, denied = false) {
@@ -59,17 +91,23 @@ export async function rotateAsHost(id, slot, account) {
   return replacement;
 }
 
+// Only seed the original setup metadata for games predating ruleset versioning.
+export async function seedLegacyRoom(id, uid, meta) {
+  const response = await fetch('http://127.0.0.1:9000/.json?ns=demo-yahtzee-default-rtdb', {
+    method:'PATCH', headers:{'Content-Type':'application/json',Authorization:'Bearer owner'},
+    body:JSON.stringify({['hosts/'+id]:uid,['games/'+id+'/meta']:meta})
+  });
+  assert.equal(response.status,200,'legacy setup fixture in local emulator');
+}
+
 // Every fixture uses new game IDs and ordinary Auth emulator identities under the deployed rules.
 export async function completedGame(rounds, size) {
-  const host = await identity();
-  const game = { id: capability(), secret: host.secret };
+  const host = await adminIdentity();
+  const game = { id: capability(), secret: capability() };
   const meta = { name: 'Acceptance ' + rounds, max_rounds: rounds, round: 1, status: 'setup' };
   const gamePath = '/games/' + game.id;
   const metaPath = gamePath + '/meta';
-  await database('/', {
-    method: 'PATCH', account: host,
-    body: { ['hosts/' + game.id]: host.id, [metaPath.slice(1)]: meta },
-  });
+  await seedLegacyRoom(game.id,host.id,meta);
   const slots = [];
   for (let i = 0; i < size; i++) {
     const slot = String(i);

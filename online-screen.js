@@ -1,21 +1,24 @@
+import {deliverLink} from './client-state.js';
 import { OnlineService } from './online-provider.js';
-import { normalizeOnline, onlineControls, clockDisplay, recheckAccess, renderOnline } from './online-views.js';
+import { revealScorecardColumn, scorecardColumn } from './views.js';
+import { normalizeOnline, onlineControls, clockDisplay, recheckAccess, renderOnline, rollWindow } from './online-views.js';
 
 const uncertainty = error => !error.status || error.status >= 500;
 
-export function mountOnline(root, route, endpoint, library) {
+export function mountOnline(root, route, endpoint) {
   const events = new AbortController();
-  const publicOnly = !endpoint && route.kind === 'main';
-  const service = endpoint || publicOnly ? new OnlineService(route,endpoint) : null;
+  const historyOnly = !endpoint && route.kind === 'main';
+  const service = endpoint || historyOnly ? new OnlineService(route,endpoint) : null;
   const s = {
-    route, game:null, role:'main', slot:null, publicOnly, unavailable:!service, online:false, connection:service ? 'Connecting' : 'Unavailable',
-    busy:false, pending:null, rolling:false, form:{gameName:'',rounds:13,timerSeconds:60,timeoutPolicy:'warning',playerName:''},
+    route, game:null, role:'main', slot:null, historyOnly, unavailable:!service, online:false, connection:service ? 'Connecting' : 'Unavailable',
+    busy:false, pending:null, rolling:false, form:{gameName:'',rounds:13,timerSeconds:60,timeoutPolicy:'warning',rollDurationMs:5000,playerName:''},
     tab:'main', links:{}, notice:'', now:Date.now(), offset:0
   };
   let closed = false, authEpoch = 0, shareEpoch = 0, refreshing = false, capturedSeq = 0;
   let tableNode, renderer, renderPromise, silentSnapshot = true, cues = [], lastDice, nextPolicyCheck = '';
   let lastHTML = '', hadConnection = false, initialLive = false;
   let latestWhileChecking, retryHandle, retryDelay = 1500, composing = false;
+  let pulseRoll, keyboardChoice;
   root.classList.add('online-screen');
   const current = () => !closed;
   const on = (target,name,handler) => target.addEventListener(name,handler,{signal:events.signal});
@@ -29,9 +32,8 @@ export function mountOnline(root, route, endpoint, library) {
     if (!turn && !lastDice) return null;
     const controls = onlineControls(game,s,s.now);
     if (turn) {
-      const roll = [...game.events].reverse().find(event => event.type === 'roll' && event.turnId === turn.id);
       lastDice = {dice:turn.dice, held:turn.held, turnId:turn.id, rollId:turn.rolls ? turn.id + '/' + turn.rolls : '',
-        rollAt:(roll?.at ?? turn.settlesAt ?? 0)-s.offset, rollsRemaining:3-turn.rolls};
+        ...rollWindow(game,s.offset),rollsRemaining:3-turn.rolls};
     }
     return {...lastDice,version:game.version,canRoll:controls.roll,canHold:controls.hold,cues,silent:silentSnapshot,
       timerId:turn?.deadlineAt ? turn.id + ':' + turn.deadlineAt : '',
@@ -49,12 +51,17 @@ export function mountOnline(root, route, endpoint, library) {
       }
     }
     // A failed renderer download must still leave the official results playable.
-    const dice = state.dice.map((value,index) =>
-      '<button type="button" data-online="hold" data-id="' + index + '" aria-pressed="' + Boolean(state.held[index]) +
-      '" aria-label="' + (state.held[index] ? 'Release' : 'Hold') + ' die ' + (index+1) + ', ' + Number(value) + '"' +
-      (state.canHold ? '' : ' disabled') + '>' + String.fromCodePoint(0x267f+Number(value)) + '</button>').join('');
+    const settling = Date.now() < state.settlesAt;
+    const dice = state.dice.map((value,index) => {
+      const held = Boolean(state.held[index]), moving = settling && !held;
+      const label = moving ? 'Die ' + (index+1) + ' is rolling' :
+        (held ? 'Release' : 'Hold') + ' die ' + (index+1) + ', ' + Number(value);
+      return '<button type="button" data-online="hold" data-id="' + index + '" aria-pressed="' + held + '" aria-label="' +
+        label + '"' + (state.canHold ? '' : ' disabled') + '>' + (moving ? '…' : String.fromCodePoint(0x267f+Number(value))) + '</button>';
+    }).join('');
     const markup = '<div class="online-fallback"><div>' + dice + '</div><button type="button" data-online="roll" class="primary"' +
-      (state.canRoll ? '' : ' disabled') + '>Roll dice</button><span>' + state.rollsRemaining + ' rolls left</span></div>';
+      (state.canRoll ? '' : ' disabled') + '>Roll dice</button><span>' + state.rollsRemaining +
+      (state.rollsRemaining === 1 ? ' roll left' : ' rolls left') + '</span></div>';
     if (tableNode.innerHTML !== markup) tableNode.innerHTML = markup;
   }
 
@@ -100,11 +107,13 @@ export function mountOnline(root, route, endpoint, library) {
     const html = renderOnline(s);
     if (html !== lastHTML) {
       const focus = document.activeElement;
+      const tableFocus = tableNode?.contains(focus) ? focus : null;
       const name = root.contains(focus) ? focus.name : null;
       const focusedAction = root.contains(focus) ? focus.dataset.online : null;
       const focusedId = focus?.dataset?.id;
       const caret = name && focus.tagName === 'INPUT' ? focus.selectionStart : null;
       const review = root.querySelector('[data-score-review]')?.open;
+      const previousColumn = scorecardColumn(root);
       const scroll = [...root.querySelectorAll('.score-scroll,.view-tabs')].map(el=>el.scrollLeft);
       root.innerHTML = html;
       lastHTML = html;
@@ -116,9 +125,12 @@ export function mountOnline(root, route, endpoint, library) {
       } else if (tableNode) {
         renderer?.destroy(); renderer = null; tableNode = null; renderPromise = null;
       }
-      if (review && root.querySelector('[data-score-review]')) root.querySelector('[data-score-review]').open = true;
+      const newReview = root.querySelector('[data-score-review]');
+      if (newReview && review !== undefined) newReview.open = review;
       root.querySelectorAll('.score-scroll,.view-tabs').forEach((el,i) => { el.scrollLeft = scroll[i] || 0; });
-      if (name) {
+      if (scorecardColumn(root) !== previousColumn) revealScorecardColumn(root);
+      if (tableFocus?.isConnected && !tableFocus.disabled) tableFocus.focus({preventScroll:true});
+      else if (name) {
         const field = [...root.querySelectorAll('input,select')].find(el=>el.name === name);
         field?.focus({preventScroll:true});
         if (field && caret != null) field.setSelectionRange?.(caret,caret);
@@ -126,6 +138,19 @@ export function mountOnline(root, route, endpoint, library) {
         const replacement = [...root.querySelectorAll('button[data-online]')].find(el =>
           el.dataset.online === focusedAction && el.dataset.id === focusedId);
         replacement?.focus({preventScroll:true});
+      }
+      if (keyboardChoice != null && !s.busy) {
+        if (document.activeElement === document.body) {
+          root.querySelector('button[data-online="confirm"][data-id="'+keyboardChoice+'"]')?.focus({preventScroll:true});
+        }
+        keyboardChoice = null;
+      }
+      const turn = s.game?.turn;
+      const elapsed = turn && s.now-turn.settlesAt;
+      if (turn && pulseRoll === turn.id+'/'+turn.rolls && elapsed >= 0 && elapsed < 1000) {
+        const card = root.querySelector('.card-panel');
+        card?.style.setProperty('--pulse-delay',-elapsed+'ms');
+        card?.classList.add('new-roll-choices');
       }
     }
     updateDice();
@@ -135,19 +160,19 @@ export function mountOnline(root, route, endpoint, library) {
   function accept(raw, silent = false) {
     const game = normalizeOnline(raw), old = s.game;
     if (!game || (old && game.version < old.version)) return;
-    if (!old || old.name !== game.name) {
-      if (route.kind !== 'play') library.visit(game.id,game.name,route.kind === 'admin' ? route.secret : undefined,'online');
-    }
     if (!old || old.settings.timerSeconds !== game.settings.timerSeconds) s.form.timerSeconds = game.settings.timerSeconds;
     if (!old || old.settings.timeoutPolicy !== game.settings.timeoutPolicy) s.form.timeoutPolicy = game.settings.timeoutPolicy;
+    if (!old || old.settings.rollDurationMs !== game.settings.rollDurationMs) s.form.rollDurationMs = game.settings.rollDurationMs;
     const own = game.players.find(p=>p.id === s.slot);
     if (own && (s.form.displayName == null || s.form.displayName === old?.players.find(p=>p.id === s.slot)?.name)) s.form.displayName = own.name;
     s.links = Object.fromEntries(game.players.map(p=>[p.id,service.hasInvite(p.id)]));
     const incoming = game.events.filter(event=>event.seq > capturedSeq);
     const verify = !silent && route.kind === 'play' && old && game.version > old.version &&
       recheckAccess(incoming,capturedSeq,s.slot);
-    if (silent || !old) { silentSnapshot = true; cues = []; }
+    if (silent || !old) { silentSnapshot = true; cues = []; pulseRoll = null; }
     else if (incoming.length) {
+      const roll = [...incoming].reverse().find(event=>event.type === 'roll' && event.turnId === game.turn?.id);
+      if (roll) pulseRoll = roll.turnId+'/'+roll.rolls;
       cues = incoming.filter(event=>serverNow()-event.at < 4000).flatMap(event => {
         const type = event.type === 'turn-started' ? String(event.slot) === s.slot ? 'your-turn' : 'turn' :
           event.type === 'score-confirmed' ? 'score' : event.type === 'game-completed' ? 'winner' : null;
@@ -229,8 +254,7 @@ export function mountOnline(root, route, endpoint, library) {
       retryDelay = 1500; clearTimeout(retryHandle);
       const {action,gameId} = command.body;
       if (action === 'create') {
-        library.visit(gameId,result.public.name,command.seed,'online');
-        if (current()) location.hash = '#online/admin/' + gameId + '/' + command.seed;
+        if (current()) location.hash = '#online/admin/' + gameId;
         return;
       }
       if (!current()) return;
@@ -273,24 +297,20 @@ export function mountOnline(root, route, endpoint, library) {
     if (action === 'confirm' && controls.score && s.game.turn.selection) act('confirm');
   }
   async function share(action, id, copyOnly = false) {
+    if (action !== 'share-main' && (route.kind !== 'admin' || s.role !== 'admin')) return;
     const epoch = ++shareEpoch;
     const live = () => current() && epoch === shareEpoch && !s.denied;
     s.copyLink = null;
     try {
-      let path = '#online/main/' + route.id;
-      if (action === 'share-admin') path = '#online/admin/' + route.id + '/' + route.secret;
-      if (action === 'share-player') path = '#online/play/' + route.id + '/' + await service.verifyInvite(id);
+      const result = await deliverLink(async () => {
+        let path = '#online/main/' + route.id;
+        if (action === 'share-admin') path = '#online/admin/' + route.id;
+        if (action === 'share-player') path = '#online/play/' + route.id + '/' + await service.verifyInvite(id);
+        return location.origin + location.pathname + path;
+      },'Yahtzee Live',copyOnly,live);
       if (!live()) return;
-      const url = location.origin + location.pathname + path;
-      if (!copyOnly && navigator.share) {
-        try { await navigator.share({title:'Yahtzee Live',url}); return; }
-        catch (error) {
-          if (!live()) return;
-          if (error.name === 'AbortError') { s.copyLink = {action,id}; s.notice = 'Sharing closed. You can copy the link.'; draw(); return; }
-        }
-      }
-      try { await navigator.clipboard.writeText(url); if (live()) s.notice = 'Link copied.'; }
-      catch { if (live()) window.prompt('Copy this link',url); }
+      if (result === 'copied') s.notice = 'Link copied.';
+      if (result === 'cancelled') { s.copyLink = {action,id}; s.notice = 'Sharing closed. You can copy the link.'; }
     } catch (error) {
       if (live()) { s.notice = error.message; if (id != null) s.links[id] = service.hasInvite(id); }
     } finally { if (live()) draw(); }
@@ -301,7 +321,7 @@ export function mountOnline(root, route, endpoint, library) {
     if (!action) return;
     event.preventDefault();
     const form = formValues(event.target);
-    const settings = {timerSeconds:Number(form.timerSeconds),timeoutPolicy:form.timeoutPolicy};
+    const settings = {timerSeconds:Number(form.timerSeconds),timeoutPolicy:form.timeoutPolicy,rollDurationMs:Number(form.rollDurationMs)};
     if (action === 'create') act(action,{name:form.gameName.trim(),rounds:Number(form.rounds),...settings});
     if (action === 'add') act(action,{name:form.playerName.trim()});
     if (action === 'name') act(action,{name:form.displayName.trim()});
@@ -318,12 +338,15 @@ export function mountOnline(root, route, endpoint, library) {
   on(root,'compositionstart',() => { composing = true; });
   on(root,'compositionend',event => { composing = false; input(event); requestAnimationFrame(draw); });
   on(root,'click',event => {
+    if (event.target.closest('[data-score-review] > summary')) requestAnimationFrame(()=>revealScorecardColumn(root));
     const button = event.target.closest('button[data-online]');
     if (!button || button.disabled) return;
     const {online:action,id} = button.dataset;
     if (action === 'tab') { s.tab = id; draw(); return; }
+    if (action === 'select' && event.detail === 0) keyboardChoice = Number(id);
     if (action === 'retry' && s.pending) { send(s.pending); return; }
     if (action === 'refresh') { refresh(); return; }
+    if (['copy-main','copy-admin','copy-player'].includes(action)) { share(action.replace('copy-', 'share-'),id,true); return; }
     if (action.startsWith('share-')) { share(action,id); return; }
     if (action === 'copy' && s.copyLink) { share(s.copyLink.action,s.copyLink.id,true); return; }
     if (action === 'up' || action === 'down') {

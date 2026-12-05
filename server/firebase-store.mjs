@@ -1,5 +1,17 @@
 import { randomInt } from 'node:crypto';
-import { elapse, session, transition } from './turn-engine.mjs';
+import { elapse, GameError, session, transition } from './turn-engine.mjs';
+
+const retentionMs = 72 * 60 * 60 * 1000;
+
+function creationTime(record) {
+  const game = record.public;
+  const created = Object.values(game.events ?? {}).find(event => event?.type === 'game-created');
+  return [game.createdAt, created?.at, record.firstObservedAt].find(value => Number.isSafeInteger(value) && value > 0);
+}
+
+function summary(record) {
+  return {id: record.public.id, name: record.public.name, createdAt: creationTime(record)};
+}
 
 function context() {
   return { now: Date.now(), dice: Array.from({ length: 5 }, () => randomInt(1, 7)) };
@@ -27,15 +39,50 @@ export function firebaseStore(database) {
   }
 
   return {
-    async session(gameId, uid) {
-      const snapshot = await games.child(gameId).get();
-      return session(snapshot.val(), uid);
+    async isAdmin(claims) {
+      const email = claims.email;
+      if (claims.firebase?.sign_in_provider !== 'google.com' || claims.email_verified !== true ||
+          typeof email !== 'string' || !email.length || /[,#$\[\]\/\u0000-\u001f\u007f]/u.test(email)) return false;
+      const key = email.toLowerCase().replaceAll('.', ',');
+      return (await database.ref('adminEmails').child(key).get()).val() === true;
     },
 
-    action(uid, command) {
+    async list() {
+      const snapshot = await games.orderByChild('public/version').startAt(1).get();
+      const rows = [];
+      snapshot.forEach(child => {
+        const record = child.val();
+        if (creationTime(record)) rows.push(summary(record));
+        else rows.push(transact(child.key, current => {
+          if (!current?.public) return { record: current, response: null };
+          if (!creationTime(current)) current.firstObservedAt = Date.now();
+          return { record: current, response: summary(current) };
+        }));
+      });
+      return (await Promise.all(rows)).filter(Boolean);
+    },
+
+    delete(gameId) {
+      return transact(gameId, current => {
+        if (!current?.public) throw new GameError(404, 'Game not found.');
+        const createdAt = creationTime(current);
+        if (!createdAt || Date.now() - createdAt <= retentionMs) {
+          throw new GameError(409, 'Games can be deleted after 72 hours.');
+        }
+        // Keep only the consumed ID so an old create retry cannot revive this room.
+        return {record: {deleted:true}, response: {deleted:true}};
+      });
+    },
+
+    async session(gameId, uid, admin) {
+      const snapshot = await games.child(gameId).get();
+      return session(snapshot.val(), uid, admin);
+    },
+
+    action(uid, command, admin) {
       // Retries of this transaction evaluate with the same dice and clock.
       const attempt = context();
-      return transact(command.gameId, current => transition(current, uid, command, attempt));
+      return transact(command.gameId, current => transition(current, uid, command, attempt, admin));
     },
 
     expire(gameId) {

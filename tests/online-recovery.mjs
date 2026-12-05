@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { chromium } from 'playwright';
-import { identity } from './live.mjs';
+import { identity, adminIdentity, loginAdmin } from './live.mjs';
 
 const id = () => randomBytes(16).toString('hex');
 const gameId = id();
 const site = 'http://127.0.0.1:' + (process.env.SITE_PORT || '4173') + '/yahtzee/';
 const endpoint = 'http://127.0.0.1:8790/online';
-const [host, player, other] = await Promise.all([identity(),identity(),identity()]);
+const [host, player, other] = await Promise.all([adminIdentity(),identity(),identity()]);
 let version;
 async function hostAction(action, details) {
   const response = await fetch(endpoint+'/actions',{method:'POST',headers:{
@@ -43,7 +43,7 @@ try {
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   assert.equal(await field.evaluate(el => el === window.composingField),true);
   await field.evaluate(el => el.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true})));
-  await page.getByText('Second',{exact:true}).waitFor();
+  assert.equal(await page.getByText('Second',{exact:true}).count(),0,'private player view omits other players');
   assert.equal(await field.inputValue(),'ผู้เล่น');
   const requests = [];
   await page.route(endpoint+'/actions',async route => {
@@ -71,10 +71,11 @@ try {
     await route.fulfill({response,body:script});
   });
   await archive.goto(site+'#online/main/'+gameId);
+  await loginAdmin(archive,host);
   await archive.getByRole('heading',{name:'Recovery check'}).waitFor();
   await archive.getByText('The game server is unavailable on this site.',{exact:false}).waitFor();
   assert.equal(await archive.locator('[data-online="start"],[data-online="confirm"]').count(),0);
-  console.log('PASS Online realtime IME draft, committed response loss with automatic same-receipt retry, and read-only MAIN without a service endpoint.');
+  console.log('PASS Online realtime IME draft, committed response loss with automatic same-receipt retry, and authenticated read-only MAIN without a service endpoint.');
 } catch (error) {
   console.error(String(error.message).replace(/[a-f0-9]{32}/gi,'[id]'));
   process.exitCode = 1;

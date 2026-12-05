@@ -1,6 +1,8 @@
 import { createFirebaseClient, authenticateSeed, firebaseError } from './firebase-provider.js';
 import { newSecret, problem } from './firebase-model.js';
-import { ref, onValue, get } from './firebase-sdk.js';
+import { getAdminUser } from './admin-auth.js';
+import { ONLINE_ENDPOINT } from './config.js';
+import { ref, get, onValue, updateCurrentUser } from './firebase-sdk.js';
 
 // Raw invite seeds are available for sharing only in this host page's lifetime.
 const invites = new Map();
@@ -20,6 +22,12 @@ export class OnlineService {
   }
 
   async login() {
+    if (this.route.kind !== 'play') {
+      const user = await getAdminUser();
+      const auth = this.connection().auth;
+      if (auth.currentUser?.uid !== user.uid) await updateCurrentUser(auth, user);
+      return user;
+    }
     if (!this.sessionUser) {
       this.sessionUser = authenticateSeed(this.connection().auth,this.route.secret).catch(error => {
         this.sessionUser = null;
@@ -50,18 +58,17 @@ export class OnlineService {
   }
 
   async session() {
-    if (this.route.kind === 'main') {
-      const client = createFirebaseClient();
-      try {
-        const snap = await get(ref(client.db,'onlineGames/' + this.route.id + '/public'));
-        if (!snap.exists()) throw problem('Game not found.',404);
-        return { public:snap.val(), role:'main' };
-      } catch (error) { throw firebaseError(error); }
-      finally { await client.close(); }
-    }
     const user = await this.login();
+    if (this.route.kind === 'main' && !this.endpoint) {
+      try {
+        const snapshot = await get(ref(this.connection().db,'onlineGames/' + this.route.id + '/public'));
+        if (!snapshot.exists()) throw problem('Game not found.',404);
+        return {role:'main',public:snapshot.val()};
+      } catch (error) { throw firebaseError(error); }
+    }
     const result = await this.post('session',{gameId:this.route.id},user);
-    if (result.role !== (this.route.kind === 'admin' ? 'admin' : 'player')) throw problem('This private invitation is unavailable.',403);
+    if (this.route.kind === 'main' && result.role === 'admin') return {public:result.public,role:'main'};
+    if (result.role !== (this.route.kind === 'play' ? 'player' : 'admin')) throw problem('This private invitation is unavailable.',403);
     return result;
   }
 
@@ -102,21 +109,14 @@ export class OnlineService {
     const body = {action,gameId,requestId:newSecret(),...params};
     if (game) body.version = game.version;
     if (['roll','hold','select','confirm','extend','resolve-timeout'].includes(action)) body.turnId = game.turn.id;
-    const command = { body };
-    if (action === 'create') {
+    const command = {body, user:await this.login()};
+    if (action === 'add' || action === 'rotate') {
+      const player = createFirebaseClient();
       command.seed = newSecret();
-      try { command.user = await authenticateSeed(this.connection().auth, command.seed,true); }
+      try { body.playerUid = (await authenticateSeed(player.auth,command.seed,true)).uid; }
       catch (error) { throw firebaseError(error); }
-    } else {
-      command.user = await this.login();
-      if (action === 'add' || action === 'rotate') {
-        const player = createFirebaseClient();
-        command.seed = newSecret();
-        try { body.playerUid = (await authenticateSeed(player.auth,command.seed,true)).uid; }
-        catch (error) { throw firebaseError(error); }
-        finally { await player.close(); }
-        command.previousSlots = game.players.map(p => p.id);
-      }
+      finally { await player.close(); }
+      command.previousSlots = game.players.map(p => p.id);
     }
     return command;
   }
@@ -124,7 +124,7 @@ export class OnlineService {
   async send(command) {
     const result = await this.post('actions',command.body,command.user);
     const {action,gameId} = command.body;
-    if (action === 'add' || action === 'rotate') {
+    if (!this.closed && (action === 'add' || action === 'rotate')) {
       const slot = action === 'rotate' ? command.body.slot : result.slot ??
         Object.values(result.public.players).find(p => !command.previousSlots.includes(String(p.id)))?.id;
       if (slot != null) invites.set(inviteKey(gameId,slot),command.seed);
@@ -138,4 +138,18 @@ export class OnlineService {
     this.stopWatching();
     this.client?.close();
   }
+}
+
+export function clearOnlineInvites() { invites.clear(); }
+
+export function listOnlineGames(user) {
+  if (!ONLINE_ENDPOINT) return Promise.resolve([]);
+  return new OnlineService({}, ONLINE_ENDPOINT).post('list', {}, user);
+}
+
+export async function deleteOnlineGame(user, id) {
+  if (!ONLINE_ENDPOINT) throw problem('The Online service is unavailable.',503);
+  const result = await new OnlineService({}, ONLINE_ENDPOINT).post('delete', {gameId:id}, user);
+  for (const key of invites.keys()) if (key.startsWith(id + '/')) invites.delete(key);
+  return result;
 }

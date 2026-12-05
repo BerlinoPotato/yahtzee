@@ -1,10 +1,18 @@
-import { scoreOptions } from './js/dice-scoring.mjs';
-import { FirebaseGame } from './firebase-provider.js';
+import { scoreOptions, scoresForRound } from './js/dice-scoring.mjs';
+import { FirebaseGame, createFirebaseClient, clearPhysicalInvites, listPhysicalGames, deletePhysicalGame } from './firebase-provider.js';
+import { clearOnlineInvites, listOnlineGames, deleteOnlineGame } from './online-provider.js';
+import { observeAdmin, localAdminEmulator, signInAdmin, signOutAdmin, getAdminUser } from './admin-auth.js';
 import * as config from './config.js';
-import { gameLibrary, readRoute, reconcileScore, scoreRequest } from './client-state.js';
-import { CATEGORIES, render } from './views.js';
+import { deliverLink, gameLibrary, requiresAdmin, canDeleteGame, readRoute, reconcileScore, scoreRequest } from './client-state.js';
+import { CATEGORIES, escape, gameCatalog, loginView, render, revealScorecardColumn, scorecardColumn } from './views.js';
 
 const app = document.querySelector('#app');
+const adminBar = document.querySelector('#admin-bar');
+const catalog = document.querySelector('#admin-catalog');
+let account = {status:'checking'};
+let authStarted = false;
+let catalogState;
+let ageTimer;
 let storage;
 try { storage = window.localStorage; } catch { /* Private browsing may disable storage. */ }
 const library = gameLibrary(storage);
@@ -15,7 +23,7 @@ const emptyDraft = () => ({ category: '', value: '', extra: false });
 const isCurrent = state => current === state && state.hash === location.hash;
 
 function draw() {
-  if (composing || current?.route.mode === 'online') return;
+  if (!current || current.gated || composing || current.route.mode === 'online') return;
   const html = render(current);
   if (html === lastHTML) return;
   const focused = document.activeElement;
@@ -26,6 +34,8 @@ function draw() {
   const selection = focusKey && focused.tagName === 'INPUT' ? focused.selectionStart : null;
   const end = selection === null ? null : focused.selectionEnd;
   const scroll = [...app.querySelectorAll('.score-scroll,.view-tabs')].map(el => el.scrollLeft);
+  const previousColumn = scorecardColumn(app);
+  const reviewOpen = app.querySelector('[data-score-review]')?.open;
   app.innerHTML = html;
   lastHTML = html;
   if (focusKey) {
@@ -34,29 +44,112 @@ function draw() {
     if (replacement && selection !== null) replacement.setSelectionRange?.(selection, end);
   }
   app.querySelectorAll('.score-scroll,.view-tabs').forEach((el, index) => { el.scrollLeft = scroll[index] ?? 0; });
+  const review = app.querySelector('[data-score-review]');
+  if (review && reviewOpen !== undefined) review.open = reviewOpen;
+  if (scorecardColumn(app) !== previousColumn) revealScorecardColumn(app);
+}
+
+function drawCatalog(state) {
+  if (catalogState !== state) return;
+  clearTimeout(ageTimer);
+  const now = Date.now();
+  catalog.innerHTML = '<div class="panel"><div class="panel-head"><h2>All games</h2>' +
+    '<button type="button" data-action="reload-games"' + (state.busy ? ' disabled' : '') + '>Refresh</button></div>' +
+    '<p class="note">Games can be deleted after 72 hours.</p>' +
+    (state.message ? '<p role="status">' + escape(state.message) + '</p>' : '') +
+    (state.games.length ? gameCatalog(state.games, now, state.busy) :
+      state.busy || state.message ? '' : '<p>No games yet.</p>') + '</div>';
+  const unlocks = state.games.map(game => game.createdAt + 72 * 3600000 + 1 - now)
+    .filter(delay => delay > 0 && delay <= 2147483647);
+  if (unlocks.length) ageTimer = setTimeout(() => drawCatalog(state),Math.min(...unlocks));
+}
+
+async function loadCatalog(state, message = '') {
+  state.busy = true;
+  state.message = 'Loading games...';
+  drawCatalog(state);
+  try {
+    const user = await getAdminUser();
+    const results = await Promise.allSettled([listPhysicalGames(user),listOnlineGames(user)]);
+    if (catalogState !== state) return;
+    const games = [], errors = [];
+    for (const [i,result] of results.entries()) {
+      const mode = i === 0 ? 'physical' : 'online';
+      if (result.status === 'fulfilled') games.push(...result.value.map(game => ({...game,mode})));
+      else errors.push('Could not load ' + mode + ' games. Refresh to try again.');
+    }
+    state.games = games.sort((a,b) => (b.createdAt || 0) - (a.createdAt || 0) || a.name.localeCompare(b.name));
+    state.message = [message,...errors].filter(Boolean).join(' ');
+  } catch (error) {
+    state.games = [];
+    state.message = error.message;
+  } finally {
+    state.busy = false;
+    drawCatalog(state);
+  }
+}
+
+function updateAccount(next) {
+  const previous = account;
+  account = next;
+  if (previous.status === 'allowed' && (next.status !== 'allowed' || previous.user.uid !== next.user?.uid)) {
+    library.clear();
+    clearPhysicalInvites();
+    clearOnlineInvites();
+  }
+  if (requiresAdmin(readRoute(location.hash))) openRoute();
 }
 
 function openRoute() {
   const route = readRoute(location.hash);
-  if (current?.hash === location.hash) return;
-  current?.provider.close();
+  if (route.kind === 'admin' && route.secret) {
+    const canonical = (route.mode === 'online' ? '#online/admin/' : '#admin/') + route.id;
+    history.replaceState(history.state, '', location.pathname + location.search + canonical);
+    delete route.secret;
+  }
+  const protectedRoute = requiresAdmin(route);
+  const gated = protectedRoute && account.status !== 'allowed';
+  const uid = protectedRoute && !gated ? account.user.uid : null;
+  if (current?.hash === location.hash && !gated && !current.gated && current.uid === uid) return;
+  current?.provider?.close();
+  current = undefined;
   composing = false;
   app.replaceChildren();
   lastHTML = '';
+  adminBar.hidden = !protectedRoute || gated;
+  catalogState = null;
+  clearTimeout(ageTimer);
+  catalog.hidden = true;
+  catalog.replaceChildren();
+  if (gated) {
+    current = {hash:location.hash, route, gated:true};
+    app.innerHTML = loginView(account.status,account.message,localAdminEmulator());
+    if (!authStarted) {
+      authStarted = true;
+      try { observeAdmin(updateAccount,createFirebaseClient); }
+      catch { updateAccount({status:'unavailable',message:'Admin sign-in could not start. Reload to retry.'}); }
+    }
+    return;
+  }
+  if (route.kind === 'home') {
+    catalog.hidden = false;
+    catalogState = {games:[],busy:false,message:''};
+    loadCatalog(catalogState);
+  }
   if (route.mode === 'online') {
     let closed = false, unmount;
-    current = {hash:location.hash, route, provider:{close() { closed = true; unmount?.(); }}};
+    current = {hash:location.hash, uid, route, provider:{close() { closed = true; unmount?.(); }}};
     app.textContent = 'Opening online game…';
     import('./online-screen.js').then(({mountOnline}) => {
-      if (!closed) unmount = mountOnline(app,route,config.ONLINE_ENDPOINT || '',library);
+      if (!closed) unmount = mountOnline(app,route,config.ONLINE_ENDPOINT || '');
     }).catch(() => {
       if (!closed) app.innerHTML = '<h1>Online game unavailable</h1><p>Reconnect and reopen this link.</p><a href="#">Games</a>';
     });
     return;
   }
   current = {
-    hash: location.hash, route, provider: new FirebaseGame(route), onlineEnabled:Boolean(config.ONLINE_ENDPOINT), data: null, recent: route.kind === 'home' ? library.recent() : [],
-    links: {}, tab: 'main', scope: route.kind === 'play' ? 'current' : 'all', draft: emptyDraft(),
+    hash: location.hash, uid, route, provider: new FirebaseGame(route), onlineEnabled:Boolean(config.ONLINE_ENDPOINT), data: null,
+    links: {}, tab: 'main', scope: 'all', draft: emptyDraft(),
     form: { gameName: '', rounds: '13', playerName: '', displayName: '' },
     busy: false, denied: false, connection: route.kind === 'home' ? 'Local' : 'Connecting',
     notice: '', readVersion: 0, shareVersion: 0, copyLink: null, reading: false, resumeRequested: false, pendingScore: null
@@ -70,9 +163,9 @@ function openRoute() {
 }
 
 function updateLinks(state) {
-  const { id, secret } = state.route;
+  const { id } = state.route;
   state.links = Object.fromEntries(state.data.players.map(p =>
-    [p.id, Boolean(library.playerLink(id, secret, p.id))]));
+    [p.id, Boolean(library.playerLink(id, p.id))]));
 }
 
 function acceptData(state, data) {
@@ -81,21 +174,17 @@ function acceptData(state, data) {
   if (state.route.kind === 'play') {
     if (!old || state.form.displayName === old.player.name) state.form.displayName = data.player.name;
     if (old?.game.round !== data.game.round || old?.game.status !== data.game.status ||
-        data.player.scores.some(s => s.round === data.game.round)) state.draft = emptyDraft();
+        (data.game.ruleset === 'column13' ? old?.game.ordinal !== data.game.ordinal || old?.game.activeSlot !== data.game.activeSlot : data.player.scores.some(s => s.round === data.game.round))) state.draft = emptyDraft();
     if (state.pendingScore) {
       const { request, failure } = state.pendingScore;
       const result = reconcileScore(data, request);
-      if (result === 'confirmed') state.notice = 'Round ' + request.round + ' confirmed and locked.';
+      if (result === 'confirmed') state.notice = (request.ordinal ? CATEGORIES[request.category].label + ' in round ' : 'Round ') + request.round + ' confirmed and locked.';
       else if (result === 'different') state.notice = 'A different score is already locked for this round. Check the scorecard.';
       else state.notice = failure || 'The score is still unconfirmed. Review your entry and try again.';
       state.pendingScore = null;
     }
-  } else {
-    if (!old || old.game.name !== data.game.name) library.visit(data.game.id, data.game.name, state.route.secret);
-    if (state.route.kind === 'admin') {
-      updateLinks(state);
-      if (!library.persistent && !state.notice) state.notice = 'Recent games are available only in this tab. Bookmark the game links you need.';
-    }
+  } else if (state.route.kind === 'admin') {
+    updateLinks(state);
   }
 }
 
@@ -178,7 +267,7 @@ const allowedForms = { home: ['create'], admin: ['add', 'advance', 'rotate'], pl
 
 async function change(action, playerId) {
   const state = current;
-  const { kind, id, secret } = state.route;
+  const { kind, id } = state.route;
   if (state.busy || state.denied || !allowedForms[kind]?.includes(action)) return;
   if (kind !== 'home' && !state.data) return;
   let body;
@@ -208,7 +297,7 @@ async function change(action, playerId) {
         body = scoreRequest(state.data, state.draft);
         const label = CATEGORIES[body.category].label;
         const bonus = body.extra ? ' and a +100 Yahtzee bonus' : '';
-        if (!window.confirm('Lock ' + label + ' for ' + body.value + ' points' + bonus + ' in round ' +
+        if (!state.draft.faces && !window.confirm((body.crossed ? 'Cross out ' + label : 'Lock ' + label + ' for ' + body.value + ' points') + bonus + ' in round ' +
             body.round + '? Confirmed scores cannot be edited.')) return;
         state.pendingScore = { request: body, failure: '' };
         break;
@@ -226,15 +315,14 @@ async function change(action, playerId) {
   draw();
   try {
     const result = await state.provider.change(action, body, state.data);
+    if (!isCurrent(state)) return;
     if (action === 'create') {
-      library.visit(result.id, body.name, result.secret);
-      if (isCurrent(state)) location.hash = '#admin/' + result.id + '/' + result.secret;
+      location.hash = '#admin/' + result.id;
       return;
     }
     if (action === 'add' || action === 'rotate') {
-      library.playerLink(id, secret, action === 'add' ? result.id : body.player, result.secret);
+      library.playerLink(id, action === 'add' ? result.id : body.player, result.secret);
     }
-    if (!isCurrent(state)) return;
     if (action === 'add') {
       if (form.playerName.trim() === body.name) form.playerName = '';
       state.notice = 'Player added. Share their private link.';
@@ -246,7 +334,7 @@ async function change(action, playerId) {
     }
   } catch (error) {
     const uncertain = !error.status || error.status >= 500;
-    if (action === 'rotate' && uncertain) library.playerLink(id, secret, body.player, '');
+    if (isCurrent(state) && action === 'rotate' && uncertain) library.playerLink(id, body.player, '');
     if (!isCurrent(state)) return;
     if (action === 'rotate') updateLinks(state);
     if (action === 'score') {
@@ -280,71 +368,55 @@ async function share(action, playerId, copyOnly = false) {
   if (state.copyLink) { state.copyLink = null; draw(); }
   const sequence = ++state.shareVersion;
   const stillSharing = () => isCurrent(state) && sequence === state.shareVersion;
-  let path;
-  let title;
-  if (action === 'share-main') {
-    path = '#main/' + data.game.id;
-    title = 'Yahtzee Live · Read-only scoreboard';
-  } else if (route.kind === 'admin' && action === 'share-admin') {
-    path = '#admin/' + route.id + '/' + route.secret;
-    title = 'Yahtzee Live · Private host link';
-  } else if (route.kind === 'admin' && action === 'share-player') {
-    const token = library.playerLink(route.id, route.secret, playerId);
-    if (!token) {
-      updateLinks(state);
-      state.notice = 'This browser has no saved link for this player. Replace the link to share it.';
-      draw();
-      return;
-    }
-    try {
-      await state.provider.verifyPlayer(playerId, token);
-    } catch (error) {
-      if (!stillSharing() || library.playerLink(route.id, route.secret, playerId) !== token) return;
-      if ([401, 403, 404].includes(error.status)) {
-        library.playerLink(route.id, route.secret, playerId, '');
+  const title = action === 'share-main' ? 'Yahtzee Live · Read-only scoreboard' :
+    action === 'share-admin' ? 'Yahtzee Live · Admin link' : 'Yahtzee Live · Private player link';
+  async function resolveUrl() {
+    let path;
+    if (action === 'share-main') {
+      path = '#main/' + data.game.id;
+    } else if (route.kind === 'admin' && action === 'share-admin') {
+      path = '#admin/' + route.id;
+    } else if (route.kind === 'admin' && action === 'share-player') {
+      const token = library.playerLink(route.id, playerId);
+      if (!token) {
         updateLinks(state);
-        state.notice = 'This player link has been replaced. Generate a new link to share.';
-      } else state.notice = 'Could not check this private link. Reconnect and share it again.';
-      draw();
-      return;
-    }
-    if (!stillSharing() || state.busy || library.playerLink(route.id, route.secret, playerId) !== token) return;
-    path = '#play/' + token;
-    title = 'Yahtzee Live · Private player link';
-  } else return;
-  const url = location.origin + location.pathname + path;
-  try {
-    if (!copyOnly && navigator.share) {
-      try { await navigator.share({ title, url }); return; }
-      catch (error) {
-        if (!stillSharing() || !state.data) return;
-        if (error.name === 'AbortError') {
-          state.copyLink = { action, playerId };
-          state.notice = 'Sharing closed. You can copy the link.';
-          draw();
-          return;
-        }
+        state.notice = 'This browser has no saved link for this player. Replace the link to share it.';
+        draw();
+        return;
       }
-    }
-    await navigator.clipboard.writeText(url);
-    if (stillSharing()) { state.notice = title + ' copied.'; draw(); }
-  } catch {
-    if (stillSharing()) window.prompt('Copy this link', url);
+      try {
+        await state.provider.verifyPlayer(playerId, token);
+      } catch (error) {
+        if (!stillSharing() || library.playerLink(route.id, playerId) !== token) return;
+        if ([401, 403, 404].includes(error.status)) {
+          library.playerLink(route.id, playerId, '');
+          updateLinks(state);
+          state.notice = 'This player link has been replaced. Generate a new link to share.';
+        } else state.notice = 'Could not check this private link. Reconnect and share it again.';
+        draw();
+        return;
+      }
+      if (!stillSharing() || state.busy || library.playerLink(route.id, playerId) !== token) return;
+      path = '#play/' + token;
+    } else return;
+    return location.origin + location.pathname + path;
+  }
+  const result = await deliverLink(resolveUrl,title,copyOnly,stillSharing);
+  if (!stillSharing()) return;
+  if (result === 'copied') { state.notice = title + ' copied.'; draw(); }
+  if (result === 'cancelled') {
+    state.copyLink = {action,playerId};
+    state.notice = 'Sharing closed. You can copy the link.';
+    draw();
   }
 }
 
 function trackInput(event) {
-  if (current.route.mode === 'online') return;
+  if (!current || current.gated || current.route.mode === 'online') return;
   const field = event.target;
   const state = current;
   if (field.name === 'faces' && state.draft.faces !== field.value) {
     state.draft = { ...emptyDraft(), faces: field.value };
-    draw();
-  } else if (field.name === 'assisted') {
-    const faces = state.draft.faces;
-    const option = scoreOptions([...faces].map(Number), state.data.player.scores)
-      .find(entry => String(entry.category) === field.value);
-    state.draft = option ? { faces, category: String(option.category), value: String(option.value), extra: Boolean(option.extra) } : { ...emptyDraft(), faces };
     draw();
   } else if (field.matches('input[data-category]')) {
     state.draft.category = field.dataset.category;
@@ -363,30 +435,38 @@ app.addEventListener('change', trackInput);
 app.addEventListener('compositionstart', () => { composing = true; });
 app.addEventListener('compositionend', event => { composing = false; trackInput(event); requestAnimationFrame(draw); });
 app.addEventListener('submit', event => {
-  if (current.route.mode === 'online') return;
+  if (!current || current.gated || current.route.mode === 'online') return;
   event.preventDefault();
   change(event.target.dataset.action);
 });
 app.addEventListener('click', event => {
-  if (current.route.mode === 'online') return;
+  if (!current || current.gated || current.route.mode === 'online') return;
+  if (event.target.closest('[data-score-review] > summary')) requestAnimationFrame(()=>revealScorecardColumn(app));
   const button = event.target.closest('button[data-action]');
   if (!button || button.disabled) return;
   const { action, id } = button.dataset;
+  if (action === 'assisted' && !current.busy && !current.pendingScore) {
+    const {faces} = current.draft;
+    if (!/^[1-6]{5}$/.test(faces)) return;
+    const option = scoreOptions([...faces].map(Number),scoresForRound(current.data.game,current.data.player.scores))
+      .find(entry=>entry.category === Number(id));
+    if (!option) return;
+    current.draft = {faces,category:id,value:String(option.value),extra:Boolean(option.extra)};
+    draw();
+    if (!event.detail) app.querySelector('.inline-confirm')?.focus({preventScroll:true});
+  }
+  if (['copy-main','copy-admin','copy-player'].includes(action)) share(action.replace('copy-', 'share-'), id, true);
   if (action.startsWith('share-')) share(action, id);
   if (action === 'copy-link' && current.copyLink) share(current.copyLink.action, current.copyLink.playerId, true);
   if (action === 'retry' && !current.busy) refresh(current, true);
   if (action === 'tab') { current.tab = id; draw(); }
   if (action === 'scope') { current.scope = id; draw(); }
   if (action === 'rotate') change(action, id);
-  if (action === 'open-admin' && current.route.kind === 'home') {
-    const online = id.startsWith('online/'), gameId = online ? id.slice(7) : id;
-    const secret = library.adminLink(gameId,online ? 'online' : 'physical');
-    if (secret) location.hash = (online ? '#online/admin/' : '#admin/') + gameId + '/' + secret;
-  }
+
 });
 
 function resume(event) {
-  if (!current || current.route.mode === 'online') return;
+  if (!current || current.gated || current.route.mode === 'online') return;
   if (document.hidden) { current.provider.stopWatching(); return; }
   if (!current.busy) refresh(current);
   else if (event) current.resumeRequested = true;
@@ -399,10 +479,44 @@ window.addEventListener('online', resume);
 window.addEventListener('offline', () => {
   if (current?.data) { current.connection = 'Offline'; draw(); }
 });
-window.addEventListener('storage', () => {
-  if (current?.route.mode === 'online') return;
-  if (current.route.kind === 'home') current.recent = library.recent();
-  if (current.route.kind === 'admin' && current.data) updateLinks(current);
-  draw();
+document.addEventListener('click', async event => {
+  const button = event.target.closest('button[data-auth]');
+  if (!button || button.disabled) return;
+  button.disabled = true;
+  try {
+    if (button.dataset.auth === 'logout') await signOutAdmin();
+    else {
+      const field = app.querySelector('[name="emulatorEmail"]');
+      if (field && !field.reportValidity()) return;
+      await signInAdmin(field?.value);
+    }
+  } catch (error) {
+    if (current?.gated) app.innerHTML = loginView(account.status,error.message,localAdminEmulator());
+  } finally { button.disabled = false; }
 });
+
+catalog.addEventListener('click', async event => {
+  const state = catalogState;
+  const button = event.target.closest('button[data-action]');
+  if (!state || state.busy || !button || button.disabled) return;
+  if (button.dataset.action === 'reload-games') { await loadCatalog(state); return; }
+  if (button.dataset.action !== 'delete-game') return;
+  const key = button.closest('[data-game]')?.dataset.game;
+  const game = state.games.find(item => item.mode+'/'+item.id === key);
+  if (!game || !canDeleteGame(game)) return;
+  const mode = game.mode === 'online' ? 'Online' : 'Physical';
+  if (!window.confirm('Permanently delete "' + game.name + '" (' + mode + ' dice), including all players and scores?')) return;
+  state.busy = true;
+  state.message = 'Deleting game...';
+  drawCatalog(state);
+  let message;
+  try {
+    const user = await getAdminUser();
+    const remove = game.mode === 'online' ? deleteOnlineGame : deletePhysicalGame;
+    await remove(user,game.id);
+    message = 'Deleted "' + game.name + '".';
+  } catch (error) { message = error.message || 'Could not confirm deletion. Check the refreshed game list.'; }
+  if (catalogState === state) await loadCatalog(state,message);
+});
+
 openRoute();

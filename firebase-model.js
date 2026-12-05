@@ -17,16 +17,26 @@ function playerRecord(id, raw) {
   const scores = Object.entries(raw.scores || {}).filter(([, record]) => record)
     .map(([round, record]) => ({ round: Number(round), ...record }))
     .sort((a, b) => a.round - b.round);
+  for (const [round, card] of Object.entries(raw.cards || {})) {
+    for (const [ordinal, record] of Object.entries(card || {})) {
+      if (record) scores.push({ ...record, round: Number(round), ordinal: Number(ordinal) });
+    }
+  }
   return { id, name: raw.name, scores };
 }
 
 export function gameData(id, raw) {
   if (!raw?.meta) throw problem('Game not found.', 404);
-  return {
-    game: { id, ...raw.meta },
-    players: Object.entries(raw.players || {}).filter(([, player]) => player)
-      .map(([slot, player]) => playerRecord(slot, player))
-  };
+  const players = Object.entries(raw.players || {}).filter(([, player]) => player)
+    .map(([slot, player]) => playerRecord(slot, player));
+  const game = {id, ...raw.meta};
+  if (game.ruleset === 'column13') {
+    const counts = players.map(player => player.scores.filter(score => score.round === game.round).length);
+    const minimum = Math.min(13,...counts);
+    game.ordinal = Math.min(13,minimum + 1);
+    game.activeSlot = minimum < 13 && game.status === 'playing' ? players[counts.indexOf(minimum)].id : null;
+  }
+  return {game, players};
 }
 
 export function playerData(id, meta, slot, player) {
@@ -34,9 +44,10 @@ export function playerData(id, meta, slot, player) {
   return { game: { id, ...meta }, player: playerRecord(slot, player) };
 }
 
-export function advanceMeta({ name, max_rounds, round, status }) {
-  if (status === 'setup') return { name, max_rounds, round, status: 'playing' };
+export function advanceMeta({ name, max_rounds, round, status, ruleset }) {
+  const rule = ruleset ? {ruleset} : {};
+  if (status === 'setup') return { ...rule, name, max_rounds, round, status: 'playing' };
   if (status !== 'playing') throw problem('This game has finished.', 409);
-  return round === max_rounds ? { name, max_rounds, round, status: 'finished' } :
-    { name, max_rounds, round: round + 1, status };
+  return round === max_rounds ? { ...rule, name, max_rounds, round, status: 'finished' } :
+    { ...rule, name, max_rounds, round: round + 1, status };
 }

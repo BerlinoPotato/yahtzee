@@ -10,3 +10,14 @@
 Run four independent contexts for host, active player, next player and MAIN. Verify identical final faces, holds, proposed score, bonus, deadline and permanent record. Open and close a personal scorecard while broadcasts arrive. Refresh during a turn. Verify reconnect is silent and rotated identities lose authorization. Complete a game and check winners and ties.
 
 Exercise each timer length and policy, including expiry without a roll. Test stale versions, concurrent actions and repeated confirmation. Verify orientations, reduced motion, fallback, muted and background play, personal notifications and event deduplication. Record desktop, simulated touch, actual Android/iOS and LINE results separately. Track the [master acceptance criteria](MASTER_REQUIREMENTS.md) against [milestone IDs](BACKLOG.md).
+## Local 0.3.2 acceptance
+
+- Use the host setup selector to choose 1–10 seconds or the retained quick setting. Start a game and roll all five dice. The first enabled hold tap must see the same face as the official result, including when animation frames are dropped.
+- Hold two dice and reroll. Check both values and positions on the active and watching pages. A late HTTP acknowledgment or delayed renderer download must not replace a settled face.
+- Use the full personal scorecard at phone width. Only legal active-round cells are selectable. All options tied for highest immediate gain get the light-blue star, other positive choices remain selectable, and a legal cross-out is marked separately. Select and confirm inside the chosen cell. Check manual and assisted Physical entry independently.
+- Copy the player, MAIN and host links on both game types with native sharing available. Confirm Copy bypasses the share sheet, a copied invitation opens the intended private view, and a replaced invitation cannot be copied.
+- Check actual listening quality on the target device. Automated audio tests measure that felt, wood and dice contacts produce distinct short sounds and that the track goes quiet between contacts. Run `node --test tests/dice-audio-render.mjs` for audio, `npm run test:dice` for WebGL, and `node tests/direct-copy.mjs` with the local service and emulators for link copying.
+
+## Google admin and game retention
+
+Verify all protected routes signed out, approved and unapproved accounts, current private player invitations, cross-admin management, and account revocation across tabs. Check deletion before, at and after 72 hours; cancel and confirm deletion of isolated eligible fixtures. A deletion removes the game and invalidates all associated player invitations. Verify the same rules at the database or trusted API as in the browser.

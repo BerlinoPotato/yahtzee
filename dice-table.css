@@ -77,10 +77,32 @@
 button.dice-tap[aria-pressed="true"],
 button.dice-tap[aria-pressed="true"]:hover { background: transparent; }
 .dice-tap:focus-visible { outline: 2px solid #ffe9a4; outline-offset: 1px; }
-.dice-tap[data-dice-held="true"] {
-  border-color: var(--tray-gold);
-  box-shadow: 0 0 0 2px #1a482e4d;
+.dice-held-check {
+  position: absolute;
+  bottom: 2px;
+  right: 2px;
+  display: none;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid #fff4db;
+  border-radius: 50%;
+  background: #11663c;
+  box-shadow: 0 1px 3px #14291f88;
+  pointer-events: none;
 }
+.dice-held-check::after {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  width: 5px;
+  height: 8px;
+  border: solid white;
+  border-width: 0 2px 2px 0;
+  transform: rotate(42deg);
+  content: "";
+}
+.dice-tap[data-dice-held="true"] .dice-held-check { display: block; }
+[data-dice-scene="flat"] .dice-held-check { right: -4px; bottom: -3px; }
 .dice-tap[data-dice-moving="true"] { pointer-events: none; }
 
 [data-dice-scene="webgl"] .dice-tap {
@@ -115,6 +137,28 @@ button.dice-tap[aria-pressed="true"]:hover { background: transparent; }
   box-shadow: 0 3px 0 #b5a582, 0 4px 6px #071a138c;
 }
 .dice-fallback-face .is-pip { background: #26372b; border-radius: 50%; }
+.dice-roll-status {
+  position: absolute;
+  z-index: 3;
+  top: 49%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: .35rem;
+  padding: .2rem .5rem;
+  background: #14382b;
+  color: #fff5dd;
+  font-size: .84rem;
+  font-weight: 750;
+  white-space: nowrap;
+  pointer-events: none;
+}
+[data-dice-scene="webgl"] .dice-roll-status {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 [data-dice-scene="flat"] [data-dice-moving="true"] .dice-fallback-face {
   animation: dice-shake .135s ease-in-out infinite alternate;
 }
@@ -167,4 +211,10 @@ button.dice-tap[aria-pressed="true"]:hover { background: transparent; }
 @media (prefers-reduced-motion: reduce) {
   [data-dice-scene="flat"] .dice-tap { transition: none; }
   [data-dice-scene="flat"] [data-dice-moving="true"] .dice-fallback-face { animation: none; }
+  [data-dice-scene="webgl"] .dice-roll-status {
+    width: auto;
+    height: auto;
+    padding: .2rem .5rem;
+    clip-path: none;
+  }
 }

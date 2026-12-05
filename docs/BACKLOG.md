@@ -13,3 +13,7 @@
 | M8-01 | P0 | M7-01 and hosting authorization | Publish rules and trusted service, verify settings, run production multiplayer acceptance and confirm rollback | Physical 0.3.0 deployed and verified. Online awaiting host authorization |
 
 Keep all game records during rollout. Owner decisions concern billing/hosting and hardware access. The detailed functional contract is in [the master requirements](MASTER_REQUIREMENTS.md).
+
+## Local feedback increment
+
+The 0.3.1 [feedback plan](superpowers/plans/2026-12-05-table-feedback.md) tracks face contrast, held checks, in-card scoring, 13-turn columns and timed roll audio. The [status record](STATUS.md) distinguishes local evidence from production.

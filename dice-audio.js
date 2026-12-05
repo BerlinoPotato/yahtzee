@@ -34,8 +34,6 @@ const chimes = {
   winner: [392, 523, 659, 784, 659, 1047],
 };
 
-// Original synthesized sounds keep the table self-contained. Short filtered noise
-// transients evoke rolling resin on felt and harder attacks at the wooden sides.
 export function createDiceAudio({
   storage,
   audioFactory = () => {
@@ -49,11 +47,15 @@ export function createDiceAudio({
   let ctx;
   let bus;
   let noise;
-  let lastImpact = -Infinity;
+  let bounce;
+  let scheduledBounce;
+  let rollDeadline = -Infinity;
+  const transients = new Set();
 
   function set(settings) {
     preferences = normalize({ ...preferences, ...settings });
     if (bus) bus.gain.value = preferences.enabled ? preferences.volume : 0;
+    if (!preferences.enabled || preferences.volume === 0) stopTransients();
     try { storage?.setItem(KEY, JSON.stringify(preferences)); } catch { /* Optional storage. */ }
   }
 
@@ -65,9 +67,21 @@ export function createDiceAudio({
         bus = ctx.createGain();
         bus.gain.value = preferences.enabled ? preferences.volume : 0;
         bus.connect(ctx.destination);
-        noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.25), ctx.sampleRate);
+        noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
         const samples = noise.getChannelData(0);
         for (let index = 0; index < samples.length; index++) samples[index] = Math.random() * 2 - 1;
+        const owner = ctx;
+        if (owner.decodeAudioData) {
+          fetch(new URL('./dice-bounce.mp3', import.meta.url))
+            .then(response => { if (response.ok) return response.arrayBuffer(); })
+            .then(bytes => bytes && owner.decodeAudioData(bytes))
+            .then(buffer => {
+              if (ctx !== owner || !buffer) return;
+              bounce = buffer;
+              scheduleBounce();
+            })
+            .catch(() => {}); // A missing clip must never interrupt the game.
+        }
       }
       if (ctx.state !== 'running') await ctx.resume();
       return ctx.state === 'running';
@@ -85,6 +99,7 @@ export function createDiceAudio({
     envelope.gain.setValueAtTime(peak, at);
     envelope.gain.exponentialRampToValueAtTime(0.0001, at + duration);
     source.connect(filter).connect(envelope).connect(bus);
+    track(source);
     source.start(at);
     source.stop(at + duration);
   }
@@ -98,25 +113,25 @@ export function createDiceAudio({
     envelope.gain.exponentialRampToValueAtTime(peak, at + 0.012);
     envelope.gain.exponentialRampToValueAtTime(0.0001, at + duration);
     source.connect(envelope).connect(bus);
+    track(source);
     source.start(at);
     source.stop(at + duration);
   }
 
-  function play(cue, intensity = 0.5) {
-    if (!preferences.enabled || !preferences.volume || ctx?.state !== 'running' || hidden()) return;
+  function canPlay() {
+    return preferences.enabled && preferences.volume > 0 && ctx?.state === 'running' && !hidden();
+  }
+
+  function track(source) {
+    transients.add(source);
+    source.onended = () => transients.delete(source);
+  }
+
+  function play(cue) {
+    if (!canPlay()) return;
     try {
       const at = ctx.currentTime;
-      if (cue === 'impact') {
-        if (at - lastImpact < 0.045) return;
-        lastImpact = at;
-        const strength = Math.min(1, Math.max(0.1, intensity));
-        burst(at, 520 + strength * 750, 0.15 * strength, 0.07);
-        tone(at, 170, 0.045 * strength, 0.055);
-      } else if (cue === 'throw') {
-        for (let i = 0; i < 4; i++) burst(at + i * 0.033, 900 + 125 * i, 0.085, 0.075);
-      } else if (cue === 'landing') {
-        burst(at, 620, 0.056, 0.075);
-      } else if (cue === 'hold' || cue === 'release') {
+      if (cue === 'hold' || cue === 'release') {
         burst(at, 1000, 0.052, 0.045);
         tone(at, cue === 'hold' ? 420 : 285, 0.027, 0.08);
       } else if (cue === 'tick') {
@@ -127,14 +142,52 @@ export function createDiceAudio({
     } catch { /* Sound is optional. */ }
   }
 
+  function stopRoll() {
+    if (scheduledBounce) {
+      try { scheduledBounce.stop(); } catch { /* Already ended. */ }
+      scheduledBounce = undefined;
+    }
+    rollDeadline = -Infinity;
+  }
+
+  function startRoll(remaining) {
+    stopRoll();
+    if (ctx?.state === 'running' && Number.isFinite(remaining) && remaining > 0) {
+      rollDeadline = ctx.currentTime + remaining / 1000;
+      scheduleBounce();
+    }
+  }
+
+  function scheduleBounce() {
+    if (!bounce || scheduledBounce || !canPlay() || ctx.currentTime >= rollDeadline) return;
+    const now = ctx.currentTime;
+    const start = rollDeadline - bounce.duration;
+    scheduledBounce = ctx.createBufferSource();
+    scheduledBounce.buffer = bounce;
+    scheduledBounce.connect(bus);
+    track(scheduledBounce);
+    scheduledBounce.start(Math.max(now, start), Math.max(0, now - start));
+  }
+
+  function stopTransients() {
+    for (const source of transients) {
+      try { source.stop(); } catch { /* The sound may have just ended. */ }
+    }
+    transients.clear();
+  }
+
   function pause() {
+    stopRoll();
+    stopTransients();
     if (ctx?.state === 'running') ctx.suspend().catch(() => {});
   }
 
   function dispose() {
+    stopRoll();
+    stopTransients();
     ctx?.close().catch(() => {});
-    ctx = bus = noise = null;
+    ctx = bus = noise = bounce = null;
   }
   return { get preferences() { return { ...preferences }; }, get ready() { return ctx?.state === 'running'; },
-    unlock, play, set, pause, dispose };
+    unlock, play, startRoll, stopRoll, set, pause, dispose };
 }

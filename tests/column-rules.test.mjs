@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {scoresForRound,gameTotals} from '../js/dice-scoring.mjs';
+import {gameData,advanceMeta} from '../firebase-model.js';
+import {scoreRequest,reconcileScore} from '../client-state.js';
+const meta={name:'Column night',ruleset:'column13',round:2,max_rounds:6,status:'playing'};
+test('a fresh column has its own locks, upper bonus and turn order',()=>{
+ const record={category:5,value:30,extra:0};
+ const rows=[1,2].flatMap(round=>[0,1,2,3,4,5].map(category=>({round,category,value:(category+1)*5,extra:0})));
+ assert.equal(gameTotals(meta,rows).upperBonus,70);
+ assert.equal(scoresForRound(meta,rows).length,6);
+ const raw={meta,players:[{name:'Alice',cards:{1:{1:record},2:{1:record}}},{name:'Bo',cards:{1:{1:record}}}]};
+ const {game,players}=gameData('demo',raw);
+ assert.equal(game.activeSlot,'1'); assert.equal(game.ordinal,1);
+ const card={game,player:players[1]};
+ const request=scoreRequest(card,{category:'5',value:'0'});
+ assert.deepEqual(request,{round:2,ordinal:1,category:5,value:0,extra:0,crossed:true});
+ assert.equal(reconcileScore(card,request),'absent');
+ assert.throws(()=>scoreRequest({game,player:players[0]},{category:'0',value:'5'}));
+ assert.equal(advanceMeta(game).ruleset,'column13');
+});

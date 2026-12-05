@@ -1,11 +1,11 @@
 import {
-  BoxGeometry, CanvasTexture, DirectionalLight, Group, HemisphereLight, InstancedMesh,
-  Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, OrthographicCamera, PlaneGeometry,
+  BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, InstancedMesh,
+  Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, OrthographicCamera, PlaneGeometry,
   Quaternion, RepeatWrapping, Scene, SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Body, Box, Vec3, World } from 'cannon-es';
-import { FACE_NORMALS, FACE_PIPS, faceUp, topFace } from './dice-model.js';
+import { FACE_NORMALS, FACE_PIPS, faceUp, rollFaceOffset, topFace } from './dice-model.js';
 
 const edge = 1.02;
 const level = edge / 2 + 0.025;
@@ -18,8 +18,15 @@ const random = start => {
     return state / 4294967296;
   };
 };
-const homeX = [-3.55, -1.77, 0, 1.77, 3.55];
+const laneWidth = 1.89;
+const homeX = [-2, -1, 0, 1, 2].map(index => index * laneWidth);
 const homeZ = [0.95, 1.58, 0.78, 1.61, 0.96];
+const upperPip = new Color(0x101713);
+const sidePip = new Color(0x937a60);
+const stepSeconds = 1 / 60;
+const railZ = -1.28;
+const cubicOut = t => 1 - (1 - t) ** 3;
+const clamp01 = value => Math.min(1, Math.max(0, value));
 
 function texture(size, paint) {
   const canvas = document.createElement('canvas');
@@ -94,7 +101,7 @@ function tray(scene, resources) {
   };
   box(10.2, 0.33, 6.45, 0, -0.18, 0, wood, 0.13);
   box(9.66, 0.035, 6.0, 0, 0, 0, green);
-  box(9.56, 0.022, 0.023, 0, 0.026, -1.28, stripe);
+  box(9.56, 0.09, 0.05, 0, 0.045, railZ, stripe);
   for (const side of [-1, 1]) {
     box(10.12, 0.39, 0.33, 0, 0.16, side * 3.05, wood, 0.095);
     box(0.34, 0.39, 5.92, side * 4.92, 0.16, 0, wood, 0.095);
@@ -102,8 +109,8 @@ function tray(scene, resources) {
 }
 
 function buildDice(scene, resources) {
-  const ivory = new MeshStandardMaterial({ color: 0xffedc8, roughness: 0.41 });
-  const pips = new MeshStandardMaterial({ color: 0x19251e, roughness: 0.6 });
+  const ivory = new MeshStandardMaterial({ color: 0xfff0d5, roughness: 0.49 });
+  const pips = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.64 });
   const beveled = new RoundedBoxGeometry(edge, edge, edge, 3, 0.095);
   const pipsGeometry = new SphereGeometry(1, 12, 8);
   const shadowMap = shadowTexture();
@@ -111,6 +118,7 @@ function buildDice(scene, resources) {
   resources.add(ivory).add(pips).add(beveled).add(pipsGeometry).add(shadowMap).add(shadowGeometry);
 
   const transforms = [];
+  const dotFaces = [];
   for (let face = 1; face <= 6; face++) {
     const normal = new Vector3(...FACE_NORMALS[face]);
     const right = new Vector3(Math.abs(normal.y) ? 1 : normal.z, 0, -normal.x);
@@ -121,12 +129,13 @@ function buildDice(scene, resources) {
       pip.position.addScaledVector(right, (spot % 3 - 1) * 0.235);
       pip.position.addScaledVector(up, (1 - Math.floor(spot / 3)) * 0.235);
       pip.quaternion.setFromUnitVectors(upward, normal);
-      pip.scale.set(0.085, 0.016, 0.085);
+      pip.scale.set(0.094, 0.016, 0.094);
       pip.updateMatrix();
       transforms.push(pip.matrix);
+      dotFaces.push(face);
     }
   }
-  return Array.from({ length: 5 }, () => {
+  return Array.from({ length: 5 }, (_, index) => {
     const mesh = new Group();
     const dots = new InstancedMesh(pipsGeometry, pips, transforms.length);
     transforms.forEach((matrix, index) => dots.setMatrixAt(index, matrix));
@@ -137,7 +146,7 @@ function buildDice(scene, resources) {
     shadow.rotation.x = -Math.PI / 2;
     scene.add(mesh, shadow);
     mesh.visible = shadow.visible = false;
-    return { mesh, shadow };
+    return { mesh, shadow, dots, dotFaces, centerX: homeX[index] };
   });
 }
 
@@ -146,15 +155,20 @@ function setupWorld() {
   world.defaultContactMaterial.friction = 0.34;
   world.defaultContactMaterial.restitution = 0.39;
   world.solver.iterations = 7;
-  const ground = (w, h, d, x, y, z) => world.addBody(new Body({
-    mass: 0, shape: new Box(new Vec3(w / 2, h / 2, d / 2)), position: new Vec3(x, y, z),
-  }));
-  ground(10.2, 0.4, 6.5, 0, -0.2, 0);
+  const ground = (w, h, d, x, y, z) => {
+    const body = new Body({
+      mass: 0, shape: new Box(new Vec3(w / 2, h / 2, d / 2)), position: new Vec3(x, y, z),
+    });
+    world.addBody(body);
+    return body;
+  };
+  const floor = ground(10.2, 0.4, 6.5, 0, -0.2, 0);
   for (const side of [-1, 1]) {
     ground(0.32, 2, 6.45, side * 4.94, 0.6, 0);
     ground(10.2, 2, 0.33, 0, 0.6, side * 3.05);
   }
-  return world;
+  ground(9.65, 2.12, 0.055, 0, 0.66, railZ);
+  return { world, floor };
 }
 
 export function createDiceScene(host, { onFrame, onImpact, onLanding, onUnavailable }) {
@@ -177,9 +191,12 @@ export function createDiceScene(host, { onFrame, onImpact, onLanding, onUnavaila
   const resources = new Set();
   tray(scene, resources);
   const pieces = buildDice(scene, resources);
-  const world = setupWorld();
+  const { world, floor } = setupWorld();
   const unit = new Box(new Vec3(edge / 2, edge / 2, edge / 2));
   const project = new Vector3();
+  const mid = new Vector3();
+  const orientation = new Quaternion();
+  const rotationMatrix = new Matrix4();
   let width = 0;
   let height = 0;
   let widthDpr = 1;
@@ -192,13 +209,21 @@ export function createDiceScene(host, { onFrame, onImpact, onLanding, onUnavaila
 
   function draw() {
     if (stopped || !width || !height || document.hidden) return;
-    renderer.render(scene, camera);
-    onFrame(pieces.map(({ mesh }) => {
+    const positions = pieces.map(piece => {
+      const { mesh, dots, dotFaces } = piece;
       if (!mesh.visible) return null;
       project.copy(mesh.position).project(camera);
+      const face = topFace(mesh.quaternion.toArray());
+      if (piece.top !== face) {
+        piece.top = face;
+        dotFaces.forEach((dotFace, index) => dots.setColorAt(index, dotFace === face ? upperPip : sidePip));
+        dots.instanceColor.needsUpdate = true;
+      }
       return { x: (project.x + 1) * width / 2, y: (1 - project.y) * height / 2,
-        face: topFace(mesh.quaternion.toArray()) };
-    }));
+        face, phase: piece.phase };
+    });
+    renderer.render(scene, camera);
+    onFrame(positions);
   }
 
   function resize() {
@@ -223,59 +248,161 @@ export function createDiceScene(host, { onFrame, onImpact, onLanding, onUnavaila
   function clearMotion() {
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
-    for (const move of motion?.moves || []) {
-      if (move.body) world.removeBody(move.body);
-    }
     motion = null;
   }
 
   function pose(piece, position, rotation) {
     piece.mesh.position.copy(position);
     piece.mesh.quaternion.copy(rotation);
-    piece.shadow.position.set(position.x, 0.034, position.z);
+    // Camera-right is world X. Reserve space for the whole tilted cube at every frame.
+    if (piece.phase === 'rolling' || piece.phase === 'landing') {
+      const m = rotationMatrix.makeRotationFromQuaternion(rotation).elements;
+      const halfWidth = edge / 2 * (Math.abs(m[0]) + Math.abs(m[4]) + Math.abs(m[8]));
+      const travel = Math.max(0.001, laneWidth / 2 - halfWidth - 0.05);
+      piece.mesh.position.x = piece.centerX + travel * Math.tanh((position.x - piece.centerX) / travel);
+    }
+    piece.shadow.position.set(piece.mesh.position.x, 0.034, position.z);
     piece.shadow.material.opacity = Math.max(0.11, 0.43 - (position.y - level) * 0.135);
     piece.shadow.scale.setScalar(1 + Math.max(0, position.y - level) * 0.2);
   }
 
-  function launch(index, next) {
+  function launch(index, next, contactAt) {
     const body = new Body({
-      mass: 1, shape: unit, linearDamping: 0.27, angularDamping: 0.33,
-      position: new Vec3(homeX[index] + (next() - 0.5) * 0.42, 2.15 + index * 0.13, -0.69 + index * 0.08),
-      velocity: new Vec3((next() - 0.5) * 6.2, 1 + next() * 1.5, 4.6 + next() * 2.3),
+      mass: 1, shape: unit, linearDamping: 0.19, angularDamping: 0.24,
+      position: new Vec3(homeX[index] + (next() - 0.5) * 0.42, 1.32 + index * 0.045, 0.05 + index * 0.05),
+      velocity: new Vec3((next() - 0.5) * 6.2, 0.42 + next() * 0.7, 4.6 + next() * 2.3),
       angularVelocity: new Vec3(7 + next() * 8, (next() - 0.5) * 15, (next() - 0.5) * 22),
     });
     body.quaternion.setFromEuler(next() * 4, next() * 5, next() * 4);
-    body.addEventListener('collide', ({ contact }) => {
+    body.addEventListener('collide', ({ contact, body: other }) => {
       const impact = Math.abs(contact.getImpactVelocityAlongNormal());
-      if (impact > 1.1) onImpact(Math.min(1, impact / 10));
+      if (impact > 1.1) {
+        const surface = other === floor ? 'felt' : other.mass ? 'die' : 'wood';
+        contactAt(Math.min(1, impact / 10), surface);
+      }
     });
     world.addBody(body);
     return body;
   }
 
-  function show(dice, held, { roll = [], slide = false, seed = '', onDone } = {}) {
-    clearMotion();
-    const rolled = new Set(roll);
+  function physicsFrame(body) {
+    return {
+      position: new Vector3().copy(body.position), rotation: new Quaternion().copy(body.quaternion),
+    };
+  }
+
+  function captureRoll(roll, dice, seed, duration) {
+    const paths = new Map();
+    if (!roll.length) return paths;
     const next = random(seed);
+    let step = 0;
+    for (const index of roll) {
+      const contacts = [];
+      const body = launch(index, next, (strength, surface) => contacts.push({ step, strength, surface }));
+      paths.set(index, { body, contacts, lastMotion: 0, samples: [physicsFrame(body)] });
+    }
+    const steps = Math.ceil(Math.max(0.66, Math.min(2.2, duration * 0.00072)) / stepSeconds);
+    for (step = 1; step <= steps; step++) {
+      world.step(stepSeconds);
+      for (const path of paths.values()) {
+        const { body } = path;
+        path.samples.push(physicsFrame(body));
+        if (body.velocity.lengthSquared() > 0.04 || body.angularVelocity.lengthSquared() > 0.12 ||
+            body.position.y > level + 0.05) path.lastMotion = step;
+      }
+    }
+    for (const [index, path] of paths) {
+      world.removeBody(path.body);
+      // Trim quiet solver frames before stretching the physical motion to a long roll.
+      const last = Math.max(Math.min(steps, 35), path.lastMotion);
+      path.samples.length = last + 1;
+      const endpoint = path.samples[last];
+      const offset = new Quaternion(...rollFaceOffset(endpoint.rotation.toArray(), dice[index]));
+      // Every frame displays the same numbered cube. Label its landing face before playback.
+      for (const sample of path.samples) sample.rotation.multiply(offset);
+      const normal = new Vector3(...FACE_NORMALS[dice[index]]).applyQuaternion(endpoint.rotation);
+      path.upright = new Quaternion().setFromUnitVectors(normal, upward).multiply(endpoint.rotation);
+      path.contacts = path.contacts.filter(contact => contact.step <= last);
+    }
+    return paths;
+  }
+
+  function sampleIndex(move, elapsed) {
+    const progress = clamp01(elapsed / move.settleAt);
+    return (move.path.samples.length - 1) * Math.pow(progress, 0.66);
+  }
+
+  function poseRoll(move, elapsed, audible) {
+    const { path, piece, position, rotation, settleAt, endsAt } = move;
+    const index = sampleIndex(move, elapsed);
+    const lower = Math.floor(index);
+    if (audible) {
+      while (move.contactIndex < path.contacts.length && path.contacts[move.contactIndex].step <= lower) {
+        const contact = path.contacts[move.contactIndex++];
+        onImpact?.(contact.strength, contact.surface);
+      }
+    }
+    if (elapsed < settleAt) {
+      piece.phase = 'rolling';
+      const from = path.samples[lower];
+      const to = path.samples[Math.min(path.samples.length - 1, lower + 1)];
+      const mix = index - lower;
+      mid.lerpVectors(from.position, to.position, mix);
+      orientation.copy(from.rotation).slerp(to.rotation, mix);
+      pose(piece, mid, orientation);
+      return true;
+    }
+    const progress = clamp01((elapsed - settleAt) / (endsAt - settleAt));
+    piece.phase = progress === 1 ? 'settled' : 'landing';
+    const from = path.samples[path.samples.length - 1];
+    mid.lerpVectors(from.position, position, cubicOut(progress));
+    // Level the nearest numbered face first, then turn only around the upward axis.
+    if (progress < 0.4) orientation.copy(from.rotation).slerp(path.upright, cubicOut(progress / 0.4));
+    else orientation.copy(path.upright).slerp(rotation, cubicOut((progress - 0.4) / 0.6));
+    pose(piece, mid, orientation);
+    if (progress === 1 && !move.landed) {
+      move.landed = true;
+      if (audible) onLanding?.();
+    }
+    return progress !== 1;
+  }
+
+  function show(dice, held, { roll = [], slide = false, seed = '', timing, onDone } = {}) {
+    clearMotion();
     const moves = [];
+    const duration = timing?.duration || 5000;
+    const elapsed = timing?.elapsed || 0;
+    const tail = Math.min(950, duration * 0.34);
+    const stagger = Math.min(95, duration * 0.042);
+    const paths = captureRoll(roll, dice, seed, duration);
     for (const [index, piece] of pieces.entries()) {
       const shown = piece.mesh.visible;
       piece.mesh.visible = piece.shadow.visible = Boolean(dice[index]);
       if (!dice[index]) continue;
       const position = new Vector3(homeX[index], level, held[index] ? -2.03 : homeZ[index]);
       const rotation = new Quaternion(...faceUp(dice[index], (index - 2) * 0.13));
-      if (rolled.has(index)) {
-        const body = launch(index, next);
-        moves.push({ piece, position, rotation, body, settleAt: 575 + index * 36, endsAt: 872 + index * 38 });
-        pose(piece, body.position, body.quaternion);
+      piece.phase = held[index] ? 'held' : 'settled';
+      const order = roll.indexOf(index);
+      if (order >= 0) {
+        const path = paths.get(index);
+        const endsAt = duration - (roll.length - 1 - order) * stagger;
+        const move = { piece, position, rotation, path, settleAt: Math.max(1, endsAt - tail), endsAt, contactIndex: 0 };
+        const alreadyPlayed = sampleIndex(move, elapsed);
+        while (move.contactIndex < path.contacts.length && path.contacts[move.contactIndex].step <= alreadyPlayed) {
+          move.contactIndex++;
+        }
+        poseRoll(move, elapsed, false);
+        moves.push(move);
       } else if (slide && shown && piece.mesh.position.distanceToSquared(position) > 0.01) {
         moves.push({ piece, position, rotation, from: piece.mesh.position.clone(),
-          orientation: piece.mesh.quaternion.clone(), endsAt: 260 });
+          orientation: piece.mesh.quaternion.clone(), endsAt: 260, phase: piece.phase });
+        piece.phase = 'moving';
       } else pose(piece, position, rotation);
     }
     draw();
     if (moves.length) {
-      motion = { start: performance.now(), last: 0, frames: 0, moves, onDone };
+      const progressed = timing ? Math.max(elapsed, duration - Math.max(0, timing.endsAt - Date.now())) : elapsed;
+      motion = { start: performance.now() - progressed, last: elapsed, frames: 0, moves, onDone };
       frame = requestAnimationFrame(animate);
     } else onDone?.();
   }
@@ -283,8 +410,8 @@ export function createDiceScene(host, { onFrame, onImpact, onLanding, onUnavaila
   function animate(now) {
     if (!motion || stopped) return;
     const elapsed = now - motion.start;
-    const delta = motion.last ? now - motion.last : 0;
-    motion.last = now;
+    const delta = elapsed - motion.last;
+    motion.last = elapsed;
     motion.frames++;
     if (motion.frames > 6) {
       slowFrames = delta > 48 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
@@ -297,28 +424,19 @@ export function createDiceScene(host, { onFrame, onImpact, onLanding, onUnavaila
       // A busy frame or one unusually slow roll is common during GPU startup.
       if (widthDpr === 1 && slowFrames >= 19) { onUnavailable('performance'); return; }
     }
-    if (motion.moves.some(move => move.body)) world.step(1 / 60, Math.min(delta / 1000, 0.05), 3);
     let live = false;
     for (const move of motion.moves) {
-      const { piece, position, rotation, endsAt } = move;
-      if (move.body && elapsed < move.settleAt) {
-        pose(piece, move.body.position, move.body.quaternion);
-        live = true;
+      if (move.path) {
+        if (poseRoll(move, elapsed, true)) live = true;
         continue;
       }
-      if (move.body) {
-        world.removeBody(move.body);
-        move.body = null;
-        move.from = piece.mesh.position.clone();
-        move.orientation = piece.mesh.quaternion.clone();
-      }
-      const t = Math.min(1, Math.max(0, (elapsed - (move.settleAt || 0)) / (endsAt - (move.settleAt || 0))));
-      const eased = 1 - (1 - t) ** 3;
-      const mid = move.from.clone().lerp(position, eased);
-      if (!move.settleAt) mid.y += Math.sin(Math.PI * t) * 0.48;
-      pose(piece, mid, move.orientation.clone().slerp(rotation, eased));
+      const { piece, position, rotation, endsAt } = move;
+      const t = clamp01(elapsed / endsAt);
+      if (t === 1) piece.phase = move.phase;
+      mid.lerpVectors(move.from, position, cubicOut(t));
+      mid.y += Math.sin(Math.PI * t) * 0.48;
+      pose(piece, mid, orientation.copy(move.orientation).slerp(rotation, cubicOut(t)));
       if (t !== 1) live = true;
-      else if (move.settleAt && !move.landed) { move.landed = true; onLanding?.(); }
     }
     draw();
     if (live) frame = requestAnimationFrame(animate);

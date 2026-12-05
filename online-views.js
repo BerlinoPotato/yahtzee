@@ -1,5 +1,5 @@
-import { CATEGORIES, escape as e, masthead, modeMenu, scorecard, standings, totals } from './views.js';
-import { scoreOptions } from './js/dice-scoring.mjs';
+import { CATEGORIES, choiceCells, escape as e, linkActions, masthead, modeMenu, optionLabel, personalReview, scorecard, standings } from './views.js';
+import { scoreOptions, scoresForRound, gameTotals } from './js/dice-scoring.mjs';
 
 const list = value => Object.values(value || {}).filter(item => item != null);
 const display = player => player?.name || (player ? 'Player ' + (Number(player.id) + 1) : '—');
@@ -13,6 +13,7 @@ const button = (label, action, { id, disabled, primary, pressed } = {}) =>
 export function normalizeOnline(raw) {
   if (!raw) return null;
   return { ...raw,
+    settings:{rollDurationMs:900,...raw.settings},
     players: list(raw.players).map(player => ({ ...player, id:String(player.id), scores:list(player.scores) })),
     turnOrder:list(raw.turnOrder).map(String), events:list(raw.events).sort((a,b) => a.seq - b.seq),
     winners:list(raw.winners).map(String),
@@ -40,6 +41,14 @@ export function timerText(deadline, now) {
   return Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2,'0');
 }
 
+export function rollWindow(game, offset) {
+  const {turn} = game;
+  const roll = [...game.events].reverse().find(event=>event.type === 'roll' && event.turnId === turn.id);
+  const rollMs = roll?.durationMs || game.settings.rollDurationMs;
+  const end = turn.settlesAt || 0;
+  return {rollMs,rollAt:end ? (roll?.at ?? end-rollMs)-offset : 0,settlesAt:end ? end-offset : 0};
+}
+
 export function clockDisplay(turn, now) {
   const {startedAt, deadlineAt} = turn;
   const seconds = deadlineAt ? Math.max(0,Math.ceil((deadlineAt-now)/1000)) : Infinity;
@@ -56,13 +65,18 @@ export function recheckAccess(incoming, lastSequence, slot) {
 }
 
 const policies = {warning:'Warn and keep playing',admin:'Wait for host decision','extend-only':'Wait for extra time',auto:'Automatically score at timeout'};
+const rollDurations = {900:'Quick · 0.9 seconds'};
+for (let seconds=1; seconds<=10; seconds++) {
+  rollDurations[seconds*1000] = seconds === 1 ? '1 second' : seconds + ' seconds';
+}
 function select(name, label, values, chosen) {
   return '<label>' + e(label) + '<select name="' + name + '">' + Object.entries(values).map(([v,title]) =>
     '<option value="' + e(v) + '"' + (String(chosen) === v ? ' selected' : '') + '>' + e(title) + '</option>').join('') + '</select></label>';
 }
 function timerFields(form) {
   return '<div class="form-grid">' + select('timerSeconds','Turn timer',{0:'Unlimited',30:'30 seconds',60:'60 seconds',90:'90 seconds',120:'120 seconds'},form.timerSeconds) +
-    select('timeoutPolicy','When time runs out',policies,form.timeoutPolicy) + '</div>' +
+    select('timeoutPolicy','When time runs out',policies,form.timeoutPolicy) +
+    select('rollDurationMs','Roll duration',rollDurations,form.rollDurationMs ?? 5000) + '</div>' +
     (['admin','auto'].includes(form.timeoutPolicy) ? '<p class="note">When a timed-out turn is resolved, the server rolls once if needed and takes the highest eligible score including bonuses. Ties use the first category on the scorecard.</p>' : '');
 }
 function inputName(name, label, value, required = true) {
@@ -82,8 +96,8 @@ function create(s) {
   const form = s.form;
   return masthead('Yahtzee Live') + (s.notice ? feedback(s) : '') + '<section class="panel"><h2>Create a game</h2>' + modeMenu(true,true) +
     '<form data-online-form="create"><div class="form-grid">' + inputName('gameName','Game name',form.gameName) +
-    select('rounds','Game length',{13:'13 rounds · Classic',10:'10 rounds · Casual',6:'6 rounds · Quick'},form.rounds) + '</div>' +
-    timerFields(form) + '<p class="note">Each player gets up to three rolls per turn. Scores and turns update for everyone.</p>' +
+    select('rounds','Game length',{13:'13 rounds · 169 turns per player',10:'10 rounds · 130 turns per player',6:'6 rounds · 78 turns per player'},form.rounds) + '</div>' +
+    timerFields(form) + '<p class="note">Each round starts a fresh scorecard. Players alternate up to three rolls per turn, then score or cross out one category. Fill all 13 to finish the round.</p>' +
     submit('Create online game',s.busy || s.pending) + '</form></section>';
 }
 function management(s) {
@@ -95,15 +109,15 @@ function management(s) {
       '</strong>' + (!player?.name ? '<span class="note"> · Needs a name</span>' : '') + '</div><div class="controls">' +
       (setup && i > 0 ? button('Move up','up',{id,disabled:blocked}) : '') +
       (setup && i < order.length-1 ? button('Move down','down',{id,disabled:blocked}) : '') +
-      (s.links[id] ? button('Share player link','share-player',{id,disabled:blocked}) : '') +
+      (s.links[id] ? linkActions(button,'player',{id,disabled:blocked}) : '') +
       button('Replace link','rotate',{id,disabled:blocked}) + '</div></li>';
   }).join('');
   return '<section class="panel"><h2>' + (setup ? 'Players and turn order' : 'Player links') + '</h2>' +
     '<ul class="game-list">' + rows + '</ul>' + (setup ? '<form data-online-form="add" class="add-form">' +
       inputName('playerName','Player name (optional)',s.form.playerName,false) + submit('Add player',blocked || game.players.length >= 20) + '</form>' : '') +
-    '<p class="note">Share invitations privately when created. Bookmark your host link. Replace a missing invitation to revoke its previous link.</p>' +
-    '<div class="controls"><a class="button" href="#online/main/' + e(game.id) + '">View MAIN</a>' + button('Share MAIN link','share-main') +
-    button('Share admin link','share-admin') + '</div></section>' +
+    '<p class="note">Share player invitations privately. Admin and MAIN links require an approved Google account. Replacing a player invitation revokes the old link.</p>' +
+    '<div class="controls"><a class="button" href="#online/main/' + e(game.id) + '">View MAIN</a>' + linkActions(button,'main') +
+    linkActions(button,'admin') + '</div></section>' +
     (setup ? '<section class="panel"><h2>Turn settings</h2><form data-online-form="settings">' +
       timerFields(s.form) + submit('Save settings',blocked) + '</form></section><div class="online-start">' +
       button('Start game','start',{primary:true,disabled:blocked || game.players.length < 2 || game.players.some(p=>!p.name)}) + '</div>' :
@@ -112,72 +126,59 @@ function management(s) {
         button('Resolve timed-out turn','resolve-timeout',{disabled:blocked}) : '') + '</div></section>' : '');
 }
 function compactScores(game) {
+  const progress = p => game.ruleset === 'column13' ? scoresForRound(game,p.scores).length + '/13 categories' :
+    p.scores.length + '/' + game.max_rounds + ' scored';
   return '<ul class="online-runners" aria-label="Player scores">' + game.players.map(p =>
-    '<li' + (p.id === game.turn?.slot ? ' class="at-table"' : '') + '><span>' + e(display(p)) + '</span><strong>' + totals(p.scores).grand +
-    '</strong><small>' + p.scores.length + '/' + game.max_rounds + ' scored</small></li>').join('') + '</ul>';
+    '<li' + (p.id === game.turn?.slot ? ' class="at-table"' : '') + '><span>' + e(display(p)) + '</span><strong>' + gameTotals(game,p.scores).grand +
+    '</strong><small>' + progress(p) + '</small></li>').join('') + '</ul>';
 }
-function lastConfirmation(game) {
+function lastConfirmation(game, playerSlot) {
   const event = [...game.events].reverse().find(item=>item.type === 'score-confirmed');
-  if (!event) return '';
+  if (!event || (playerSlot != null && String(event.slot) !== String(playerSlot))) return '';
   const {category,value} = event.score;
   const bonuses = game.events.filter(item=>item.type === 'bonus-awarded' && item.turnId === event.turnId)
     .map(item=>' · +' + Number(item.bonus) + (item.bonusType === 'upper' ? ' upper bonus' : ' Yahtzee bonus')).join('');
-  return '<p class="online-last" role="status">' + e(display(slotOf(game,event.slot))) + ' locked ' + e(CATEGORIES[category].label) +
-    ' · ' + Number(value) + (value === 1 ? ' point' : ' points') + bonuses + (event.timedOut ? ' · Timeout' : '') + '</p>';
-}
-function categoryProgress(player) {
-  const labels = ['1','2','3','4','5','6','3K','4K','FH','SS','LS','Y','C'];
-  return '<span class="category-progress" aria-hidden="true">' + labels.map((label,i) => {
-    const locked = player.scores.some(score=>score.category === i);
-    return '<span' + (locked ? ' class="filled"' : '') + ' title="' + CATEGORIES[i].label +
-      (locked ? ' · locked' : ' · unused') + '">' + (locked ? '✓ ' : '') + label + '</span>';
-  }).join('') + '</span>';
-}
-function previewBonus(scores, option) {
-  const upper = totals(scores).upper;
-  return (option.extra ? ' + 100 Yahtzee bonus' : '') +
-    (option.category < 6 && upper < 63 && upper + option.value >= 63 ? ' + 35 upper bonus' : '');
+  return '<p class="online-last" role="status">' + e(display(slotOf(game,event.slot))) +
+    (event.score.crossed ? ' crossed out ' : ' locked ') + e(CATEGORIES[category].label) +
+    (event.score.crossed ? '' : ' · ' + Number(value) + (value === 1 ? ' point' : ' points')) + bonuses +
+    (event.timedOut ? ' · Timeout' : '') + '</p>';
 }
 function proposed(game, turn) {
   if (!turn.selection) return '';
   const {category,value,extra} = turn.selection;
   return '<p class="online-proposal" aria-live="polite"><strong>Proposed</strong> ' + e(CATEGORIES[category].label) +
-    ' · ' + value + (value === 1 ? ' point' : ' points') + previewBonus(slotOf(game,turn.slot).scores,{category,value,extra}) + '</p>';
+    ' · ' + optionLabel(game,scoresForRound(game,slotOf(game,turn.slot).scores),{category,value,extra}) + '</p>';
 }
-function options(s, active, controls) {
+function activeCard(s, active, controls) {
   const {game} = s, turn = game.turn;
-  if (!turn.rolls || turn.dice.length !== 5) return '';
-  const allowed = new Map(scoreOptions(turn.dice,active.scores).map(o=>[o.category,o]));
-  const rows = CATEGORIES.map(({label},i) => {
-    const record = active.scores.find(row => row.category === i);
-    const option = allowed.get(i);
-    const points = option ? option.value + ' pts' + previewBonus(active.scores,option) : record ? 'Locked · ' + record.value : 'Joker rule';
-    return '<button type="button" data-online="select"' + attr('id',i) + ' aria-pressed="' +
-      (turn.selection?.category === i) + '"' + disable(!controls.score || !option) +
-      '><span>' + e(label) + '</span><strong>' + e(points) + '</strong></button>';
-  }).join('');
-  return '<section class="panel"><h2>Choose a category</h2>' + proposed(game,turn) + '<div class="online-options">' + rows +
-    '</div>' + button('Confirm score','confirm',{primary:true,disabled:!controls.score || !turn.selection}) +
-    '<p class="note">Confirming locks this score and passes the dice.</p></section>';
+  const settled = turn.rolls && !s.rolling && s.now >= turn.settlesAt && turn.dice.length === 5;
+  const scores = scoresForRound(game,active.scores);
+  const currentCell = settled ? choiceCells(game,scores,scoreOptions(turn.dice,scores),turn.selection?.category,
+    {online:true,disabled:!controls.score}) : null;
+  const hint = turn.rolls ? 'Tap a score to preview it. Confirm in that cell to lock your score and pass the dice.' :
+    'Roll the dice to see your available scores.';
+  return scorecard(game,active,{scope:'all',tableOnly:true,hint,draft:{},currentCell});
 }
 function table(s) {
   const {game} = s, turn = game.turn;
   const active = slotOf(game, turn.slot), next = slotOf(game,turn.nextSlot), controls = onlineControls(game,s,s.now);
   const label = controls.active ? 'Your turn' : 'Watching ' + display(active);
-  return '<section class="online-turn"><div class="online-hud"><div><p>Round ' + game.round + ' of ' + game.max_rounds + '</p><h2>' +
+  return '<section class="online-turn"><div class="online-hud"><div><p>Round ' + game.round + ' of ' + game.max_rounds +
+    (game.ruleset === 'column13' ? ' · Turn ' + Number(turn.ordinal) + ' of 13' : '') + '</p><h2>' +
     e(label) + '</h2><p>' + (controls.active ? e(display(active)) + ' · ' : '') + (next ? 'Next · ' + e(display(next)) : 'Final turn') +
     '</p></div><div class="online-clock"><time data-online-clock>' + timerText(turn.deadlineAt,s.now) + '</time>' +
     '<small data-clock-label>Turn time</small></div></div><progress data-clock-progress max="1" value="1" aria-label="Time remaining"></progress>' +
-    '<div data-online-table></div></section>' + compactScores(game) + lastConfirmation(game) +
-    (controls.active ? options(s,active,controls) : proposed(game,turn));
+    '<div data-online-table></div></section>' + (s.route.kind === 'play' ? '' :
+      compactScores(game) + lastConfirmation(game) + proposed(game,turn));
 }
 function history(s) {
   const {game} = s;
-  if (s.route.kind === 'play' && game.status !== 'finished') {
+  if (s.route.kind === 'play') {
     const player = slotOf(game,s.slot);
-    return '<details class="panel" data-score-review><summary>My scorecard · ' + (player?.scores.length || 0) + ' categories locked' +
-      (player ? categoryProgress(player) : '') + '</summary>' +
-      (player ? scorecard(game,player,{scope:'all',draft:{}}) : '') + '</details>';
+    const controls = onlineControls(game,s,s.now);
+    if (!player) return '';
+    const card = controls.active ? activeCard(s,player,controls) : scorecard(game,player,{scope:'all',tableOnly:true,draft:{}});
+    return (game.status === 'finished' ? '<p>Game finished</p>' : '') + personalReview(game,player,card) + lastConfirmation(game,player.id);
   }
   const player = slotOf(game,s.tab);
   return '<nav class="view-tabs" aria-label="Scoreboard views">' + button('MAIN','tab',{id:'main',pressed:!player}) +
@@ -194,13 +195,13 @@ export function renderOnline(s) {
   if (!game) return masthead('Online game','Online dice') + feedback(s) + (!s.busy ? button('Reconnect','refresh') : '');
   const admin = s.route.kind === 'admin', play = s.route.kind === 'play';
   const head = masthead(game.name,admin ? 'Online · Host' : play ? 'Online · Player' : 'Online · MAIN') + feedback(s) +
-    (s.publicOnly && game.status !== 'finished' ? '<p class="notice">View only. The game server is unavailable on this site.</p>' : '');
+    (s.historyOnly && game.status !== 'finished' ? '<p class="notice">View only. The game server is unavailable on this site.</p>' : '');
   if (game.status === 'setup') {
-    return head + (admin ? management(s) : '<section class="panel"><h2>Waiting for the host</h2>' + compactScores(game) +
+    return head + (admin ? management(s) : '<section class="panel"><h2>Waiting for the host</h2>' + (play ? '' : compactScores(game)) +
       (play ? '<form data-online-form="name">' + inputName('displayName','Display name',s.form.displayName ?? slotOf(game,s.slot)?.name) +
-      submit('Save name',s.busy || !s.online) + '</form>' : button('Share MAIN link','share-main')) + '</section>');
+      submit('Save name',s.busy || !s.online) + '</form>' : linkActions(button,'main')) + '</section>');
   }
   return head + (game.status === 'playing' && game.turn ? table(s) : '') + (admin ? management(s) : '') +
-    (!admin && !play ? '<div class="controls online-share">' + button('Share MAIN link','share-main') + '</div>' : '') + history(s) +
+    (!admin && !play ? '<div class="controls online-share">' + linkActions(button,'main') + '</div>' : '') + history(s) +
     (game.status === 'finished' && s.hadTable ? '<div data-online-table></div>' : '');
 }

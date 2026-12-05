@@ -2,6 +2,15 @@
 
 Yahtzee Live uses GitHub Pages, Firebase Authentication and Firebase Realtime Database on the Spark plan. The app needs a single dedicated Yahtzee database. Physical games require no paid services. The previous Cloudflare implementation is archived in git at 77d7d75.
 
+## Google admin sign-in for version 0.4
+
+1. Open the dedicated project in Firebase Console. In **Authentication > Sign-in method**, enable **Google**, choose the project support email, and save. Keep Email/Password enabled for existing private player links.
+2. In **Authentication > Settings > Authorized domains**, add the GitHub Pages hostname (for example `your-account.github.io`). Enter just the hostname.
+3. In **Realtime Database > Data**, add one child under `adminEmails` per approved Google account. Use its full lowercase email with each period replaced by a comma. Set the value to the boolean **true**. For example, the fictional `host.one@example.com` maps to `host,one@example,com`. Add an individual child with **+**. Keep the real list solely in Firebase. Remove an individual child to revoke that admin.
+4. Coordinate the production rules, trusted service if enabled, and Pages frontend as one release. Publish the verified rules through the **Rules** tab. Signed-out users with old MAIN or admin links must receive the sign-in gate, and a private player invitation must continue to work. Run live acceptance with an approved Google account in a separate browser session before reporting the rollout complete.
+
+Local emulator sign-in simulates the Google identity. Keep the Auth and RTDB emulators bound to loopback. A real production Google sign-in requires browser access to Google.
+
 ## Local Physical acceptance
 
 Install Node 24 and Java 21, then run the following in the repository root. Start the emulators and static server in separate terminals. Use the demo project ID for local tests. This isolates tests from your Firebase account.
@@ -40,7 +49,7 @@ Local emulator state is disposable. For a local game that needs to survive emula
 5. Deploy only the rules to the verified database instance. For a default instance, use `npx firebase deploy --only database --project PROJECT_ID`. For a named instance, use an explicit database deploy target and confirm the CLI names the intended instance.
 6. In GitHub Pages select GitHub Actions as the source. Run the Publish Yahtzee Live workflow on main after the database rules are live. It publishes an explicit list of frontend assets. Test game creation, two independent private player links, scoring, rotation, realtime updates and reconnect on the actual Pages URL. Verify sharing and switching apps on physical LINE clients for iOS and Android.
 
-The app reads the production project only when opened away from loopback. Test fixtures target the local demo emulators. A host can save the admin link privately, share a player link directly, and regenerate a lost link. Anyone with a MAIN URL can read that game's names and scores. Browser history stores recent MAIN game IDs and titles; projects on the same Pages origin share access to that history.
+The app reads the production project only when opened away from loopback. Test fixtures target the local demo emulators. A host can save the admin link privately, share a player link directly, and regenerate a lost link. In version 0.4, MAIN access requires an approved Google admin session. Browser history stores recent MAIN game IDs and titles; projects on the same Pages origin share access to that history.
 
 ## Online deployment boundary
 

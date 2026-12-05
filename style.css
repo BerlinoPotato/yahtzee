@@ -283,3 +283,16 @@ summary { display: inline-list-item; min-height: 48px; padding-block: .55rem; cu
   .panel { padding: 1rem; }
   .hero { padding: 1.3rem; }
 }
+#admin-bar:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+  max-width: 70rem;
+  margin: 0 auto;
+  padding: max(.5rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) 0;
+}
+#admin-bar a { padding: .65rem 0; font-weight: 700; }
+#admin-catalog { max-width: 70rem; margin: -1rem auto 2rem; padding: 0 .75rem; }
+#admin-catalog .game-list strong { overflow-wrap: anywhere; }
+#admin-catalog [data-action="delete-game"]:enabled { color: #842c22; background: #f7e9e6; }

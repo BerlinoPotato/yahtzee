@@ -4,6 +4,6 @@ process.env.YAHTZEE_DATABASE_URL = 'https://demo-yahtzee-default-rtdb.firebaseio
 process.env.FIREBASE_AUTH_EMULATOR_HOST ??= '127.0.0.1:9099';
 process.env.FIREBASE_DATABASE_EMULATOR_HOST ??= '127.0.0.1:9000';
 process.env.YAHTZEE_ALLOWED_ORIGINS =
-  'http://127.0.0.1:4173,http://localhost:4173,http://127.0.0.1:4174,http://localhost:4174';
+  [4173, 4174, 4175].flatMap(port => ['127.0.0.1', 'localhost'].map(host => 'http://' + host + ':' + port)).join(',');
 process.env.YAHTZEE_BIND = '127.0.0.1';
 await import('./index.mjs');

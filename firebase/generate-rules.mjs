@@ -59,7 +59,27 @@ function meta(node, field) {
 }
 
 const previousGame = game('root');
-const isHost = value(host('root')) + ' === auth.uid';
+const verifiedGoogle = all(signedIn, "auth.token.firebase.sign_in_provider === 'google.com'",
+  'auth.token.email_verified === true', 'auth.token.email !== null',
+  // RTDB regexes require literal control-character endpoints here. JSON
+  // serialization escapes those endpoints for the generated rules file.
+  matches('auth.token.email', '/^[^\x00-\x1f\x7f]+$/'),
+  ...[',', '#', '$', '[', ']', '/'].map(character => "!auth.token.email.contains('" + character + "')"));
+const emailKey = "auth.token.email.toLowerCase().replace('.', ',')";
+const admin = all(verifiedGoogle, value(child(childLiteral('root', 'adminEmails'), emailKey)) + ' === true');
+const myLink = link('root', 'auth.uid');
+const mySlot = value(childLiteral(myLink, 'slot'));
+const joined = all(signedIn, value(childLiteral(myLink, 'game')) + ' === $gid',
+  value(owner('root', '$gid', mySlot)) + ' === auth.uid');
+const ageEligible = id => all(admin, childLiteral(game('root', id), 'createdAt') + '.isNumber()',
+  value(childLiteral(game('root', id), 'createdAt')) + ' < now - 259200000');
+const erased = (next, id = '$gid') => all('!' + exists(game(next, id)), '!' + exists(host(next, id)),
+  '!' + exists(child(childLiteral(next, 'owners'), id)));
+const deleteGame = all('!newData.exists()', ageEligible('$gid'), erased(nextRoot(2)));
+const linksCleared = all(...slots.map(slot => {
+  const priorOwner = owner('root', '$gid', "'" + slot + "'");
+  return any('!' + exists(priorOwner), '!' + exists(link(nextRoot(2), value(priorOwner))));
+}));
 const previousPlayer = player(previousGame);
 const oldRound = value(childLiteral('data', 'round'));
 const newRound = value(childLiteral('newData', 'round'));
@@ -75,13 +95,17 @@ const namedRoster = all(
     return any('!' + exists(name), named(name));
   })
 );
+const columnGame = meta(previousGame,'ruleset') + " === 'column13'";
 const completeRound = all(...slots.map(slot => {
   const priorPlayer = player(previousGame, "'" + slot + "'");
   const score = child(childLiteral(priorPlayer, 'scores'), oldRound + " + ''");
-  return any('!' + exists(priorPlayer), exists(score));
+  return any('!' + exists(priorPlayer), all(meta(previousGame,'ruleset') + " !== 'column13'",  exists(score)),
+    all(columnGame, exists(child(child(childLiteral(priorPlayer,'cards'),oldRound + " + ''"),"'13'"))));
 }));
 
 const metaCreation = all(
+  admin, childLiteral(game(nextRoot(3)), 'createdAt') + '.val() === now',
+  value(childLiteral('newData','ruleset')) + " === 'column13'",
   '!data.exists()',
   '!' + exists(host('root')),
   value(host(nextRoot(3))) + ' === auth.uid',
@@ -89,7 +113,8 @@ const metaCreation = all(
   newRound + ' === 1'
 );
 const gameTransition = all(
-  'data.exists()', isHost,
+  'data.exists()', admin,
+  value(childLiteral('newData','ruleset')) + ' === ' + value(childLiteral('data','ruleset')),
   value(childLiteral('newData', 'name')) + ' === ' + value(childLiteral('data', 'name')),
   value(childLiteral('newData', 'max_rounds')) + ' === ' + oldMax,
   any(
@@ -111,7 +136,7 @@ const previousSlotExists = any(
   ))
 );
 const rosterIssuance = all(
-  '!data.exists()', isHost, previousSlotExists,
+  '!data.exists()', admin, previousSlotExists,
   exists(owner(nameRoot))
 );
 const playerNaming = all(
@@ -139,6 +164,39 @@ const validPoints = any(
   all(category + ' === 11', points + ' === 50')
 );
 
+// In a column the entry key is the scoring pass (1..13). Reads use the
+// committed root, so a multi-location write cannot manufacture earlier turns.
+const ordinal = value(childLiteral('newData','ordinal'));
+const cardFor = who => child(childLiteral(who,'cards'),'$round');
+const column = cardFor(previousPlayer);
+const priorPass = '(' + ordinal + " - 1) + ''";
+const precedingPlayers = slots.slice(1).map((slot,index) => all(
+  "$slot === '" + slot + "'", exists(child(cardFor(player(previousGame,"'" + index + "'")),'$pass'))
+));
+const lastPassComplete = all(...slots.map(slot => {
+  const who = player(previousGame,"'" + slot + "'");
+  return any('!' + exists(who), exists(child(cardFor(who),priorPass)));
+}));
+const correctOrder = any(all("$slot === '0'", any(ordinal + ' === 1', lastPassComplete)), ...precedingPlayers);
+const columnUnique = all(...rounds.map(pass => value(childLiteral(column,pass+'/category'))+' !== '+category));
+const columnBonus = any(extra+' === 0', ...rounds.map(pass => all(
+  value(childLiteral(column,pass+'/category'))+' === 11', value(childLiteral(column,pass+'/value'))+' === 50'
+)));
+const entryPolicy = {
+  '.write': all(signedIn,idValid,slotValid,columnGame,exists(previousPlayer),value(owner('root')) + ' === auth.uid',
+    meta(previousGame,'status') + " === 'playing'",meta(previousGame,'round') + " + '' === $round",
+    '!data.exists()', 'newData.exists()', ordinal+" + '' === $pass",correctOrder),
+  '.validate': all(noPriority,required('ordinal','category','value','extra'),columnUnique,columnBonus,validPoints,
+    any(all(points+' === 0',value(childLiteral('newData','crossed'))+' === true'),
+        all(points+' > 0','!'+exists(childLiteral('newData','crossed'))))),
+  ordinal: { '.validate': all(noPriority,integer('newData'),'newData.val() >= 1','newData.val() <= 13') },
+  crossed: { '.validate': all(noPriority,'newData.val() === true') },
+  category: { '.validate': all(noPriority,integer('newData'),'newData.val() >= 0','newData.val() <= 12') },
+  value: { '.validate': all(noPriority,integer('newData'),'newData.val() >= 0','newData.val() <= 50') },
+  extra: { '.validate': all(noPriority,any('newData.val() === 0','newData.val() === 1')) },
+  '$other': forbiddenField
+};
+
 const ownerRoot = nextRoot(3);
 const newUidLink = link(ownerRoot, value('newData'));
 const linkId = value(childLiteral('newData', 'game'));
@@ -148,19 +206,32 @@ const oldLinkSlot = value(childLiteral('data', 'slot'));
 const rules = {
   '.read': false,
   '.write': false,
+  adminEmails: {
+    '$key': { '.read': all(verifiedGoogle, '$key === ' + emailKey) }
+  },
   onlineGames: {
-    '.indexOn': ['nextDeadlineAt'],
-    '$gid': { public: { '.read': idValid } }
+    '.indexOn': ['nextDeadlineAt', 'public/version'],
+    '$gid': { public: { '.read': all(idValid, signedIn, any(admin, ...slots.map(slot =>
+      value(childLiteral('data.parent()', 'owners/' + slot)) + ' === auth.uid'))) } }
   },
   games: {
+    '.read': admin,
     '$gid': {
-      '.read': idValid,
+      '.read': all(idValid, columnGame, joined),
+      '.write': all(deleteGame, linksCleared),
       '.validate': noPriority,
+      createdAt: {
+        '.write': all(idValid, admin, '!data.exists()', 'newData.val() === now',
+          exists(childLiteral('newData.parent()', 'meta'))),
+        '.validate': all(noPriority, 'newData.isNumber()')
+      },
       meta: {
+        '.read': all(idValid, joined),
         '.write': all(signedIn, idValid, 'newData.exists()', any(metaCreation, gameTransition)),
         '.validate': all(noPriority, required('name', 'max_rounds', 'round', 'status')),
         name: { '.validate': all(noPriority, boundedName('newData'), named('newData')) },
         max_rounds: { '.validate': all(noPriority, any('newData.val() === 6', 'newData.val() === 10', 'newData.val() === 13')) },
+        ruleset: { '.validate': all(noPriority, "newData.val() === 'column13'") },
         round: { '.validate': noPriority },
         status: { '.validate': noPriority },
         '$other': forbiddenField
@@ -168,17 +239,22 @@ const rules = {
       players: {
         '.validate': noPriority,
         '$slot': {
+          '.read': all(idValid, slotValid, joined, '$slot === ' + mySlot),
           '.validate': all(noPriority, slotValid, required('name')),
           name: {
             '.write': all(signedIn, idValid, slotValid, 'newData.exists()', oldGameSetup,
               meta(nextNameGame, 'status') + " === 'setup'", any(rosterIssuance, playerNaming)),
             '.validate': all(noPriority, boundedName('newData'), any("newData.val() === ''", named('newData')))
           },
+          cards: {
+            '.validate': noPriority,
+            '$round': { '.validate': noPriority, '$pass': entryPolicy }
+          },
           scores: {
             '.validate': noPriority,
             '$round': {
               '.write': all(
-                signedIn, idValid, slotValid, exists(previousPlayer), value(owner('root')) + ' === auth.uid',
+                meta(previousGame,'ruleset') + " !== 'column13'", signedIn, idValid, slotValid, exists(previousPlayer), value(owner('root')) + ' === auth.uid',
                 '!data.exists()', 'newData.exists()', meta(previousGame, 'status') + " === 'playing'",
                 meta(previousGame, 'round') + " + '' === $round"
               ),
@@ -197,20 +273,21 @@ const rules = {
   },
   hosts: {
     '$gid': {
-      '.read': all(signedIn, idValid, 'data.val() === auth.uid'),
-      '.write': all(
-        signedIn, idValid, '!data.exists()', 'newData.val() === auth.uid',
+      '.read': all(idValid, admin),
+      '.write': any(deleteGame, all(
+        admin, idValid, '!data.exists()', 'newData.val() === auth.uid',
         '!' + exists(previousGame), exists(game(nextRoot(2)))
-      ),
+      )),
       '.validate': noPriority
     }
   },
   owners: {
     '$gid': {
+      '.write': deleteGame,
       '$slot': {
-        '.read': all(signedIn, idValid, slotValid, any(isHost, 'data.val() === auth.uid')),
+        '.read': all(signedIn, idValid, slotValid, any(admin, 'data.val() === auth.uid')),
         '.write': all(
-          signedIn, idValid, slotValid, isHost,
+          admin, idValid, slotValid,
           'newData.isString()', matches(value('newData'), uidPattern),
           'newData.val() !== auth.uid', 'newData.val() !== data.val()',
           exists(player(game(ownerRoot))),
@@ -224,18 +301,20 @@ const rules = {
     }
   },
   links: {
+    '.indexOn': 'game',
+    '.read': all(admin, "query.orderByChild === 'game'", 'query.equalTo !== null'),
     '$uid': {
       '.read': all(
         signedIn, '$uid === auth.uid', 'data.exists()',
         value(owner('root', oldLinkId, oldLinkSlot)) + ' === auth.uid'
       ),
-      '.write': all(
-        signedIn, matches('$uid', uidPattern), '!data.exists()', 'newData.exists()',
+      '.write': any(all('data.exists()', '!newData.exists()', ageEligible(oldLinkId), erased(nextRoot(2), oldLinkId)), all(
+        admin, matches('$uid', uidPattern), '!data.exists()', 'newData.exists()',
         childLiteral('newData', 'game') + '.isString()', matches(linkId, gameIdPattern),
         childLiteral('newData', 'slot') + '.isString()', matches(linkSlot, slotPattern),
-        value(host('root', linkId)) + ' === auth.uid',
+        exists(game('root', linkId)),
         value(owner(nextRoot(2), linkId, linkSlot)) + ' === $uid'
-      ),
+      )),
       '.validate': all(noPriority, required('game', 'slot')),
       game: { '.validate': noPriority },
       slot: { '.validate': noPriority },

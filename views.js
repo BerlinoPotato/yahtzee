@@ -1,4 +1,5 @@
-import {scoreOptions, scoreTotals as totals} from './js/dice-scoring.mjs';
+import {canDeleteGame} from './client-state.js';
+import {scoreOptions, scoreTotals as totals, scoresForRound, gameTotals} from './js/dice-scoring.mjs';
 
 export const CATEGORIES = [
   { label: 'Ones', dice: [1], rule: 'Sum of ones', max: 5 },
@@ -66,6 +67,12 @@ function roundLabel(game) {
   return 'Round ' + game.round + ' of ' + game.max_rounds;
 }
 
+function physicalTurn(game,players) {
+  if (game.ruleset !== 'column13' || game.status !== 'playing' || game.activeSlot == null) return '';
+  const active = players.find(player=>String(player.id) === String(game.activeSlot));
+  return active ? '<p>Turn ' + Number(game.ordinal) + ' of 13 · ' + escape(playerName(active)) + ' to play</p>' : '';
+}
+
 function masthead(title, role) {
   return '<header class="masthead"><div>' +
     (role ? '<a class="brand" href="#">Yahtzee Live</a><span class="view-label">' + role + '</span>' : '') +
@@ -90,6 +97,12 @@ function button(label, action, { id, pressed, disabled = false, primary = false 
     (disabled ? ' disabled' : '') + '>' + escape(label) + '</button>';
 }
 
+export function linkActions(renderButton, target, options = {}) {
+  const label = (target === 'main' ? 'MAIN' : target) + ' link';
+  return renderButton('Share ' + label, 'share-' + target, options) +
+    renderButton('Copy ' + label, 'copy-' + target, options);
+}
+
 function scrollTable(label, markup, type = '') {
   return '<div class="score-scroll" tabindex="0" role="region" aria-label="' + label + '"><table class="score-table ' +
     type + '">' + markup + '</table></div>';
@@ -102,25 +115,55 @@ export function modeMenu(online, enabled) {
       '<button type="button" disabled title="Online play is unavailable on this site">Online dice</button>') + '</nav>';
 }
 
+export function gameCatalog(games, now = Date.now(), busy = false) {
+  if (!games.length) return '<p>No games yet.</p>';
+  const rows = games.map(game => {
+    const online = game.mode === 'online';
+    const prefix = online ? '#online/' : '#';
+    const id = encodeURIComponent(game.id);
+    const timestamp = Number.isSafeInteger(game.createdAt) && game.createdAt > 0 ? game.createdAt : null;
+    const created = timestamp ? new Date(timestamp).toLocaleString() : 'Unknown';
+    return '<li data-game="' + (online ? 'online/' : 'physical/') + escape(id) + '"><div><strong>' +
+      escape(game.name) + '</strong><p class="note">' + (online ? 'Online' : 'Physical') + ' dice. Age counted from ' +
+      escape(created) + '</p></div><div class="controls"><a class="button" href="' + prefix+'admin/'+escape(id) +
+      '">Open admin</a><a class="button" href="' + prefix+'main/'+escape(id) + '">View MAIN</a>' +
+      '<button type="button" data-action="delete-game"' + (busy || !canDeleteGame(game,now) ? ' disabled' : '') +
+      '>Delete game</button></div></li>';
+  });
+  return '<ul class="game-list">'+rows.join('')+'</ul>';
+}
+
+export function loginView(status, message, local = false) {
+  const detail = message || (status === 'checking' ? 'Checking admin access...' :
+    status === 'denied' ? 'This Google account does not have admin access.' :
+    'Sign in with an approved Google account to manage games and view scoreboards.');
+  return masthead('Yahtzee Live') + '<section class="panel"><h2>Admin sign-in</h2><p role="status">' +
+    escape(detail) + '</p>' + (local && ['signed-out','denied'].includes(status) ?
+    '<label>Local test account<input type="email" name="emulatorEmail" maxlength="254" required></label>' : '') +
+    '<div class="controls">' + (['checking','unavailable'].includes(status) ? '' :
+    '<button type="button" class="primary" data-auth="login">' + (local ? 'Sign in locally' : 'Sign in with Google') + '</button>') +
+    (status === 'denied' ? '<button type="button" data-auth="logout">Sign out</button>' : '') +
+    '</div></section>';
+}
+
 function home(model) {
-  const lengths = [[13, 'Classic'], [10, 'Casual'], [6, 'Quick']];
+  const lengths = [[13, '169 turns per player'], [10, '130 turns per player'], [6, '78 turns per player']];
   const choices = lengths.map(([count, label]) => '<option value="' + count + '"' +
     (Number(model.form.rounds) === count ? ' selected' : '') + '>' + count + ' rounds · ' + label + '</option>').join('');
-  const recent = model.recent.map(game => '<li><strong>' + escape(game.name) + '</strong><div class="controls">' +
-    '<a class="button" href="' + (game.mode === 'online' ? '#online/main/' + game.id : mainLink(game.id)) + '">View MAIN</a>' +
-    (game.admin ? button('Open admin', 'open-admin', { id: (game.mode === 'online' ? 'online/' : '') + game.id, disabled: model.busy }) : '') + '</div></li>').join('');
   return masthead('Yahtzee Live') + feedback(model) +
     '<section class="panel"><h2>Create a game</h2>' + modeMenu(false,model.onlineEnabled) + '<form data-action="create"><div class="form-grid">' +
     '<label>Game name<input name="gameName" maxlength="60" required value="' + escape(model.form.gameName) + '"></label>' +
     '<label>Game length<select name="rounds">' + choices + '</select></label></div>' +
-    '<p class="note">Play with physical dice. Short games leave some categories unused.</p>' +
-    '<button class="primary" type="submit"' + (model.busy ? ' disabled' : '') + '>Create game</button></form></section>' +
-    (recent ? '<section class="panel"><h2>Recent games</h2><ul class="game-list">' + recent + '</ul></section>' : '');
+    '<p class="note">Each round has a fresh scorecard. Take turns rolling up to three times, then score or cross out one category. Fill all 13 to finish the round.</p>' +
+    '<button class="primary" type="submit"' + (model.busy ? ' disabled' : '') + '>Create game</button></form></section>';
 }
 
 function showAdmin(model, game, players) {
   const setup = game.status === 'setup';
-  const confirmed = players.filter(player => player.scores.some(score => score.round === game.round)).length;
+  const column = game.ruleset === 'column13';
+  const required = column ? 13 : 1;
+  const completed = player => player.scores.filter(score => score.round === game.round).length;
+  const confirmed = players.filter(player => completed(player) === required).length;
   const named = players.filter(player => player.name).length;
   const ready = setup ? players.length >= 2 && named === players.length : players.length > 0 && confirmed === players.length;
   const next = setup ? 'Start game' : game.round === game.max_rounds ? 'Finish game' : 'Open round ' + (game.round + 1);
@@ -130,14 +173,14 @@ function showAdmin(model, game, players) {
       confirmed + ' of ' + players.length + ' players confirmed this round.';
   const roster = players.map((player, index) => {
     const status = setup ? player.name ? 'Ready' : 'Needs a name' :
-      player.scores.some(score => score.round === game.round) ? 'Confirmed' : 'Pending';
+      column ? completed(player) + '/13 categories' : completed(player) ? 'Confirmed' : 'Pending';
     return '<li><div><strong>' + escape(playerName(player, index)) + '</strong><span class="note player-status">' +
       status + '</span></div><div class="controls">' +
-      (model.links[player.id] ? button('Share player link', 'share-player', { id: player.id, disabled: model.busy }) : '') +
+      (model.links[player.id] ? linkActions(button, 'player', { id: player.id, disabled: model.busy }) : '') +
       button('Generate new link', 'rotate', { id: player.id, disabled: model.busy }) + '</div></li>';
   }).join('');
   return masthead(game.name, 'Admin') + feedback(model) +
-    '<section class="hero admin-hero"><h2>' + escape(roundLabel(game)) + '</h2><p>' + hint + '</p>' +
+    '<section class="hero admin-hero"><h2>' + escape(roundLabel(game)) + '</h2>' + physicalTurn(game,players) + '<p>' + hint + '</p>' +
     (game.status === 'finished' ? '' : '<form data-action="advance"><button type="submit" class="primary"' +
       (!ready || model.busy ? ' disabled' : '') + '>' + next + '</button></form>') + '</section>' +
     '<section class="panel"><h2>Players</h2>' +
@@ -147,13 +190,74 @@ function showAdmin(model, game, players) {
     (setup ? '<form class="add-form" data-action="add"><label>Player name <span class="note">(optional)</span>' +
       '<input name="playerName" maxlength="60" value="' + escape(model.form.playerName) + '"></label>' +
       '<button class="primary" type="submit"' + (model.busy ? ' disabled' : '') + '>Add player</button></form>' : '') +
-    '</section><section class="panel"><h2>Game links</h2><p class="note">Bookmark your private admin link for later.</p><div class="controls">' +
+    '</section><section class="panel"><h2>Game links</h2><p class="note">Admin and MAIN links require an approved Google account.</p><div class="controls">' +
     '<a class="button" href="' + mainLink(game.id) + '">View MAIN</a>' +
-    button('Share MAIN link', 'share-main') + button('Share admin link', 'share-admin') + '</div></section>';
+    linkActions(button, 'main') + linkActions(button, 'admin') + '</div></section>';
 }
 
-function scoringCell(entry, category, round, game, draft, busy) {
-  if (entry?.round === round) return '<td class="locked" title="Confirmed score">' + escape(entry.value) + '</td>';
+export function optionLabel(game,scores,option) {
+  const before = totals(scores);
+  const upperBonus = option.category < 6 && !before.upperBonus && before.upper + option.value >= 63;
+  const points = game.ruleset === 'column13' && option.value === 0 ? 'Cross out' :
+    option.value + (option.value === 1 ? ' point' : ' points');
+  return points + (option.extra ? ' + 100 Yahtzee bonus' : '') + (upperBonus ? ' + 35 upper bonus' : '');
+}
+
+export function choiceCells(game,scores,options,selected,{online = false, disabled = false,pending = false} = {}) {
+  const before = totals(scores).grand;
+  const choices = new Map(options.map(option=>[option.category,{
+    option, gain:totals([...scores,option]).grand - before
+  }]));
+  const best = Math.max(0,...[...choices.values()].map(choice=>choice.gain));
+  return category => {
+    const choice = choices.get(category);
+    if (!choice) return options.length ? '<td class="empty" title="Unavailable under the Joker rule">–</td>' : '';
+    const {option,gain} = choice;
+    const rank = gain > 0 && gain === best ? 'best' : option.value > 0 ? 'positive' : 'cross';
+    const points = optionLabel(game,scores,option);
+    const preview = String(selected ?? '') === String(category);
+    const blocked = disabled || pending && !preview ? ' disabled' : '';
+    const short = game.ruleset === 'column13' && option.value === 0 ? '×' : option.value;
+    const label = 'Preview ' + CATEGORIES[category].label + ', ' + points + (rank === 'best' ? ', highest immediate score' : '');
+    const choose = (online ? 'data-online="select"' : 'data-action="assisted"') + ' data-id="'+category+'"';
+    const confirm = online ? 'type="button" data-online="confirm" data-id="'+category+'"' : 'type="submit"';
+    return '<td class="online-choice' + (preview ? ' selected' : '') + '" data-choice="'+category+'" data-rank="'+rank+'"' +
+      (online ? ' data-online-eligible' : '') + '>' + (preview ?
+        '<span class="cell-preview" aria-live="polite"><strong>Proposed</strong> '+escape(points)+'</span><button '+confirm+
+          ' class="primary inline-confirm"'+blocked+'>'+(pending ? 'Check saved score' : 'Confirm score')+'</button>' :
+        '<button type="button" '+choose+' class="score-square" aria-label="'+escape(label)+'" title="'+escape(label)+'"'+blocked+'>'+
+          short + (gain > option.value ? '<small>+'+(gain-option.value)+'</small>' : '')+'</button>')+'</td>';
+  };
+}
+
+export function scorecardColumn(root) {
+  const header = root.querySelector('.category-table thead [aria-current="step"]');
+  if (!header) return '';
+  const selected = header.closest('table').querySelector('td.selected[data-choice]');
+  return [header.textContent,header.parentElement.cells.length,selected?.dataset.choice].join('/');
+}
+
+export function revealScorecardColumn(root) {
+  const heading = root.querySelector('.category-table thead [aria-current="step"]');
+  if (!heading) return;
+  const frame = heading.closest('.score-scroll');
+  const header = heading.getBoundingClientRect(), bounds = frame.getBoundingClientRect();
+  const fixedRight = heading.parentElement.cells[0].getBoundingClientRect().right;
+  if (bounds.width && (header.left < fixedRight || header.right > bounds.right)) frame.scrollLeft += header.left - fixedRight;
+}
+
+export function personalReview(game,player,card) {
+  const count = scoresForRound(game,player.scores).length;
+  return '<details class="personal-card" data-score-review open><summary>My scorecard · ' + count +
+    (game.ruleset === 'column13' ? '/13 categories this round' : ' categories locked') + '</summary>'+card+'</details>';
+}
+
+function scoringCell(entry, category, round, game, draft, busy, currentCell) {
+  if (entry?.round === round) {
+    if (entry.crossed) return '<td class="locked crossed"><span role="img" aria-label="Crossed" title="Crossed">×</span></td>';
+    return '<td class="locked" title="Confirmed score">' + escape(entry.value) + '</td>';
+  }
+  if (!entry && round === game.round && currentCell) return currentCell(category) || emptyCell;
   if (!draft || entry || round !== game.round) return emptyCell;
   const value = String(draft.category) === String(category) ? draft.value : '';
   const rules = CATEGORIES[category];
@@ -163,86 +267,105 @@ function scoringCell(entry, category, round, game, draft, busy) {
 }
 
 function scorecard(game, player, model, editable = false) {
-  const scope = model.scope === 'current' ? 'current' : 'all';
+  const faces = model.draft?.faces || '';
+  const scope = model.scope === 'current' && !(editable && faces) ? 'current' : 'all';
   const rounds = roundColumns(game, scope);
-  const atRound = player.scores.find(score => score.round === game.round);
-  const open = editable && game.status === 'playing' && !atRound;
-  const total = totals(player.scores);
-  const runningTotals = new Map(rounds.map(round => [round, totals(player.scores.filter(entry => entry.round <= round))]));
-  const sumRow = (label, key, extraClass = '') => '<tr class="sum ' + extraClass + '"><th scope="row">' + label + '</th>' +
-    rounds.map(round => player.scores.some(entry => entry.round === round)
-      ? '<td>' + runningTotals.get(round)[key] + '</td>' : emptyCell).join('') + '<td>' + total[key] + '</td></tr>';
+  const column = game.ruleset === 'column13';
+  const completed = player.scores.filter(score=>score.round === game.round).length;
+  const atRound = completed >= (column ? 13 : 1);
+  const ownTurn = !column || game.activeSlot != null && String(game.activeSlot) === String(player.id);
+  const open = editable && game.status === 'playing' && ownTurn && !atRound;
+  const optionsHistory = scoresForRound(game,player.scores);
+  const options = open && /^[1-6]{5}$/.test(faces) ? scoreOptions([...faces].map(Number), optionsHistory) : [];
+  const currentCell = options.length ? choiceCells(game,optionsHistory,options,model.draft.category,
+    {disabled:model.busy,pending:model.pendingScore}) : model.currentCell;
+  const total = gameTotals(game,player.scores);
+  const cardTotals = totals(optionsHistory);
+  const runningTotals = new Map(), roundTotals = new Map();
+  for (const round of rounds) {
+    const entries = player.scores.filter(entry => entry.round === round);
+    if (!entries.length) continue;
+    runningTotals.set(round,gameTotals(game,player.scores.filter(entry=>entry.round <= round)));
+    roundTotals.set(round,column ? totals(entries) : runningTotals.get(round));
+  }
+  const sumRow = (label, key, extraClass = '', values = roundTotals) => '<tr class="sum ' + extraClass + '"><th scope="row">' + label + '</th>' +
+    rounds.map(round => values.has(round) ? '<td>' + values.get(round)[key] + '</td>' : emptyCell).join('') +
+    '<td>' + total[key] + '</td></tr>';
   const section = label => '<tr class="section-heading"><th scope="row">' + label + '</th>' +
     '<td colspan="' + (rounds.length + 1) + '"></td></tr>';
   const rows = CATEGORIES.map((rules, category) => {
-    const entry = player.scores.find(score => score.category === category);
+    const entries = player.scores.filter(score => score.category === category);
     return '<tr><th scope="row"><span class="category">' + rules.label + '</span>' + dice(rules.dice) +
       '<span class="rule">' + rules.rule + '</span></th>' +
-      rounds.map(round => scoringCell(entry, category, round, game, open && !model.draft.faces ? model.draft : null, model.busy)).join('') +
-      (entry ? '<td>' + escape(entry.value) + '</td>' : emptyCell) + '</tr>';
+      rounds.map(round => scoringCell(column ? entries.find(entry=>entry.round === round) : entries[0], category, round, game,
+        open && !faces ? model.draft : null, model.busy, !atRound && currentCell)).join('') +
+      (entries.length ? '<td>' + entries.reduce((sum,entry)=>sum+Number(entry.value),0) + '</td>' : emptyCell) + '</tr>';
   });
   const markup = '<thead><tr><th scope="col">Category / dice</th>' + rounds.map(round => roundHeading(game, round)).join('') +
     '<th scope="col">Total</th></tr></thead><tbody>' + section('Upper section') + rows.slice(0, 6).join('') +
     sumRow('Upper subtotal', 'upper') + sumRow('Upper bonus +35', 'upperBonus') +
     section('Lower section') + rows.slice(6).join('') + sumRow('Lower subtotal', 'lower') +
-    sumRow('Yahtzee bonus', 'extra') + sumRow('Running total', 'grand', 'grand-total') + '</tbody>';
-  const viewOptions = editable ? '<div class="controls">' +
+    sumRow('Yahtzee bonus', 'extra') + (column ? sumRow('Round total','grand') : '') +
+    sumRow('Running total', 'grand', 'grand-total',runningTotals) + '</tbody>';
+  const viewOptions = editable && !faces ? '<div class="controls">' +
     button('This round', 'scope', { id: 'current', pressed: scope === 'current' }) +
     button('All rounds', 'scope', { id: 'all', pressed: scope === 'all' }) + '</div>' : '';
-  const hint = open ? 'Enter points in one unused category. You can score zero.' :
+  const hint = model.hint || (options.length ? 'Tap a score to preview it, then confirm in that cell.' : open ? (column ? 'Enter a score in one open category. Enter 0 to cross it out.' : 'Enter points in one unused category. You can score zero.') :
     atRound && game.status === 'playing' && editable ? 'Round ' + game.round + ' confirmed. Waiting for the admin.' :
-      game.status === 'setup' ? 'The scorecard opens when the admin starts the game.' : '';
-  const eligible = player.scores.some(entry => entry.round < game.round && entry.category === 11 && entry.value === 50);
+      column && editable && game.status === 'playing' ? 'Waiting for your turn.' :
+      game.status === 'setup' ? 'The scorecard opens when the admin starts the game.' : '');
+  const eligible = optionsHistory.some(entry => (column || entry.round < game.round) && entry.category === 11 && entry.value === 50);
   const bonus = eligible ? '<label class="check"><input type="checkbox" name="extra"' +
     (model.draft.extra ? ' checked' : '') + (model.busy ? ' disabled' : '') + '> Additional qualifying Yahtzee (+100)</label>' +
     '<details><summary>Joker placement rules</summary><p class="note">Use the matching upper category first if it is open. ' +
     'Otherwise use an open lower category, with the fixed scores for a full house or a straight. ' +
     'If all lower categories are used, score zero in another open upper category.</p></details>' : '';
-  const faces = model.draft?.faces || '';
-  const options = /^[1-6]{5}$/.test(faces) ? scoreOptions([...faces].map(Number), player.scores) : [];
   const assistant = '<label>Physical dice (optional)<input name="faces" inputmode="numeric" maxlength="5" placeholder="e.g. 22333" value="' +
-    escape(faces) + '" aria-describedby="dice-help"></label><p id="dice-help" class="note">' +
+    escape(faces) + '" aria-describedby="dice-help"' + (model.busy || model.pendingScore ? ' disabled' : '') + '></label><p id="dice-help" class="note">' +
     (faces && !options.length ? 'Enter all five faces as digits from 1 to 6.' : 'Enter five faces for calculated scores, or leave blank for manual scoring.') + '</p>' +
-    (options.length ? (/^([1-6])\1{4}$/.test(faces) ? '<strong>Yahtzee!</strong>' : '') +
-      '<label>Calculated score<select name="assisted"><option value="">Choose a category</option>' +
-      options.map(option => '<option value="' + option.category + '"' + (String(option.category) === String(model.draft.category) ? ' selected' : '') +
-        '>' + CATEGORIES[option.category].label + ' - ' + option.value + (option.extra ? ' (+100 bonus)' : '') + '</option>').join('') + '</select></label>' : '');
+    (options.length && /^([1-6])\1{4}$/.test(faces) ? '<strong>Yahtzee!</strong>' : '');
   const table = scrollTable('Round scorecard', markup, 'category-table');
   const canSubmit = !model.busy && (model.pendingScore || (model.draft.category !== '' && model.draft.value !== ''));
-  const submitLabel = model.pendingScore ? 'Check saved score' : 'Confirm &amp; lock round ' + game.round;
-  return '<section class="hero score-hero"><div class="hero-top"><h2>' + escape(playerName(player)) + '</h2>' +
+  const submitLabel = model.pendingScore ? 'Check saved score' : column ? 'Confirm category' : 'Confirm &amp; lock round ' + game.round;
+  const summary = model.tableOnly ? '' : '<section class="hero score-hero"><div class="hero-top"><h2>' + escape(playerName(player)) + '</h2>' +
     '<span class="pill">' + escape(roundLabel(game)) + '</span></div>' + scoreOutput(game, total.grand) +
-    '<div class="hero-meta"><span>Upper ' + total.upper + '/63 · +' + total.upperBonus + ' bonus</span>' +
-    '<span>Yahtzee bonus +' + total.extra + '</span></div>' +
-    '<progress max="' + escape(game.max_rounds) + '" value="' + player.scores.length + '" aria-label="Rounds scored"></progress></section>' +
-    '<section class="panel card-panel"><div class="panel-head"><h2>Scorecard</h2>' + viewOptions + '</div>' +
-    (hint ? '<p class="note">' + hint + '</p>' : '') +
+    '<div class="hero-meta">' + (column ? '<span>Round ' + game.round + ' · ' + completed + '/13 categories</span>' +
+      (editable && game.status === 'playing' && game.ordinal ? '<span>Turn ' + game.ordinal + ' of 13</span>' : '') : '') +
+    '<span>Upper ' + cardTotals.upper + '/63 · +' + cardTotals.upperBonus + ' bonus</span>' +
+    '<span>Yahtzee bonus +' + cardTotals.extra + '</span></div>' +
+    '<progress max="' + (column ? 13 : escape(game.max_rounds)) + '" value="' + (column ? completed : player.scores.length) +
+      '" aria-label="' + (column ? 'Categories scored this round' : 'Rounds scored') + '"></progress></section>';
+  return summary + '<section class="panel card-panel"><div class="panel-head"><h2>Scorecard</h2>' + viewOptions + '</div>' +
+    (hint ? '<p class="note">' + escape(hint) + '</p>' : '') +
     (scope === 'all' ? '<p class="note">Scroll sideways to see every round.</p>' : '') +
+    (currentCell ? '<p class="choice-key"><b>★</b> Highest score including bonuses <span>' +
+      (column ? '× Cross out' : '0 Zero points') + '</span></p>' : '') +
     (open ? '<form data-action="score"' + (model.pendingScore ? ' novalidate' : '') +
       '><input type="hidden" name="category" value="' + escape(model.draft.category) + '">' +
-      assistant + (faces ? '' : bonus) + table + '<div class="score-actions"><button class="primary" type="submit"' +
-      (canSubmit ? '' : ' disabled') + '>' + submitLabel + '</button></div></form>' : table) +
+      assistant + (faces ? '' : bonus) + table + (options.length ? '' : '<div class="score-actions"><button class="primary" type="submit"' +
+      (canSubmit ? '' : ' disabled') + '>' + submitLabel + '</button></div>') + '</form>' : table) +
     '<p class="note">Dice pictures show examples for each category.</p></section>';
 }
 
 function standings(game, players) {
+  const column = game.ruleset === 'column13';
   const sorted = players.map((player, index) => ({
     player,
     name: playerName(player, index),
-    totals: totals(player.scores),
+    totals: gameTotals(game,player.scores),
   })).sort((a, b) => b.totals.grand - a.totals.grand);
   let rank = 0;
   const rounds = roundColumns(game);
   const rows = sorted.map(({ player, name, totals: total }, index) => {
     if (index === 0 || total.grand !== sorted[index - 1].totals.grand) rank = index + 1;
-    const current = player.scores.some(entry => entry.round === game.round);
+    const current = player.scores.filter(entry => entry.round === game.round).length;
     const state = game.status === 'setup' ? player.name ? 'Ready' : 'Needs a name' :
-      game.status === 'finished' ? 'Finished' : current ? 'Confirmed' : 'Pending';
+      game.status === 'finished' ? 'Finished' : column ? current + '/13 categories' : current ? 'Confirmed' : 'Pending';
     return '<tr><th scope="row"><span class="rank" aria-label="Rank ' + rank + '">' + rank + '</span>' +
       escape(name) + '</th><td class="total">' + total.grand + '</td><td>' + state + '</td>' +
       rounds.map(round => {
-        const entry = player.scores.find(score => score.round === round);
-        return entry ? '<td class="locked">' + escape(entry.value) + '</td>' : emptyCell;
+        const entries = player.scores.filter(score => score.round === round);
+        return entries.length ? '<td class="locked">' + (column ? totals(entries).grand : escape(entries[0].value)) + '</td>' : emptyCell;
       }).join('') + '<td>' + total.upper + '</td><td>' + total.lower + '</td><td>' + total.upperBonus + '</td><td>' + total.extra + '</td></tr>';
   }).join('');
   const top = sorted[0]?.totals.grand ?? 0;
@@ -252,10 +375,10 @@ function standings(game, players) {
   const table = '<thead><tr><th scope="col">Player</th><th scope="col">Total</th><th scope="col">Status</th>' +
     rounds.map(round => roundHeading(game, round)).join('') +
     '<th scope="col">Upper subtotal</th><th scope="col">Lower subtotal</th><th scope="col">Upper bonus</th><th scope="col">Yahtzee bonus</th></tr></thead><tbody>' + rows + '</tbody>';
-  return '<section class="hero"><h2>' + escape(roundLabel(game)) + '</h2>' +
+  return '<section class="hero"><h2>' + escape(roundLabel(game)) + '</h2>' + physicalTurn(game,players) +
     (players.length && game.status !== 'setup'
       ? '<p class="leader">' + lead + escape(nameList.format(leaders)) + '</p>' + scoreOutput(game, top) :
-      '<p>Scores appear after players confirm their rounds.</p>') + '</section>' +
+      '<p>Scores appear after players confirm a category.</p>') + '</section>' +
     '<section class="panel card-panel"><h2>Standings</h2>' +
     (players.length ? '<p class="note">Scroll sideways to see round points and bonuses.</p>' +
       scrollTable('Game standings', table, 'standings-table') : '<p>No players have joined yet.</p>') + '</section>';
@@ -265,9 +388,9 @@ function showMain(model, game, players) {
   const selected = players.find(player => player.id === model.tab);
   const tabs = button('MAIN', 'tab', { id: 'main', pressed: !selected }) +
     players.map((player, i) => button(playerName(player, i), 'tab', { id: player.id, pressed: selected === player })).join('');
-  return masthead(game.name, 'Physical / Public scoreboard') + feedback(model) +
+  return masthead(game.name, 'Physical / Scoreboard') + feedback(model) +
     '<div class="main-tools"><nav class="view-tabs" aria-label="Scoreboard views">' + tabs + '</nav>' +
-    button('Share MAIN link', 'share-main') + '</div>' +
+    linkActions(button, 'main') + '</div>' +
     (selected ? scorecard(game, selected, { ...model, scope: 'all' }) : standings(game, players));
 }
 
@@ -276,7 +399,7 @@ function showPlay(model, game, player) {
     '<label>Display name<input name="displayName" maxlength="60" required value="' + escape(model.form.displayName ?? player.name) +
     '"></label><button type="submit" class="primary"' + (model.busy ? ' disabled' : '') + '>Save name</button></form>' +
     '<p class="note">You can change your display name until the game starts.</p></section>' : '';
-  return masthead(game.name, 'Player scorecard') + feedback(model) + setup + scorecard(game, player, model, true);
+  return masthead(game.name, 'Player scorecard') + feedback(model) + setup + personalReview(game,player,scorecard(game, player, model, true));
 }
 
 export function render(model) {

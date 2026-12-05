@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { identity, readPlayerCapability, rotateAsHost } from './live.mjs';
+import { adminIdentity, readPlayerCapability, rotateAsHost } from './live.mjs';
 
 function playerButton(admin, action, slot) {
   return admin.locator('button[data-action="' + action + '"][data-id="' + slot + '"]');
@@ -23,7 +23,7 @@ export async function capturePlayerLink(admin, id, slot) {
   return { url: original, secret: token, slot };
 }
 
-export async function verifyPrivateLinks(admin, id, host, slot, revokedPlayer) {
+export async function verifyPrivateLinks(admin, id, slot, revokedPlayer) {
   const sharePlayer = playerButton(admin, 'share-player', slot);
   const rotate = playerButton(admin, 'rotate', slot);
   const { url: original, secret: token } = await capturePlayerLink(admin, id, slot);
@@ -50,7 +50,7 @@ export async function verifyPrivateLinks(admin, id, host, slot, revokedPlayer) {
   await admin.evaluate(() => { window.copiedLink = ''; });
   await sharePlayer.click();
   await copy.waitFor();
-  const hostAccount = await identity(host, 'signInWithPassword');
+  const hostAccount = await adminIdentity();
   await rotateAsHost(id, slot, hostAccount);
   await readPlayerCapability(token, true);
   await revokedPlayer.getByRole('heading', { name: 'This link is unavailable' }).waitFor();

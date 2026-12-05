@@ -12,10 +12,12 @@
   <script type="module" src="./app.js"></script>
 </head>
 <body>
+  <nav id="admin-bar" aria-label="Admin account" hidden><a href="#">All games</a><button type="button" data-auth="logout">Sign out</button></nav>
   <main id="app">
     <h1>Yahtzee Live</h1>
     <p role="status">Loading the scorecard…</p>
     <noscript>Enable JavaScript to open Yahtzee Live.</noscript>
   </main>
+  <section id="admin-catalog" aria-label="All games" hidden></section>
 </body>
 </html>

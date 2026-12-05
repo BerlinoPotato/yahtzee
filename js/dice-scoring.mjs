@@ -41,3 +41,16 @@ export function scoreTotals(scores) {
   const upperBonus = upper >= 63 ? 35 : 0;
   return { upper, lower, upperBonus, extra, grand: upper + lower + upperBonus + extra };
 }
+export function scoresForRound(game, scores, round = game.round) {
+  return game.ruleset === 'column13' ? scores.filter(score => score.round === round) : scores;
+}
+
+export function gameTotals(game, scores) {
+  if (game.ruleset !== 'column13') return scoreTotals(scores);
+  const total = scoreTotals([]);
+  for (const round of new Set(scores.map(score => score.round))) {
+    const column = scoreTotals(scoresForRound(game, scores, round));
+    for (const key of Object.keys(total)) total[key] += column[key];
+  }
+  return total;
+}

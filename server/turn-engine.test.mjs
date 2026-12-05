@@ -20,14 +20,20 @@ function command(record, action, fields = {}) {
 }
 
 function lobby(settings) {
-  let record = transition(null, host, command(null, 'create', { name: 'Table', rounds: 6, ...settings }), at()).record;
+  let record = transition(null, host, command(null, 'create', { name: 'Table', rounds: 6, ...settings }), at(), true).record;
   record = move(record, host, 'add', { name: '', playerUid: alice });
   record = move(record, alice, 'name', { name: 'Alice' });
   return move(record, host, 'add', { name: 'Bob', playerUid: bob });
 }
 
+function legacyLobby(settings) {
+  const record = lobby(settings);
+  delete record.public.ruleset;
+  return record;
+}
+
 function move(record, actor, action, fields, time = at()) {
-  return transition(record, actor, command(record, action, fields), time).record;
+  return transition(record, actor, command(record, action, fields), time, actor === host).record;
 }
 
 function score(record, actor, category, time = at()) {
@@ -35,11 +41,21 @@ function score(record, actor, category, time = at()) {
   return move(selected, actor, 'confirm', undefined, time);
 }
 
+test('shared administration requires a trusted admin grant even for the saved host UID', () => {
+  const create = command(null, 'create', {name:'Table', rounds:6});
+  assert.throws(() => transition(null, host, create, at()), status(403));
+  const record = transition(null, host, create, at(), true).record;
+  assert.equal(record.public.createdAt, 1000);
+  assert.throws(() => session(record, host), status(403));
+  assert.throws(() => transition(record, host, create, at()), status(403));
+  assert.equal(session(record, 'another-admin', true).role, 'admin');
+});
+
 test('lobby binds roles privately and respects an explicit turn order', () => {
   const record = lobby();
-  assert.equal(session(record, host).role, 'admin');
+  assert.equal(session(record, host, true).role, 'admin');
   assert.equal(session(record, alice).slot, '0');
-  assert.equal(Object.hasOwn(session(record, host).public, 'hostUid'), false);
+  assert.equal(Object.hasOwn(session(record, host, true).public, 'hostUid'), false);
   assert.equal(Object.hasOwn(session(record, alice).public.players[0], 'uid'), false);
   assert.throws(() => move(record, alice, 'start'), status(403));
   assert.throws(() => move(record, host, 'order', { slots: ['1', '1'] }), status(400));
@@ -78,11 +94,60 @@ test('turn owner rolls once per receipt, holds exact values, and cannot exceed t
   assert.throws(() => move(full, alice, 'roll', undefined, at(2000)), status(409));
 });
 
+for (const chosen of [undefined,900,1000,2000,3000,4000,5000,6000,7000,8000,9000,10000]) {
+  const duration = chosen ?? 5000;
+  test((chosen ?? 'default') + ' Online roll duration determines the authoritative settle time', () => {
+    const started = move(lobby({ rollDurationMs: chosen }), host, 'start');
+    assert.equal(started.public.settings.rollDurationMs, duration);
+    const first = move(started, alice, 'roll', undefined, { now: 2000, dice });
+    assert.equal(first.public.event.at, 2000);
+    assert.equal(first.public.event.durationMs, duration);
+    assert.equal(first.public.event.settlesAt, 2000 + duration);
+    assert.equal(first.public.turn.settlesAt, 2000 + duration);
+    assert.throws(() => move(first, alice, 'hold', { index: 0, held: true }, at(1999 + duration)), status(409));
+    const accepted = move(first, alice, 'hold', { index: 0, held: true }, at(2000 + duration));
+    assert.equal(accepted.public.turn.held[0], true);
+  });
+}
+
+test('settings reject unsupported roll durations and preserve legacy rooms with an old settings form', () => {
+  for (const rollDurationMs of [0,899,901,1500,9999,10001,11000,'3000',null]) {
+    assert.throws(() => lobby({ rollDurationMs }), status(400));
+  }
+  const legacy = legacyLobby();
+  delete legacy.public.settings.rollDurationMs;
+  assert.equal(session(legacy, host, true).public.settings.rollDurationMs, 900);
+  assert.throws(() => move(legacy, host, 'settings', { rollDurationMs: 123 }), status(400));
+  const saved = move(legacy, host, 'settings', { timerSeconds: 30 });
+  const first = move(move(saved, host, 'start'), alice, 'roll', undefined, { now: 2000, dice });
+  assert.equal(first.public.turn.settlesAt, 2900);
+
+  const updated = move(lobby(), host, 'settings', { rollDurationMs: 3000 });
+  assert.equal(updated.public.settings.rollDurationMs, 3000);
+  assert.equal(move(move(updated, host, 'start'), alice, 'roll', undefined, { now: 2000, dice }).public.turn.settlesAt, 5000);
+});
+
+test('auto timeout defers scoring until an in-flight default roll settles', () => {
+  const started = move(lobby({ timerSeconds: 30, timeoutPolicy: 'auto' }), host, 'start');
+  const rolling = move(started, alice, 'roll', undefined, { now: 30000, dice });
+  const deferred = elapse(rolling, at(31000));
+  assert.equal(deferred.public.turn.slot, '0');
+  assert.equal(deferred.public.turn.settlesAt, 35000);
+  assert.equal(deferred.nextDeadlineAt, 35000);
+  assert.deepEqual(deferred.public.players[0].scores, []);
+  assert.equal(elapse(deferred, at(34999)), deferred);
+  const scored = elapse(deferred, at(35000));
+  assert.equal(scored.public.turn.slot, '1');
+  assert.equal(scored.public.players[0].scores.length, 1);
+});
+
 for (const rounds of [6, 10, 13]) {
-  test('authoritative scores lock and advance through a ' + rounds + '-round game', () => {
+  test('saved legacy scores lock and advance through a ' + rounds + '-round game', () => {
     const expectedPoints = [1, 2, 3, 4, 5, 0, 0, 0, 0, 30, 40, 0, 15];
-    let record = move(lobby({ rounds, timerSeconds: 0 }), host, 'start');
+    let record = move(legacyLobby({ rounds, timerSeconds: 0 }), host, 'start');
     assert.equal(record.public.max_rounds, rounds);
+    assert.equal(record.public.ruleset, undefined);
+    assert.equal(record.public.turn.id, '1:0');
     for (let round = 1; round <= rounds; round++) {
       const category = round - 1;
       const value = expectedPoints[category];
@@ -111,6 +176,67 @@ for (const rounds of [6, 10, 13]) {
     assert.equal(record.public.event.type, 'game-completed');
   });
 }
+
+for (const rounds of [6, 10, 13]) {
+  test('new ' + rounds + '-column games finish after thirteen turns per player per column', () => {
+    const ids = new Set();
+    let record = move(lobby({ rounds, timerSeconds: 0 }), host, 'start');
+    assert.equal(record.public.ruleset, 'column13');
+    for (let round = 1; round <= rounds; round++) {
+      for (let ordinal = 1; ordinal <= 13; ordinal++) {
+        const category = ordinal - 1;
+        for (const [slot, actor] of [[0, alice], [1, bob]]) {
+          assert.equal(record.public.status, 'playing');
+          assert.equal(record.public.round, round);
+          assert.equal(record.public.turn.ordinal, ordinal);
+          assert.equal(record.public.turn.slot, String(slot));
+          const turnId = round + ':' + ordinal + ':' + slot;
+          assert.equal(record.public.turn.id, turnId);
+          assert.equal(ids.has(turnId), false);
+          ids.add(turnId);
+          if (round === 1 && ordinal === 2 && slot === 0) {
+            assert.throws(() => move(record, actor, 'roll', { turnId: '1:1:0' }), status(409));
+          }
+          const faces = category < 6 ? Array(5).fill(category + 1) : dice;
+          record = move(record, actor, 'roll', undefined, at(1000, faces));
+          if (ordinal > 1) assert.throws(() => move(record, actor, 'select', { category: 0 }), status(409));
+          record = score(record, actor, category);
+          const entry = record.public.players[slot].scores.at(-1);
+          assert.equal(entry.round, round);
+          assert.equal(entry.ordinal, ordinal);
+          assert.equal(entry.crossed, entry.value === 0 ? true : undefined);
+          if (ordinal === 5) {
+            assert.ok(record.public.events.some(event => event.type === 'bonus-awarded' &&
+              event.turnId === turnId && event.bonus === 35));
+          }
+        }
+      }
+    }
+    assert.equal(record.public.status, 'finished');
+    assert.equal(record.public.round, rounds);
+    assert.deepEqual(record.public.winners, ['0', '1']);
+    assert.deepEqual(record.public.players.map(player => player.scores.length), [13 * rounds, 13 * rounds]);
+  });
+}
+
+test('Joker and additional Yahtzee eligibility restart in each new column', () => {
+  const categoryOrder = [11, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12];
+  let record = move(lobby(), host, 'start');
+  for (const [index, category] of categoryOrder.entries()) {
+    for (const actor of [alice, bob]) {
+      const faces = index < 2 ? [1, 1, 1, 1, 1] : dice;
+      record = move(record, actor, 'roll', undefined, at(1000, faces));
+      if (index === 1) assert.throws(() => move(record, actor, 'select', { category: 12 }), status(409));
+      record = score(record, actor, category);
+    }
+  }
+  assert.equal(record.public.round, 2);
+  assert.equal(record.public.turn.ordinal, 1);
+  assert.equal(record.public.players[0].scores[1].extra, 1);
+  record = move(record, alice, 'roll', undefined, at(1000, [1, 1, 1, 1, 1]));
+  const scored = score(record, alice, 11);
+  assert.deepEqual(scored.public.players[0].scores.at(-1), { round: 2, ordinal: 1, category: 11, value: 50, extra: 0 });
+});
 
 for (const [seconds, firstDeadline, nextDeadline] of [
   [0, 0, 0], [30, 40000, 43000], [60, 70000, 73000], [90, 100000, 103000], [120, 130000, 133000]
@@ -156,7 +282,7 @@ test('warning, extension-only and admin timeouts have independent effects', () =
   assert.equal(extended.public.turn.deadlineAt, 61000);
   assert.equal(extended.public.turn.timedOut, false);
   assert.equal(move(extended, alice, 'roll', undefined, expiredAt).public.turn.rolls, 1);
-  const admin = move(lobby({ timerSeconds: 30, timeoutPolicy: 'admin' }), host, 'start');
+  const admin = move(legacyLobby({ timerSeconds: 30, timeoutPolicy: 'admin' }), host, 'start');
   const paused = elapse(admin, expiredAt);
   const adjudicated = move(paused, host, 'resolve-timeout', undefined, expiredAt);
   assert.equal(adjudicated.public.turn.slot, '1');
@@ -164,7 +290,7 @@ test('warning, extension-only and admin timeouts have independent effects', () =
 });
 
 test('auto timeout creates exactly one valid score even without a prior roll', () => {
-  const started = move(lobby({ timerSeconds: 30, timeoutPolicy: 'auto' }), host, 'start');
+  const started = move(legacyLobby({ timerSeconds: 30, timeoutPolicy: 'auto' }), host, 'start');
   assert.equal(elapse(started, at(30999)), started);
   const elapsed = elapse(started, at(31000, [6, 6, 6, 6, 6]));
   assert.equal(elapsed.public.turn.slot, '1');
@@ -190,9 +316,25 @@ test('timeout compares the extra 35 points when a category earns the upper bonus
   }
   assert.equal(record.public.players[0].scores.reduce((sum, score) => sum + score.value, 0), 59);
   const timedOut = elapse(record, at(31000, [1, 1, 1, 1, 6]));
-  assert.deepEqual(timedOut.public.players[0].scores.at(-1), { round: 4, category: 0, value: 4, extra: 0 });
+  assert.deepEqual(timedOut.public.players[0].scores.at(-1), { round: 1, ordinal: 4, category: 0, value: 4, extra: 0 });
   const events = timedOut.public.events.filter(event => event.type === 'bonus-awarded');
   assert.equal(events.length, 1);
   assert.equal(events[0].bonus, 35);
   assert.equal(events[0].bonusType, 'upper');
+});
+
+test('new game timeout crosses the only unused zero category and preserves turn order', () => {
+  const order = [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12];
+  let record = move(lobby({ timerSeconds: 30, timeoutPolicy: 'auto' }), host, 'start');
+  for (const category of order) {
+    for (const actor of [alice, bob]) {
+      record = move(record, actor, 'roll');
+      record = score(record, actor, category);
+    }
+  }
+  const resolved = elapse(record, at(31000));
+  assert.deepEqual(resolved.public.players[0].scores.at(-1), {
+    round: 1, ordinal: 13, category: 8, value: 0, extra: 0, crossed: true
+  });
+  assert.equal(resolved.public.turn.id, '1:13:1');
 });
