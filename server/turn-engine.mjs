@@ -6,8 +6,7 @@ const idPattern = /^[0-9a-f]{32}$/;
 const uidPattern = /^[A-Za-z0-9_-]{1,128}$/;
 const timerOptions = [0, 30, 60, 90, 120];
 const timeoutPolicies = ['warning', 'admin', 'extend-only', 'auto'];
-const legacyRollDuration = 900;
-const defaultRollDuration = 5000;
+const rollDurationMs = 900;
 const columnRuleset = 'column13';
 const turnsPerColumn = 13;
 const maxPlayers = 20;
@@ -64,15 +63,11 @@ function readAvatar(value) {
   throw invalid();
 }
 
-function readSettings({ timerSeconds, timeoutPolicy, rollDurationMs }, defaults) {
+function readSettings({ timerSeconds, timeoutPolicy }, defaults) {
   const time = timerSeconds === undefined ? defaults.timerSeconds : timerSeconds;
   const policy = timeoutPolicy === undefined ? defaults.timeoutPolicy : timeoutPolicy;
-  const duration = rollDurationMs === undefined ? defaults.rollDurationMs : rollDurationMs;
   requireThat(timerOptions.includes(time) && timeoutPolicies.includes(policy), 400, 'Invalid timer settings.');
-  requireThat(duration === legacyRollDuration ||
-    Number.isInteger(duration) && duration >= 1000 && duration <= 10000 && duration % 1000 === 0,
-    400, 'Choose the quick roll or a whole number of seconds from 1 to 10.');
-  return { timerSeconds: time, timeoutPolicy: policy, rollDurationMs: duration };
+  return { timerSeconds: time, timeoutPolicy: policy, rollDurationMs };
 }
 
 function array(value) {
@@ -82,7 +77,7 @@ function array(value) {
 function publicView(raw) {
   const game = { ...raw, players: array(raw.players).map(player => ({ ...player, scores: array(player.scores) })),
     turnOrder: array(raw.turnOrder), events: array(raw.events) };
-  game.settings = { rollDurationMs: legacyRollDuration, ...raw.settings };
+  game.settings = { ...raw.settings, rollDurationMs };
   if (raw.turn) game.turn = { ...raw.turn, dice: array(raw.turn.dice), held: array(raw.turn.held) };
   if (raw.winners) game.winners = array(raw.winners);
   return game;
@@ -181,7 +176,7 @@ function confirm(record, option, context, timedOut) {
 function recordRoll(game, context) {
   const turn = game.turn;
   const previousDice = turn.dice;
-  const durationMs = context.animationMs ?? game.settings.rollDurationMs;
+  const durationMs = context.animationMs ?? rollDurationMs;
   turn.dice = context.dice.map((face, index) => turn.held[index] ? previousDice[index] : face);
   turn.rolls++;
   turn.yahtzee = turn.dice.every(face => face === turn.dice[0]);
@@ -415,8 +410,8 @@ function createGame(uid, request, context) {
     id: request.gameId, mode: 'online', ruleset: columnRuleset, name: readName(request.name), max_rounds: request.rounds, round: 1,
     status: 'setup', version: 1, createdAt: context.now, updatedAt: context.now,
     ...(request.roundPodium === true ? { roundPodium: true } : {}),
-    settings: readSettings(solo ? { rollDurationMs: request.rollDurationMs } : request,
-      { timerSeconds: solo ? 0 : 60, timeoutPolicy: 'warning', rollDurationMs: defaultRollDuration }),
+    settings: readSettings(solo ? {} : request,
+      { timerSeconds: solo ? 0 : 60, timeoutPolicy: 'warning' }),
     players: [], turnOrder: [], events: []
   };
   mark(game, context, 'game-created');

@@ -49,7 +49,7 @@ function isLive(at, now, maxAge) {
 }
 
 export function rollTiming({ rollAt, settlesAt, rollMs }, now = Date.now()) {
-  const configured = Number.isFinite(rollMs) && rollMs >= 0 ? rollMs : 5000;
+  const configured = Number.isFinite(rollMs) && rollMs >= 0 ? rollMs : 900;
   const startsAt = Number.isFinite(rollAt) ? rollAt : Number.isFinite(settlesAt) ? settlesAt - configured : now;
   const endsAt = Number.isFinite(settlesAt) && settlesAt >= startsAt ? settlesAt : startsAt + configured;
   const duration = endsAt - startsAt;

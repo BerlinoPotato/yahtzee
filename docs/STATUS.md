@@ -1,8 +1,12 @@
 # Yahtzee Live status
 
+## Fixed online rolls and turn headings, 0.9.5
+
+December 6, 00:18 Bangkok. Next checkpoint by 00:48. Set new rolls to 900 ms, including robots and existing rooms. Preserve the published deadline of a roll already in flight. All 132 unit tests and four HTTP/Firebase emulator tests passed. Isolated Chromium verified separate active and spectator headings, exact 900 ms first and second rolls, holds and reconciliation. The client supplies 900 to older servers when creating a room.
+
 ## Mint held marker, 0.9.4
 
-December 6, 00:06 Bangkok. Next checkpoint by 00:36. Reproduced a blank badge with older empty-span markup. Paint both the mint fill and dark check in the badge stylesheet so the mark also appears on existing markup.
+December 6, 00:06 Bangkok. Next checkpoint by 00:36. Reproduced a blank badge with older empty-span markup. Paint both the mint fill and dark check in the badge stylesheet so the mark also appears on existing markup. Dice-renderer checks passed. Pages deployed aa0083d (run 47546128697); screenshot pixel checks verified the dark tick inside the mint badge on published assets at 390px and 1262px across M/L/XL, including empty badge markup.
 
 ## Held-die marker, 0.9.3
 

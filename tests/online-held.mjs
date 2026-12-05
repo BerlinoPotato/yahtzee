@@ -5,7 +5,8 @@ import {identity, adminIdentity, loginAdmin} from './live.mjs';
 
 // Real RTDB and HTTP may deliver the same turn in different orders.
 const site = 'http://127.0.0.1:' + (process.env.SITE_PORT || '4173') + '/yahtzee/';
-const endpoint = 'http://127.0.0.1:8790/online/actions';
+const apiOrigin = 'http://127.0.0.1:' + Number(process.env.TEST_API_PORT || 8790);
+const endpoint = apiOrigin + '/online/actions';
 const id = () => randomBytes(16).toString('hex');
 const gameId = id();
 const [host,alice,bob] = await Promise.all([adminIdentity(),identity(),identity()]);
@@ -16,25 +17,34 @@ async function action(who,action,details = {}) {
   assert.equal(result.status,200,action);
   game = (await result.json()).public;
 }
-await action(host,'create',{name:'Held dice check',rounds:6,timerSeconds:0,rollDurationMs:10000});
-assert.equal(game.settings.rollDurationMs,10000);
-await action(host,'settings',{rollDurationMs:1000});
+await action(host,'create',{name:'Held dice check',rounds:6,timerSeconds:0});
+assert.equal(game.settings.rollDurationMs,900);
 await action(host,'add',{name:'Alice',playerUid:alice.id});
 await action(host,'add',{name:'Bo',playerUid:bob.id});
 await action(host,'start');
 await action(alice,'roll');
+assert.equal(game.event.durationMs,900);
+assert.equal(game.turn.settlesAt-game.event.at,900);
 await new Promise(resolve=>setTimeout(resolve,Math.max(0,game.turn.settlesAt-Date.now()+30)));
 for (const index of [1,3]) await action(alice,'hold',{index,held:true});
 const first = [...game.turn.dice];
-const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || 'chrome'});
+const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || undefined});
 try {
   const actor = await browser.newPage(), watcher = await browser.newPage(), fallback = await browser.newPage();
+  if (process.env.TEST_API_PORT) {
+    for (const page of [actor,watcher,fallback]) await page.route('**/config.js',async route => {
+      const response = await route.fetch();
+      await route.fulfill({response,body:(await response.text()).replace('http://127.0.0.1:8790',apiOrigin)});
+    });
+  }
   let loadRenderer;
   const rendererGate = new Promise(resolve=>{loadRenderer=resolve;});
   await fallback.route('**/dice-table.js', async route=>{await rendererGate; await route.continue();});
   await Promise.all([actor.goto(site+'#online/play/'+gameId+'/'+alice.secret),watcher.goto(site+'#online/main/'+gameId),
     fallback.goto(site+'#online/main/'+gameId)]);
   await Promise.all([loginAdmin(watcher,host),loginAdmin(fallback,host)]);
+  await actor.getByRole('heading',{name:'Your turn',exact:true}).waitFor();
+  await watcher.getByRole('heading',{name:'Alice’s turn',exact:true}).waitFor();
   const die = (p,i) => p.locator('[data-dice-index="'+i+'"]');
   const faces = page => page.locator('[data-dice-index]').evaluateAll(els => els.map(el=>Number(el.dataset.diceFace)));
   for (const p of [actor,watcher]) {
@@ -74,6 +84,8 @@ try {
   });
   await actor.locator('[data-dice-action="roll"]').click();
   await received;
+  assert.equal(game.event.durationMs,900);
+  assert.equal(game.turn.settlesAt-game.event.at,900);
   assert.equal(game.turn.rolls,2);
   for (const i of [1,3]) assert.equal(game.turn.dice[i],first[i]);
   await fallback.waitForFunction(()=>Array.isArray(window.firstRerollLabels));
@@ -94,7 +106,7 @@ try {
     assert.equal(await die(p,2).getAttribute('data-dice-held'),'true');
     assert.deepEqual(await p.evaluate(()=>window.heldChanges),[]);
   }
-  console.log('PASS local 10-second creation and 1-second roll, stable held dice, late renderer loading, spectator reconciliation and delayed older HTTP acknowledgment.');
+  console.log('PASS local new game, 900 ms roll and reroll, active and spectator headings, stable held dice, late renderer loading, spectator reconciliation and delayed older HTTP acknowledgment.');
 } catch (error) {
   console.error(String(error.message).replace(/[a-f0-9]{32}/gi,'[id]'));
   process.exitCode=1;

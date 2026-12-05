@@ -69,7 +69,11 @@ test('a waiting player sees the live table and their own scorecard', () => {
   const state = {game,route:{kind:'play',mode:'online',id,secret},role:'player',slot:'1',online:true,
     now:3000,tab:'main',form:{},links:{},notice:'',busy:false};
   const markup = renderOnline(state);
-  assert.match(markup,/Watching/);
+  assert.match(markup,/&lt;img src=x&gt;’s turn<\/h2>/);
+  assert.match(renderOnline({...state,slot:'0'}),/Your turn<\/h2>/);
+  for (const role of ['main','admin']) {
+    assert.match(renderOnline({...state,route:{kind:role},role}),/&lt;img src=x&gt;’s turn<\/h2>/);
+  }
   assert.match(markup,/Chance/);
   assert.doesNotMatch(markup,/online-proposal|online-runners|score-hero/);
   assert.match(markup,/data-online-table/);
@@ -130,14 +134,14 @@ test('the active player previews and confirms in the unused current-round cell o
   }
 });
 
-test('new Online games select five seconds and historical games keep the quick roll setting', () => {
+test('Online creation and admin settings omit the roll duration selector', () => {
   const html = renderOnline({route:{kind:'home'},form:{},links:{}});
-  const menu = html.match(/<select name="rollDurationMs">(.*?)<\/select>/)[1];
-  assert.deepEqual([...menu.matchAll(/value="(\d+)"/g)].map(m=>Number(m[1])),
-    [900,1000,2000,3000,4000,5000,6000,7000,8000,9000,10000]);
-  assert.match(menu,/value="5000" selected/);
-  assert.equal(normalizeOnline(raw).settings.rollDurationMs,900);
-  assert.equal(normalizeOnline({...raw,settings:{...raw.settings,rollDurationMs:3000}}).settings.rollDurationMs,3000);
+  const game = normalizeOnline({...raw,status:'setup',turn:null});
+  const admin = renderOnline({route:{kind:'admin'},role:'admin',game,form:{},links:{}});
+  for (const view of [html,admin]) {
+    assert.match(view,/name="timerSeconds"/);
+    assert.doesNotMatch(view,/Roll duration|name="rollDurationMs"/);
+  }
 });
 
 test('the renderer receives the published roll window in the device clock even after the event expires', () => {

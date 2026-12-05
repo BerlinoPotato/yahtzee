@@ -46,7 +46,7 @@ test('trusted HTTP requests enforce Firebase roles and settle concurrent receipt
   assert.equal(preflight.headers.get('Access-Control-Allow-Origin'), front);
   assert.equal((await fetch(api + '/online/actions', { method: 'OPTIONS', headers: { Origin: 'https://else.example' } })).status, 403);
   assert.equal((await post('session', null, { gameId })).status, 401);
-  const create = { gameId, requestId: id(), action: 'create', name: 'Online fixture', rounds: 6, timerSeconds: 0 };
+  const create = { gameId, requestId: id(), action: 'create', name: 'Online fixture', rounds: 6, timerSeconds: 0, rollDurationMs: 10000 };
   assert.equal((await post('actions', first, create)).status,403);
   let state = success(await post('actions', host, create)).public;
   assert.ok(state.createdAt > 0);
@@ -59,7 +59,7 @@ test('trusted HTTP requests enforce Firebase roles and settle concurrent receipt
   await database(publicPath,{denied:true});
   await database(publicPath,{account:first,denied:true});
   assert.equal((await database(publicPath,{account:admin2})).id,gameId);
-  assert.equal(state.settings.rollDurationMs, 5000);
+  assert.equal(state.settings.rollDurationMs, 900);
   assert.equal(state.ruleset, 'column13');
   assert.equal(success(await post('actions', host, create)).public.version, state.version);
   const command = (action, fields = {}) => ({
@@ -88,8 +88,8 @@ test('trusted HTTP requests enforce Firebase roles and settle concurrent receipt
   const [committed, replayed] = replies.map(success);
   assert.deepEqual(committed.public.turn.dice, replayed.public.turn.dice);
   assert.equal(committed.public.turn.rolls, 1);
-  assert.equal(committed.public.event.durationMs, 5000);
-  assert.equal(committed.public.turn.settlesAt - committed.public.event.at, 5000);
+  assert.equal(committed.public.event.durationMs, 900);
+  assert.equal(committed.public.turn.settlesAt - committed.public.event.at, 900);
   state = committed.public;
   await delay(Math.max(state.turn.settlesAt - Date.now(), 0) + 25);
   await move(first, 'hold', { index: 0, held: true });

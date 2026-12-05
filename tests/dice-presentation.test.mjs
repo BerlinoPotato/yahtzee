@@ -68,7 +68,7 @@ test('a changed hold moves independently and a Yahtzee is recognized without inv
 
 test('authoritative timing takes precedence and allows a late viewer to join the live roll', () => {
   assert.equal(typeof model.rollTiming, 'function');
-  assert.deepEqual(model.rollTiming({}, 10000), { startsAt: 10000, endsAt: 15000, duration: 5000, elapsed: 0, remaining: 5000 });
+  assert.deepEqual(model.rollTiming({}, 10000), { startsAt: 10000, endsAt: 10900, duration: 900, elapsed: 0, remaining: 900 });
   assert.deepEqual(model.rollTiming({ rollAt: 2000, settlesAt: 7000, rollMs: 3000 }, 5900),
     { startsAt: 2000, endsAt: 7000, duration: 5000, elapsed: 3900, remaining: 1100 });
   assert.equal(model.rollTiming({ rollAt: 2000, settlesAt: 2000, rollMs: 0 }, 2000).remaining, 0);

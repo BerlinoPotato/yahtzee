@@ -55,7 +55,7 @@ export function mountOnline(root, route, endpoint) {
   const service = endpoint || historyOnly ? new OnlineService(route,endpoint) : null;
   const s = {
     route, game:null, role:'main', slot:null, historyOnly, unavailable:!service, online:false, connection:service ? 'Connecting' : 'Unavailable',
-    busy:false, pending:null, rolling:false, form:{gameName:'',rounds:13,timerSeconds:60,timeoutPolicy:'warning',rollDurationMs:5000,playerName:''},
+    busy:false, pending:null, rolling:false, form:{gameName:'',rounds:13,timerSeconds:60,timeoutPolicy:'warning',playerName:''},
     tab:'main', links:{}, notice:'', now:Date.now(), offset:0
   };
   let closed = false, authEpoch = 0, shareEpoch = 0, refreshing = false, capturedSeq = 0;
@@ -288,7 +288,6 @@ export function mountOnline(root, route, endpoint) {
     if (!game || (old && game.version < old.version)) return;
     if (!old || old.settings.timerSeconds !== game.settings.timerSeconds) s.form.timerSeconds = game.settings.timerSeconds;
     if (!old || old.settings.timeoutPolicy !== game.settings.timeoutPolicy) s.form.timeoutPolicy = game.settings.timeoutPolicy;
-    if (!old || old.settings.rollDurationMs !== game.settings.rollDurationMs) s.form.rollDurationMs = game.settings.rollDurationMs;
     const own = game.players.find(p=>p.id === s.slot);
     if (own && (s.form.displayName == null || s.form.displayName === old?.players.find(p=>p.id === s.slot)?.name)) s.form.displayName = own.name;
     s.links = Object.fromEntries(game.players.map(p=>[p.id,service.hasInvite(p.id)]));
@@ -513,9 +512,9 @@ export function mountOnline(root, route, endpoint) {
     if (!action) return;
     event.preventDefault();
     const form = formValues(event.target);
-    const settings = {timerSeconds:Number(form.timerSeconds),timeoutPolicy:form.timeoutPolicy,rollDurationMs:Number(form.rollDurationMs)};
+    const settings = {timerSeconds:Number(form.timerSeconds),timeoutPolicy:form.timeoutPolicy,rollDurationMs:900};
     if (action === 'create-solo') act(action,{roundPodium:true,name:form.gameName.trim(),playerName:form.playerName.trim(),
-      robotCount:Number(form.robotCount),rounds:Number(form.rounds),rollDurationMs:Number(form.rollDurationMs)});
+      robotCount:Number(form.robotCount),rounds:Number(form.rounds),rollDurationMs:settings.rollDurationMs});
     if (action === 'create') act(action,{roundPodium:true,name:form.gameName.trim(),rounds:Number(form.rounds),...settings});
     if (action === 'add') act(action,{name:form.playerName.trim()});
     if (action === 'name') act(action,{name:form.displayName.trim()});

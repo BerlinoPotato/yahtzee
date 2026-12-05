@@ -143,49 +143,44 @@ test('turn owner rolls once per receipt, holds exact values, and cannot exceed t
   assert.throws(() => move(full, alice, 'roll', undefined, at(2000)), status(409));
 });
 
-for (const chosen of [undefined,900,1000,2000,3000,4000,5000,6000,7000,8000,9000,10000]) {
-  const duration = chosen ?? 5000;
-  test((chosen ?? 'default') + ' Online roll duration determines the authoritative settle time', () => {
-    const started = move(lobby({ rollDurationMs: chosen }), host, 'start');
-    assert.equal(started.public.settings.rollDurationMs, duration);
-    const first = move(started, alice, 'roll', undefined, { now: 2000, dice });
-    assert.equal(first.public.event.at, 2000);
-    assert.equal(first.public.event.durationMs, duration);
-    assert.equal(first.public.event.settlesAt, 2000 + duration);
-    assert.equal(first.public.turn.settlesAt, 2000 + duration);
-    assert.throws(() => move(first, alice, 'hold', { index: 0, held: true }, at(1999 + duration)), status(409));
-    const accepted = move(first, alice, 'hold', { index: 0, held: true }, at(2000 + duration));
-    assert.equal(accepted.public.turn.held[0], true);
-  });
-}
-
-test('settings reject unsupported roll durations and preserve legacy rooms with an old settings form', () => {
-  for (const rollDurationMs of [0,899,901,1500,9999,10001,11000,'3000',null]) {
-    assert.throws(() => lobby({ rollDurationMs }), status(400));
+test('new rooms ignore legacy duration inputs on create and settings updates', () => {
+  for (const rollDurationMs of [undefined, 900, 3000, 10000, '3000', null]) {
+    const room = lobby({ rollDurationMs });
+    assert.equal(room.public.settings.rollDurationMs, 900);
+    const updated = move(room, host, 'settings', { rollDurationMs, timerSeconds: 30 });
+    assert.equal(updated.public.settings.timerSeconds, 30);
+    const started = move(updated, host, 'start');
+    const rolled = move(started, alice, 'roll', { rollDurationMs }, { now: 2000, dice });
+    assert.equal(rolled.public.event.durationMs, 900);
+    assert.equal(rolled.public.turn.settlesAt, 2900);
+    assert.throws(() => move(rolled, alice, 'hold', { index: 0, held: true }, at(2899)), status(409));
+    assert.equal(move(rolled, alice, 'hold', { index: 0, held: true }, at(2900)).public.turn.held[0], true);
   }
-  const legacy = legacyLobby();
-  delete legacy.public.settings.rollDurationMs;
-  assert.equal(session(legacy, host, true).public.settings.rollDurationMs, 900);
-  assert.throws(() => move(legacy, host, 'settings', { rollDurationMs: 123 }), status(400));
-  const saved = move(legacy, host, 'settings', { timerSeconds: 30 });
-  const first = move(move(saved, host, 'start'), alice, 'roll', undefined, { now: 2000, dice });
-  assert.equal(first.public.turn.settlesAt, 2900);
+});
 
-  const updated = move(lobby(), host, 'settings', { rollDurationMs: 3000 });
-  assert.equal(updated.public.settings.rollDurationMs, 3000);
-  assert.equal(move(move(updated, host, 'start'), alice, 'roll', undefined, { now: 2000, dice }).public.turn.settlesAt, 5000);
+test('saved rooms preserve the published settle time and use quick timing on the next roll', () => {
+  const room = move(legacyLobby(), host, 'start');
+  const rolling = move(room, alice, 'roll', undefined, at(2000, dice, 5000));
+  rolling.public.settings.rollDurationMs = 5000;
+  const snapshot = session(rolling, alice).public;
+  assert.equal(snapshot.turn.settlesAt, 7000);
+  assert.equal(snapshot.event.durationMs, 5000);
+  assert.throws(() => move(rolling, alice, 'roll', undefined, at(6999)), status(409));
+  const rerolled = move(rolling, alice, 'roll', undefined, { now: 7000, dice });
+  assert.equal(rerolled.public.turn.settlesAt, 7900);
+  assert.equal(rerolled.public.events.at(-2).settlesAt, 7000);
 });
 
 test('auto timeout defers scoring until an in-flight default roll settles', () => {
   const started = move(lobby({ timerSeconds: 30, timeoutPolicy: 'auto' }), host, 'start');
-  const rolling = move(started, alice, 'roll', undefined, { now: 30000, dice });
+  const rolling = move(started, alice, 'roll', undefined, { now: 30500, dice });
   const deferred = elapse(rolling, at(31000));
   assert.equal(deferred.public.turn.slot, '0');
-  assert.equal(deferred.public.turn.settlesAt, 35000);
-  assert.equal(deferred.nextDeadlineAt, 35000);
+  assert.equal(deferred.public.turn.settlesAt, 31400);
+  assert.equal(deferred.nextDeadlineAt, 31400);
   assert.deepEqual(deferred.public.players[0].scores, []);
-  assert.equal(elapse(deferred, at(34999)), deferred);
-  const scored = elapse(deferred, at(35000));
+  assert.equal(elapse(deferred, at(31399)), deferred);
+  const scored = elapse(deferred, at(31400));
   assert.equal(scored.public.turn.slot, '1');
   assert.equal(scored.public.players[0].scores.length, 1);
 });
@@ -372,7 +367,8 @@ test('warning, extension-only and admin timeouts have independent effects', () =
 test('auto timeout creates exactly one valid score even without a prior roll', () => {
   const started = move(legacyLobby({ timerSeconds: 30, timeoutPolicy: 'auto' }), host, 'start');
   assert.equal(elapse(started, at(30999)), started);
-  const elapsed = elapse(started, at(31000, [6, 6, 6, 6, 6]));
+  const elapsed = elapse(started, { now: 31000, dice: [6, 6, 6, 6, 6] });
+  assert.equal(elapsed.public.events.find(event => event.type === 'roll').durationMs, 0);
   assert.deepEqual(elapsed.public.events.find(event => event.type === 'score-confirmed').dice,[6,6,6,6,6]);
   assert.equal(elapsed.public.turn.slot, '1');
   assert.deepEqual(elapsed.public.players[0].scores, [{ round: 1, category: 11, value: 50, extra: 0 }]);

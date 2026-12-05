@@ -6,7 +6,7 @@ const gameId = 'b'.repeat(32);
 let serial = 0;
 const request = (action, fields = {}) => ({ gameId, requestId: (++serial).toString(16).padStart(32, '0'), action, ...fields });
 const create = fields => request('create-solo', { name: 'Solo table', rounds: 1, playerName: 'Sam', robotCount: 1, ...fields });
-const at = (now = 1000, dice = [6, 6, 2, 3, 1]) => ({ now, dice, animationMs: 900 });
+const at = (now = 1000, dice = [6, 6, 2, 3, 1]) => ({ now, dice });
 const status = code => error => error.status === code;
 const start = fields => transition(null, 'sam', create(fields), at(), false, true).record;
 const human = (record, action, now, fields) => transition(record, 'sam',
@@ -99,13 +99,14 @@ test('only admins issue a solo invitation and no invitation can be assigned to a
 });
 
 test('persisted robot steps respect pacing, keep held values, and survive duplicate delivery', () => {
-  let record = humanScore(start(), 0, 1000);
+  let record = humanScore(start({rollDurationMs: 10000}), 0, 1000);
   assert.throws(() => human(record, 'roll', 2000), status(403));
   let due = record.nextDeadlineAt;
   assert.ok(due > 1900);
   assert.equal(elapse(record, at(due - 1)), record);
   record = elapse(record, at(due));
   assert.equal(record.public.event.type, 'roll');
+  assert.equal(record.public.turn.settlesAt, due + 900);
   assert.equal(record.public.turn.rolls, 1);
   assert.ok(record.nextDeadlineAt >= record.public.turn.settlesAt);
   assert.equal(elapse(record, at(due)), record);

@@ -21,6 +21,7 @@ test('solo sign-in and creation offer an independent player entry', () => {
     const html = renderOnline({route,form:{rounds:1},busy:false});
     assert.match(html,/data-online-form="create-solo"/);
     assert.match(html,/name="robotCount"/);
+    assert.doesNotMatch(html,/Roll duration|name="rollDurationMs"/);
     assert.doesNotMatch(html,/data-online-form="create"/);
   }
 });
@@ -30,7 +31,7 @@ test('solo players see robot scores and choices while watching, and can start an
     turn:{slot:'1',rolls:1,dice:[1,2,3,4,5],selection:{category:12,value:15}},settings:{}});
   const state = {route:{kind:'play',solo:true},slot:'0',role:'player',game,form:{},links:{},now:3000};
   const html = renderOnline(state);
-  assert.match(html,/Watching Ada/);
+  assert.match(html,/Ada’s turn<\/h2>/);
   assert.match(html,/Robot/);
   assert.match(html,/Proposed/);
   assert.match(html,/href="#solo"/);

@@ -27,7 +27,7 @@ async function add(host, name, slot) {
   return host.evaluate(()=>window.invite);
 }
 const active = p => p.getByRole('heading',{name:'Your turn',exact:true});
-const watcher = (p,name) => p.getByRole('heading',{name:'Watching '+name,exact:true});
+const watcher = (p,name) => p.getByRole('heading',{name:name+'’s turn',exact:true});
 async function fits(p) {
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
 }
@@ -87,8 +87,7 @@ try {
   await host.getByRole('link',{name:'Online dice'}).click();
   await form(host,'create').locator('[name=gameName]').fill('Friday online table');
   await form(host,'create').locator('[name=rounds]').fill('6');
-  assert.equal(await form(host,'create').locator('[name=rollDurationMs]').inputValue(),'5000');
-  await form(host,'create').locator('[name=rollDurationMs]').selectOption('900');
+  assert.equal(await form(host,'create').locator('[name=rollDurationMs]').count(),0);
   await submit(host,'create').click();
   await form(host,'add').waitFor();
   const invites = [await add(host,'Alice',0),await add(host,'Bo',1)];

@@ -23,7 +23,7 @@ try {
   const setup=phone.locator('[data-online-form="create-solo"]');
   await setup.locator('[name=gameName]').fill('Table layout test');
   await setup.locator('[name=playerName]').fill('Sam');
-  await setup.locator('[name=rollDurationMs]').selectOption('900');
+  assert.equal(await setup.locator('[name=rollDurationMs]').count(),0);
   await setup.locator('[name=robotCount]').selectOption('2');
   await setup.locator('[type=submit]').click();
   await phone.waitForURL(url=>/^#solo\/[0-9a-f]{32}$/.test(url.hash));

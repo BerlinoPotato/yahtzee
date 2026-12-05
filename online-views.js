@@ -67,18 +67,13 @@ export function recheckAccess(incoming, lastSequence, slot) {
 }
 
 const policies = {warning:'Warn and keep playing',admin:'Wait for host decision','extend-only':'Wait for extra time',auto:'Automatically score at timeout'};
-const rollDurations = {900:'Quick · 0.9 seconds'};
-for (let seconds=1; seconds<=10; seconds++) {
-  rollDurations[seconds*1000] = seconds === 1 ? '1 second' : seconds + ' seconds';
-}
 function select(name, label, values, chosen) {
   return '<label>' + e(label) + '<select name="' + name + '">' + Object.entries(values).map(([v,title]) =>
     '<option value="' + e(v) + '"' + (String(chosen) === v ? ' selected' : '') + '>' + e(title) + '</option>').join('') + '</select></label>';
 }
 function timerFields(form) {
   return '<div class="form-grid">' + select('timerSeconds','Turn timer',{0:'Unlimited',30:'30 seconds',60:'60 seconds',90:'90 seconds',120:'120 seconds'},form.timerSeconds) +
-    select('timeoutPolicy','When time runs out',policies,form.timeoutPolicy) +
-    select('rollDurationMs','Roll duration',rollDurations,form.rollDurationMs ?? 5000) + '</div>' +
+    select('timeoutPolicy','When time runs out',policies,form.timeoutPolicy) + '</div>' +
     (['admin','auto'].includes(form.timeoutPolicy) ? '<p class="note">When a timed-out turn is resolved, the server rolls once if needed and takes the highest eligible score including bonuses. Ties use the first category on the scorecard.</p>' : '');
 }
 function inputName(name, label, value, required = true) {
@@ -103,7 +98,7 @@ function create(s) {
       inputName('gameName','Game name',form.gameName || 'Solo Yahtzee') +
       inputName('playerName',invite ? 'Player name' : 'Your name',form.playerName) +
       select('robotCount','Robot opponents',{1:'1 robot',2:'2 robots',3:'3 robots'},form.robotCount ?? 1) +
-      gameLengthField(form.rounds) + select('rollDurationMs','Roll duration',rollDurations,form.rollDurationMs ?? 5000) +
+      gameLengthField(form.rounds) +
       '</div>' + submit(invite ? 'Create private game' : 'Start solo game',s.busy || s.pending) + '</form></section>' +
       (invite ? '<a href="#online">Back to online games</a>' : '<button type="button" data-auth="logout">Sign out</button>');
   }
@@ -196,7 +191,7 @@ function activeCard(s, active, controls) {
 function table(s) {
   const {game} = s, turn = game.turn;
   const active = slotOf(game, turn.slot), next = slotOf(game,turn.nextSlot), controls = onlineControls(game,s,s.now);
-  const label = controls.active ? 'Your turn' : 'Watching ' + display(active);
+  const label = controls.active ? 'Your turn' : display(active) + '’s turn';
   const playerView = s.route.kind === 'play';
   const own = slotOf(game,s.slot);
   const railScores = playerView ? '<details class="rail-scores"><summary>Scores</summary><div>' +

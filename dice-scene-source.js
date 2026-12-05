@@ -398,7 +398,7 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
   function show(dice, held, { roll = [], slide = false, seed = '', timing, onDone } = {}) {
     clearMotion();
     const moves = [];
-    const duration = timing?.duration || 5000;
+    const duration = timing?.duration ?? 900;
     const elapsed = timing?.elapsed || 0;
     const tail = Math.min(950, duration * 0.34);
     const stagger = Math.min(95, duration * 0.042);

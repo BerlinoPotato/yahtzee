@@ -28,6 +28,11 @@ async function pageFor() {
     value: async ({ url }) => { window.sharedInvitation = url; }
   }));
   const page = await context.newPage();
+  if (process.env.TEST_API_PORT) await page.route('**/config.js',async route => {
+    const response = await route.fetch();
+    const api = 'http://127.0.0.1:' + Number(process.env.TEST_API_PORT);
+    await route.fulfill({response,body:(await response.text()).replace('http://127.0.0.1:8790',api)});
+  });
   page.setDefaultTimeout(25000);
   page.on('pageerror', error => errors.push(error.name));
   return page;
@@ -38,7 +43,7 @@ async function create(page, robots, invitation = false) {
   await setup.locator('[name=gameName]').fill('Solo browser ' + robots);
   await setup.locator('[name=playerName]').fill('Sam');
   await setup.locator('[name=robotCount]').selectOption(String(robots));
-  await setup.locator('[name=rollDurationMs]').selectOption('900');
+  assert.equal(await setup.locator('[name=rollDurationMs]').count(),0);
   await setup.locator('[name=rounds]').fill('1');
   await setup.locator('[type=submit]').click();
   await page.waitForURL(url => (invitation ? /^#online\/admin\/[a-f0-9]{32}$/ : /^#solo\/[a-f0-9]{32}$/).test(url.hash));
@@ -85,7 +90,7 @@ try {
   const original = await create(player, 1);
   roomIds.add(original.slice(-32));
   await lockScore(player, true);
-  await player.getByRole('heading', { name: 'Watching Pip' }).waitFor();
+  await player.getByRole('heading', { name: 'Pip’s turn', exact:true }).waitFor();
   assert.equal(await roll(player).isDisabled(), true);
   await roll(player).getByText('2 left', {exact:true}).waitFor();
   await player.locator('[data-dice-index][data-dice-face]').first().waitFor();
@@ -132,7 +137,7 @@ try {
   await guest.goto(invite);
   await humanTurn(guest).waitFor();
   await lockScore(guest);
-  await manager.getByRole('heading', { name: 'Watching Pip' }).waitFor();
+  await manager.getByRole('heading', { name: 'Pip’s turn', exact:true }).waitFor();
   await guest.goto(site + '#solo');
   await guest.locator('[data-auth="login"]').waitFor();
   assert.equal(await form(guest).count(), 0);
