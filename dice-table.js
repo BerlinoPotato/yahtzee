@@ -21,6 +21,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
     '<div class="dice-toolbar"><button class="primary dice-throw" type="button" data-dice-action="roll">Roll dice</button>' +
     '<span class="dice-roll-count" aria-live="polite"></span></div>' +
     '<div class="dice-audio"><button class="dice-sound" type="button" data-dice-action="sound">Enable sound</button>' +
+    '<label>Dice size <select name="dice-size" aria-label="Dice size"><option>M</option><option>L</option><option>XL</option></select></label>' +
     '<label>Volume <input name="dice-volume" type="range" min="0" max="100" step="5"></label>' +
     '<label>Timer sound <select name="dice-timer-sound"><option value="final">Last 10s</option>' +
     '<option value="throughout">Always</option><option value="off">Off</option></select></label></div>';
@@ -33,6 +34,18 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
   const soundButton = root.querySelector('.dice-sound');
   const volume = root.querySelector('[name=dice-volume]');
   const ticks = root.querySelector('[name=dice-timer-sound]');
+  const sizePicker = root.querySelector('[name=dice-size]');
+  const sizes = { M: 1, L: 1.22, XL: 1.45 };
+  try {
+    const saved = storage?.getItem('yahtzee.diceSize');
+    if (Object.hasOwn(sizes, saved)) sizePicker.value = saved;
+  } catch { /* Storage may be unavailable. */ }
+  root.dataset.diceSize = sizePicker.value;
+  sizePicker.addEventListener('change', () => {
+    root.dataset.diceSize = sizePicker.value;
+    scene?.setScale(sizes[sizePicker.value]);
+    try { storage?.setItem('yahtzee.diceSize', sizePicker.value); } catch { /* Session only. */ }
+  });
   const targets = [];
   let scene;
   let state;
@@ -146,6 +159,8 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
     stage.dataset.diceFallback = reason;
     for (const target of targets) {
       target.style.removeProperty('transform');
+      target.style.removeProperty('--hit-size');
+      delete target.dataset.diceRenderedScale;
       delete target.dataset.diceRenderedFace;
       delete target.dataset.diceRenderedPhase;
     }
@@ -157,6 +172,9 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
       if (!point) continue;
       const target = targets[index];
       target.style.transform = 'translate3d(' + point.x.toFixed(2) + 'px,' + point.y.toFixed(2) + 'px,0) translate(-50%,-50%)';
+      if (sizePicker.value !== 'M') target.style.setProperty('--hit-size', Math.ceil(point.hitSize) + 'px');
+      else target.style.removeProperty('--hit-size');
+      target.dataset.diceRenderedScale = point.scale;
       target.dataset.diceRenderedFace = point.face;
       target.dataset.diceRenderedPhase = point.phase;
       if (rolling && !model?.held[index]) settle(point.face, target);
@@ -276,7 +294,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
 
   import('./dice-scene.js').then(({ createDiceScene }) => {
     if (disposed) return;
-    scene = createDiceScene(stage, { onFrame: markFrame,
+    scene = createDiceScene(stage, { scale:sizes[sizePicker.value], onFrame: markFrame,
       onUnavailable: flat });
     stage.dataset.diceScene = 'webgl';
     if (activeRoll) animateActiveRoll();

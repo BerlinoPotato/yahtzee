@@ -72,6 +72,29 @@ const startLandingTrace = page => page.evaluate(() => {
 const stopLandingTrace = page => page.evaluate(() => { window.trace.disconnect(); return window.landings; });
 
 try {
+  for (const flat of [true, false]) {
+    const page = await open(360, 'reduce', flat);
+    await display(page, base);
+    await page.locator('[data-dice-scene="' + (flat ? 'flat' : 'webgl') + '"]').waitFor();
+    const picker = page.getByLabel('Dice size', {exact:true});
+    assert.equal(await picker.inputValue({timeout:3000}), 'M');
+    let previous = 0;
+    for (const size of ['M','L','XL']) {
+      await picker.selectOption(size);
+      const target = dice(page).nth(2);
+      const width = flat ? (await target.locator('.dice-fallback-face').boundingBox()).width :
+        Number(await target.getAttribute('data-dice-rendered-scale'));
+      assert.ok(width > previous, JSON.stringify({flat,size,width,previous,details:await target.evaluate(el=>[el.closest('section').dataset.diceSize,el.clientWidth,getComputedStyle(el.firstElementChild).width,getComputedStyle(el).getPropertyValue('--face-size')])}));
+      previous = width;
+      assert.deepEqual(await dice(page).evaluateAll(nodes => nodes.map(n => Number(n.dataset.diceFace))),base.dice);
+      await target.click();
+      assert.equal(await page.evaluate(() => window.actions.at(-1)),2);
+    }
+    await page.reload();
+    await page.evaluate(async () => (await import('./dice-table.js')).mountDiceTable(document.querySelector('#desk')));
+    assert.equal(await picker.inputValue(),'XL');
+    await page.close();
+  }
   const spacing = await browser.newPage();
   await spacing.goto('http://127.0.0.1:' + site.address().port);
   const crowded = await spacing.evaluate(async () => {
@@ -82,7 +105,7 @@ try {
     canvas.width = 528; canvas.height = 303;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     let groups = 0;
-    const scene = createDiceScene(host, {onImpact() {}, onFrame(points) {
+    const scene = createDiceScene(host, {scale:1.45,onImpact() {}, onFrame(points) {
       if (!points.every(Boolean)) return;
       ctx.drawImage(host.querySelector('canvas'), 0, 0, 528, 303);
       const { data } = ctx.getImageData(0, 0, 528, 303);

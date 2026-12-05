@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## Dice sizes 0.5.1
+
+The Online dice table offers M, L and XL in 3D and fallback rendering. Size is a local preference shared across rooms on the same browser. The existing M size is the default. Mobile Chrome tests cover increasing sizes, hold interactions, persistence after reload, XL lane separation and unchanged face values.
+
 ## Game length, retention and result files
 
 Work started December 5 at 20:56 Bangkok. Next checkpoint by 21:26. Delivery criteria for both modes are an editable integer from 1 to 50 with square 5, 10 and 15 presets, immediate admin deletion with named confirmation, automatic cleanup after 72 hours measured from trusted creation time, and a standalone HTML result that admins can download or share. Validation will use synthetic rooms locally. Production activation of expiry must account for existing rooms and Render Free sleeping.

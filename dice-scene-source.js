@@ -171,7 +171,7 @@ function setupWorld() {
   return { world, floor };
 }
 
-export function createDiceScene(host, { onFrame, onImpact, onLanding, onUnavailable }) {
+export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding, onUnavailable }) {
   const renderer = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.setClearColor(0x000000, 0);
@@ -220,7 +220,7 @@ export function createDiceScene(host, { onFrame, onImpact, onLanding, onUnavaila
         dots.instanceColor.needsUpdate = true;
       }
       return { x: (project.x + 1) * width / 2, y: (1 - project.y) * height / 2,
-        face, phase: piece.phase };
+        face, scale:mesh.scale.x, hitSize:piece.span * width / (camera.right - camera.left), phase:piece.phase };
     });
     renderer.render(scene, camera);
     onFrame(positions);
@@ -252,12 +252,20 @@ export function createDiceScene(host, { onFrame, onImpact, onLanding, onUnavaila
   }
 
   function pose(piece, position, rotation) {
+    piece.rawPosition ??= new Vector3();
+    piece.rawPosition.copy(position);
     piece.mesh.position.copy(position);
     piece.mesh.quaternion.copy(rotation);
     // Camera-right is world X. Reserve space for the whole tilted cube at every frame.
+    const m = rotationMatrix.makeRotationFromQuaternion(rotation).elements;
+    const span = edge * (Math.abs(m[0]) + Math.abs(m[4]) + Math.abs(m[8]));
+    // Leave a visible gap even when a tumbling cube faces the camera diagonally.
+    const visualScale = Math.min(scale, (laneWidth - 0.12) / span);
+    piece.span = visualScale * span;
+    piece.mesh.scale.setScalar(visualScale);
+    piece.mesh.position.y += (visualScale - 1) * edge / 2;
     if (piece.phase === 'rolling' || piece.phase === 'landing') {
-      const m = rotationMatrix.makeRotationFromQuaternion(rotation).elements;
-      const halfWidth = edge / 2 * (Math.abs(m[0]) + Math.abs(m[4]) + Math.abs(m[8]));
+      const halfWidth = span * visualScale / 2;
       const travel = Math.max(0.001, laneWidth / 2 - halfWidth - 0.05);
       piece.mesh.position.x = piece.centerX + travel * Math.tanh((position.x - piece.centerX) / travel);
     }
@@ -393,8 +401,8 @@ export function createDiceScene(host, { onFrame, onImpact, onLanding, onUnavaila
         }
         poseRoll(move, elapsed, false);
         moves.push(move);
-      } else if (slide && shown && piece.mesh.position.distanceToSquared(position) > 0.01) {
-        moves.push({ piece, position, rotation, from: piece.mesh.position.clone(),
+      } else if (slide && shown && piece.rawPosition.distanceToSquared(position) > 0.01) {
+        moves.push({ piece, position, rotation, from: piece.rawPosition.clone(),
           orientation: piece.mesh.quaternion.clone(), endsAt: 260, phase: piece.phase });
         piece.phase = 'moving';
       } else pose(piece, position, rotation);
@@ -453,6 +461,13 @@ export function createDiceScene(host, { onFrame, onImpact, onLanding, onUnavaila
   resize();
   return {
     show,
+    setScale(value) {
+      scale = value;
+      for (const piece of pieces) {
+        if (piece.mesh.visible && piece.rawPosition) pose(piece, piece.rawPosition, piece.mesh.quaternion);
+      }
+      draw();
+    },
     destroy() {
       stopped = true;
       clearMotion();
