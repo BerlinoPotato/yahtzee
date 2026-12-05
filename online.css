@@ -23,8 +23,8 @@
 .online-runners small { grid-column:1/-1; color:var(--muted); font-size:.72rem; }
 .online-choice { padding:.2rem; min-width:3.4rem; }
 .score-square { position:relative; display:inline-grid; align-content:center; justify-items:center; gap:0;
-  width:48px; height:48px; padding:0; border-radius:.45rem; border:1px solid #72937b; background:#e7f2e6;
-  color:#174a33; font-size:1rem; font-weight:750; line-height:1.15; }
+  width:48px; height:48px; padding:0; border-radius:.45rem; border:2px solid #477597; background:#fff;
+  color:#174769; font-size:1rem; font-weight:750; line-height:1.15; }
 .score-square small { font-size:.7rem; font-weight:650; }
 [data-rank="best"] .score-square { background:#c9e7fc; color:#123c5d; border:2px solid #4b84aa; }
 [data-rank="best"] .score-square::before { content:'★'; position:absolute; top:1px; right:3px; font-size:.62rem; }

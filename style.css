@@ -240,7 +240,15 @@ progress::-moz-progress-bar { background: var(--gold); }
 }
 .score-table thead tr > th:first-child { background: var(--head); }
 .score-table .current { background: var(--current); }
-.score-table .locked { background: var(--head); font-weight: 700; color: var(--green-hover); }
+.score-table .locked { background: #e2e5e9; font-weight: 700; color: #374151; }
+.score-table .locked::before {
+  content: "";
+  display: inline-block;
+  width: .72em;
+  height: .85em;
+  margin-inline-end: .25em;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 15' fill='none' stroke='%23374151' stroke-width='1.7'%3E%3Cpath d='M3 6V4a3 3 0 0 1 6 0v2'/%3E%3Crect x='1' y='6' width='10' height='8' rx='1.5'/%3E%3C/svg%3E");
+}
 .score-table .empty { color: var(--muted); }
 .score-table .section-heading { background: var(--page); font-size: .8rem; }
 .score-table .section-heading > th:first-child { background: var(--page); }

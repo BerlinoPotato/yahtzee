@@ -1,6 +1,12 @@
 # Yahtzee Live status
 
+## Scorecard contrast, 0.7.1
+
+Locked scores have a gray background and a padlock. Available positive scores use white buttons with a blue outline. The highest scores retain their light-blue fill and star. Isolated Playwright checked the rendered styles and padlock at 360 and 1000 pixels.
+
 ## Table interaction and mobile sign-in
+
+Pages 0.7.0 deployed successfully at d529a28 (workflow 47535217654). Isolated Playwright checks against the published site verified the LINE handoff link, the external sign-in entry and collapsed Settings with XL selection. Real iPhone Google sign-in remains unverified. Render health still reported 0.6.0. A focused scoring check verified four matching dice for all six upper categories, including 24 in open Sixes and exclusion of an already locked Sixes box.
 
 December 5, 22:00 Bangkok. Next checkpoint by 22:30. Verify stable board position during rolls and holds, detailed solo comparisons, size and audio controls, confirmation feedback for humans and robots, and simultaneous sessions for the same approved account. Real iPhone OAuth and emulator sign-in are tracked separately. The owner confirmed the failure began in LINE and ended in Safari. Google sign-in now starts in the external browser when a LINE session needs authentication. Settings stay collapsed until opened. Local Playwright measured at most one pixel of board movement through roll, hold and selection, with the same held die visible in a second signed-in session. At 360px and 1200px the solo comparison supported all four seats, locked history and horizontal scroll. Tests covered muted and enabled preferences across reload, score and next-turn tones, final human and bot dice, and completion of a six-round multiplayer game. The LINE handoff and subsequent sign-in screen were tested with simulated mobile browser identities. A physical iPhone completing Google OAuth remains unverified.
 
