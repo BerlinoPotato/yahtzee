@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## Pages publication, release 20261205.04
+
+Production Firebase now permits reading an individual game by ID and denies directory listing. GitHub validated the public app settings. The first Pages deployment built the site but reported zero artifacts during deployment. The workflow now deploys after a completed upload job.
+
 ## Firebase migration, 5 December 2026
 
 The owner approved Firebase Realtime Database on the free Spark plan. GitHub Pages remains the frontend. The prior Cloudflare release below is historical evidence. Local migration work started at 17:44 Bangkok time. Checkpoint due by 18:14. The owner supplied the dedicated project ID and Singapore database endpoint, and confirmed Email/Password is enabled. Project settings are kept outside git. Firebase CLI authorization, live rule verification and release are pending.
