@@ -1,4 +1,38 @@
-# Status at handover
+# Yahtzee Live status
+
+## Implementation run, 5 December 2026
+
+Started at 17:22 Bangkok time. First progress checkpoint due by 17:52. The initial workspace contained two reference scorecards, a starter Worker and schema, and no live frontend.
+
+### Release 20261205.02 / application 0.1.0
+
+Local acceptance passed on 5 December 2026. Production is pending Cloudflare account consent, the real D1 binding and the resulting Worker URL. GitHub Pages is disabled until the backend is reachable. The original reference files are unchanged.
+
+| Command or check | Result |
+| --- | --- |
+| `npm run db:local` | Final schema applied successfully, 14 SQL statements, to local D1 containing games from earlier runs. Existing score keys were backfilled. Each future score also writes one immutable key. |
+| `npm test` | 30 passed, 0 failed, 0 skipped. Twelve Worker/SQLite, seven client state, eleven rendering tests. Includes upgrade/reapply, 62/63/64 upper thresholds and role boundaries. |
+| `npm run test:browser` | Passed on Chrome 158 with independent host, MAIN and two player contexts. Real Worker and local D1. Covered drafts, reload/resume, offline and lost reply, token rotation, share/copy fallback, multi-host link revocation, secret-free browser storage and pinned columns at mobile widths. Share sheet and clipboard used controlled browser stand-ins. |
+| Complete local games | 6, 10 and 13 rounds with 2, 3 and 4 players finished. Ties, unused short-game categories and the 309/509 totals matched expectations on MAIN and individual cards. |
+| Responsive review | 30 static browser layout cases across widths 360, 375, 390, 780 and 1280. No page-level overflow. Phone score inputs meet the 44px target. |
+| `npx wrangler deploy --config backend/wrangler.toml --dry-run` | Production Worker bundled successfully (11.81 KiB, 3.43 KiB gzip) with the DB binding. No upload. |
+
+### Verified during implementation
+
+- The backend passed 10 focused Worker/SQLite tests, including atomic round advance, role checks, rotation, simultaneous submissions, immutable scores, eligibility for extra Yahtzees and safe database error handling. The starter failed 9 of these 10 tests.
+- Wrangler 4.92.0 applied all 9 schema statements to local D1 and served the Worker on 127.0.0.1:8787. Node serves the frontend under the same /yahtzee/ path used on Pages.
+- The first browser run timed out waiting for a 50 on MAIN after an offline retry. The second player had no saved score. The retry had checked for an existing confirmation while the first request's outcome was unknown. The interface now labels this action “Check saved score.” A subsequent four-context browser run passed after the test waited for the server read before explicitly retrying.
+- GitHub reports admin and push access, Pages disabled. The existing remote main matches the local handover commit 74f37cb. Wrangler reported no authenticated Cloudflare session. Interactive OAuth timed out waiting for the authorization code. No remote database or Worker was created.
+
+### Product decisions and release gates
+
+- A host can start with 2–20 named players. Six- and ten-round games leave the remaining categories blank. Zero is valid for Chance, matching the reference. Finish is an explicit host action after the final confirmation.
+- A player reports a physical roll. The server enforces prior Yahtzee eligibility, category values, and one bonus per turn. The interface explains Joker placement. Physical dice and Joker face are self-reported.
+- The browser retains recent MAIN game IDs and titles. Host and player secrets stay in page memory. Save the host link and share private player links on creation. The host can generate replacements after reloading. Public MAIN shows scores, standings and player tabs.
+- The local Worker uses local D1. The production origin and database identifier must be set after account authorization. Do not activate Pages with the empty production origin. Physical LINE/iOS and LINE/Android sharing and resume still need actual-device acceptance.
+
+### Original handover
+
 - Agreed: GitHub Pages + Cloudflare Worker + D1; private player links, MAIN, admin, 6/10/13 rounds, both bonuses, persistent locks and history.
 - Repository metadata verified public main, empty; attempts to upload schema.sql, worker.js, wrangler.toml via ChatGPT integration returned 403. No successful commits were observed.
 - Cloudflare account dashboard screenshot received. D1 database, Worker URL and GitHub Pages activation not verified. No API secrets requested.

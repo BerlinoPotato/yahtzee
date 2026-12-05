@@ -1,0 +1,11 @@
+name = "yahtzee-api-local"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+ALLOWED_ORIGINS = "http://127.0.0.1:4173"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "yahtzee"
+database_id = "00000000-0000-4000-8000-000000000001"

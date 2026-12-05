@@ -1,6 +1,35 @@
-# Deployment
-GitHub repository public, default main, was empty at last verified read. Integration writes failed 403. Use user's local Git authentication instead. Cloudflare dashboard account created; D1/Worker creation not confirmed. Never commit account credentials.
-1. Clone https://github.com/BerlinoPotato/yahtzee.git; copy handover files into repo, inspect git status. Open in VS Code. Install Node.js if necessary. Use npx wrangler login (browser consent).
-2. From backend: npx wrangler d1 create yahtzee (or list/use existing; avoid duplicate). Set real database_id in wrangler.toml. Create schema locally: npx wrangler d1 execute yahtzee --local --file=schema.sql. Run npx wrangler dev and test. Configure frontend API base and CORS for local and production. No hardcoded secrets.
-3. After local acceptance: npx wrangler d1 execute yahtzee --remote --file=schema.sql; npx wrangler deploy. Verify Worker URL and endpoint. Set frontend API base to actual HTTPS Worker URL.
-4. Commit and push frontend root index.html + assets and source/docs. GitHub Settings > Pages > Deploy from a branch > main / (root) > Save. Check actual Pages URL and deploy status. If choosing docs folder instead, align configuration explicitly. Test https://berlinopotato.github.io/yahtzee/ and actual LINE clients.
+﻿# Deployment
+
+The static entry is index.html at the repository root. Production uses GitHub Pages at https://berlinopotato.github.io/yahtzee/ and a separate Cloudflare Worker with one D1 binding named DB. See docs/STATUS.md for the actual deployment state.
+
+## Local acceptance
+
+Use the README commands from the repository root with Node 24. The pinned Wrangler configuration in backend/wrangler.local.toml uses a local-only database ID and enables the loopback frontend origin. The production config omits that origin. The browser tests require the local Worker, static server and Chrome.
+
+## Cloudflare
+
+1. Sign in with the interactive command below. Select the intended Workers Free account. Review existing D1 databases and the existing Worker in the dashboard before creating resources. Reuse the project's database if present. If the database or Worker name belongs to a different application, choose a distinct name before deployment.
+2. If needed, create the D1 database. Copy the database ID returned by Cloudflare into backend/wrangler.toml. This identifier is configuration. Never put OAuth credentials in files or chat.
+3. Apply the additive schema and deploy the Worker. Verify that its workers.dev URL answers an HTTPS request for /game?id=missing with 404 JSON and sends the Pages CORS header when requested from the Pages origin. Then set productionOrigin in config.js to that verified HTTPS origin, without a trailing slash.
+
+Run these commands from the repository root. Run the create command only for a new project database.
+
+~~~sh
+npx wrangler login
+npx wrangler d1 list
+npx wrangler d1 create yahtzee
+npx wrangler d1 execute yahtzee --config backend/wrangler.toml --remote --file backend/schema.sql
+npx wrangler deploy --config backend/wrangler.toml
+~~~
+
+## GitHub Pages and acceptance
+
+Commit the verified production origin and deploy from main / (root) in Settings → Pages. The root .nojekyll file enables direct static serving. Check the Pages build status and open the production URL. Use a new game to verify create, private naming, two independent score confirmations, MAIN polling, advance, and locked state after reload. Treat the native LINE browsers on iOS and Android as separate acceptance checks.
+
+## Cost and access
+
+The application needs Workers Free, D1 Free and public-repository Pages. Seven browser clients with a four-second refresh interval generate about 6,300 scheduled reads of the API in one hour if each stays visible, plus actions and preflight requests. A read of the API can read multiple database rows. The free quotas are shared with other usage in the same Cloudflare account. Free-tier exhaustion can interrupt a game. See [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/).
+
+Possession of a MAIN link permits reading names and scores. Recent MAIN games are saved in local browser storage, which all projects on the same GitHub Pages origin share. Save the host link privately, and share each generated player link directly with its player. Reopen a saved host link to generate a replacement if needed. There is no lost-host-link recovery or public game directory.
+
+Game creation is public and has no application-level rate limit. Other clients can consume the account’s free capacity. CORS controls browser access by origin. The Worker verifies bearer capabilities on private reads and writes.
