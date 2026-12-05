@@ -79,30 +79,23 @@ button.dice-tap[aria-pressed="true"]:hover { background: transparent; }
 .dice-tap:focus-visible { outline: 2px solid #ffe9a4; outline-offset: 1px; }
 .dice-held-check {
   position: absolute;
-  bottom: 2px;
-  right: 2px;
+  top: 50%;
+  left: 50%;
+  transform: translateX(-50%);
   display: none;
-  width: 18px;
-  height: 18px;
-  border: 1.5px solid #fff4db;
+  place-items: center;
+  width: clamp(24px, 48%, 32px);
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  border: 2px solid white;
   border-radius: 50%;
-  background: #11663c;
-  box-shadow: 0 1px 3px #14291f88;
+  color: white;
+  background: #047857;
+  box-shadow: 0 2px 4px #07352766;
   pointer-events: none;
 }
-.dice-held-check::after {
-  position: absolute;
-  top: 3px;
-  left: 4px;
-  width: 5px;
-  height: 8px;
-  border: solid white;
-  border-width: 0 2px 2px 0;
-  transform: rotate(42deg);
-  content: "";
-}
-.dice-tap[data-dice-held="true"] .dice-held-check { display: block; }
-[data-dice-scene="flat"] .dice-held-check { right: -4px; bottom: -3px; }
+.dice-held-check svg { width: 78%; height: 78%; }
+.dice-tap[data-dice-held="true"] .dice-held-check { display: grid; }
 .dice-tap[data-dice-moving="true"] { pointer-events: none; }
 
 [data-dice-scene="webgl"] .dice-tap {
@@ -316,7 +309,6 @@ button.dice-tap[aria-pressed="true"]:hover { background: transparent; }
   height:clamp(44px,var(--hit-size,48px),100%);
   min-height:44px;
 }
-[data-player-rail] .dice-held-check { bottom:5px; right:0; }
 [data-player-rail] .dice-settings { position:absolute; margin:0; right:0; top:0; width:0; z-index:4; }
 [data-player-rail] .dice-settings summary { position:absolute; right:3px; bottom:3px; height:36px; min-height:36px; font-size:0; gap:0; padding-inline:10px; color:white; }
 [data-player-rail] .dice-settings[open] summary { color:#174a33; }

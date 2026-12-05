@@ -96,11 +96,19 @@ try {
     assert.deepEqual(await dice(page).evaluateAll(nodes => nodes.map(n => Number(n.dataset.diceRenderedFace))), [6,2,3,4,1]);
     await display(page, {...base, silent:true});
     assert.ok(await tray.locator('.dice-confirmed').isHidden(), 'fresh hand takes precedence');
+    const marker = dice(page).nth(1).locator('.dice-held-check');
+    const checkPlacement = async () => {
+      const badge = await marker.boundingBox(), target = await dice(page).nth(1).boundingBox();
+      assert.ok(badge.width >= 24, 'held badge is at least 24 CSS pixels');
+      assert.ok(Math.abs((badge.x + badge.width / 2) - (target.x + target.width / 2)) < 1, 'held badge is centered');
+      assert.ok(badge.y >= target.y + target.height / 2 - 1, 'value face stays clear');
+    };
     const sizes = [];
     for (const size of ['M', 'L', 'XL']) {
       await openSettings(page);
       await page.getByRole('button', {name:size, exact:true}).click();
       await page.locator('.dice-settings summary').press('Enter');
+      await checkPlacement();
       const encoded = (await tray.screenshot()).toString('base64');
       const faceWidth = await page.evaluate(async encoded => {
         const pixels = await createImageBitmap(await (await fetch('data:image/png;base64,' + encoded)).blob());
@@ -322,12 +330,12 @@ try {
     'the pressed-state target does not cover the held 3D die');
   const badge = dice(three).nth(1).locator('.dice-held-check');
   await badge.waitFor();
-  assert.equal(await badge.evaluate(check => getComputedStyle(check).backgroundColor), 'rgb(17, 102, 60)');
+  assert.equal(await badge.evaluate(check => getComputedStyle(check).backgroundColor), 'rgb(4, 120, 87)');
   const dieRect = await dice(three).nth(1).boundingBox();
   const checkRect = await badge.boundingBox();
   assert.ok(checkRect.x > dieRect.x && checkRect.x + checkRect.width <= dieRect.x + dieRect.width,
     'the green badge overlaps the held die hit target instead of outlining it');
-  assert.ok(checkRect.y > dieRect.y + dieRect.height / 2, 'the check leaves the top pips visible');
+  assert.ok(checkRect.y >= dieRect.y + dieRect.height / 2 - 1, 'the check leaves the top pips visible');
   if (process.env.DICE_SCREENSHOT) {
     await three.locator('.dice-tray').screenshot({ path: process.env.DICE_SCREENSHOT });
   }

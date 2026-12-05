@@ -1,8 +1,12 @@
 # Yahtzee Live status
 
+## Held-die marker, 0.9.3
+
+December 6, 00:01 Bangkok. Checkpoint by 00:31. Center the larger green check on the lower half of held dice. Regression reproduced the original undersized marker. Isolated Chromium verified centering, a 24px minimum diameter and top-face clearance at 360, 390 and 1262px across M/L/XL. The complete dice-renderer test passed, including hold/reroll behavior. Inspected the 390px XL image.
+
 ## Existing Online and Solo round celebrations, 0.9.2
 
-December 5, 23:55 Bangkok. Next checkpoint by 00:25. Reproduced a missing podium after automatic round advancement. Show the latest completed round from saved scores and automatically open its podium on a live round transition.
+December 5, 23:55 Bangkok. Next checkpoint by 00:25. Reproduced a missing podium after automatic round advancement. Show the latest completed round from saved scores and automatically open its podium on a live round transition. All 23 focused tests passed. Pages published 1cf5c1d (run 47544860927). Isolated Chromium tested the published assets with a synthetic pre-existing one-bot game at 390 and 1262 pixels: automatic podium, round-specific scores, dismissal and replay all passed. Live Render health also reported 0.9.0 with roundPodium true.
 
 ## Score confirmation, 0.9.1
 

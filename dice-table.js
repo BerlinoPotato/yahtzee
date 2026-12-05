@@ -92,6 +92,8 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
     const check = doc.createElement('span');
     check.className = 'dice-held-check';
     check.setAttribute('aria-hidden', 'true');
+    check.innerHTML = '<svg viewBox="0 0 24 24" fill="none" focusable="false">' +
+      '<path d="m4 12 5 5L20 6" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     target.append(face, check);
     target.hidden = true;
     target.addEventListener('click', () => {
