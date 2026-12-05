@@ -104,7 +104,7 @@ export function mountOnline(root, route, endpoint) {
       try {
         renderer.render(state);
         silentSnapshot = false;
-        if (confirmation && shownConfirmation !== confirmation && confirmation.until > serverNow()) {
+        if (confirmation && !s.game.turn?.rolls && shownConfirmation !== confirmation && confirmation.until > serverNow()) {
           renderer.showConfirmedDice(confirmation.faces,Math.min(2000,confirmation.until-serverNow()));
           shownConfirmation = confirmation;
         }
@@ -122,11 +122,11 @@ export function mountOnline(root, route, endpoint) {
       const label = moving ? 'Die ' + (index+1) + ' is rolling' :
         (held ? 'Release' : 'Hold') + ' die ' + (index+1) + ', ' + Number(value);
       return '<button type="button" data-online="hold" data-id="' + index + '" aria-pressed="' + held + '" aria-label="' +
-        label + '"' + (state.canHold ? '' : ' disabled') + '>' + (moving ? '…' : String.fromCodePoint(0x267f+Number(value))) + '</button>';
+        label + '"' + (state.canHold ? '' : ' disabled') + '>' + (moving ? '…' : Number(value)) + '</button>';
     }).join('');
     const feedback = confirmation && confirmation.until > serverNow()
       ? '<span class="fallback-confirmed-dice" aria-label="Confirmed dice: ' + confirmation.faces.join(', ') + '">' +
-        confirmation.faces.map(face => '<b>' + String.fromCodePoint(0x267f+face) + '</b>').join('') + '</span>' : '';
+        'Scored roll: ' + confirmation.faces.join(', ') + '</span>' : '';
     const markup = '<div class="online-fallback">' + feedback + '<div>' + dice + '</div><button type="button" data-online="roll" class="primary"' +
       (state.canRoll ? '' : ' disabled') + '>Roll dice</button><span>' + state.rollsRemaining +
       (state.rollsRemaining === 1 ? ' roll left' : ' rolls left') + '</span></div>';

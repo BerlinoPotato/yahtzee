@@ -118,6 +118,7 @@ function buildDice(scene, resources) {
   resources.add(ivory).add(pips).add(beveled).add(pipsGeometry).add(shadowMap).add(shadowGeometry);
 
   const transforms = [];
+  const upperTransforms = [];
   const dotFaces = [];
   for (let face = 1; face <= 6; face++) {
     const normal = new Vector3(...FACE_NORMALS[face]);
@@ -131,7 +132,10 @@ function buildDice(scene, resources) {
       pip.quaternion.setFromUnitVectors(upward, normal);
       pip.scale.set(0.094, 0.016, 0.094);
       pip.updateMatrix();
-      transforms.push(pip.matrix);
+      transforms.push(pip.matrix.clone());
+      pip.scale.set(0.114, 0.016, 0.114);
+      pip.updateMatrix();
+      upperTransforms.push(pip.matrix);
       dotFaces.push(face);
     }
   }
@@ -146,7 +150,7 @@ function buildDice(scene, resources) {
     shadow.rotation.x = -Math.PI / 2;
     scene.add(mesh, shadow);
     mesh.visible = shadow.visible = false;
-    return { mesh, shadow, dots, dotFaces, centerX: homeX[index] };
+    return { mesh, shadow, dots, dotFaces, transforms, upperTransforms, centerX: homeX[index] };
   });
 }
 
@@ -217,7 +221,12 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
       const face = topFace(mesh.quaternion.toArray());
       if (piece.top !== face) {
         piece.top = face;
-        dotFaces.forEach((dotFace, index) => dots.setColorAt(index, dotFace === face ? upperPip : sidePip));
+        dotFaces.forEach((dotFace, index) => {
+          const upper = dotFace === face;
+          dots.setColorAt(index, upper ? upperPip : sidePip);
+          dots.setMatrixAt(index, (upper ? piece.upperTransforms : piece.transforms)[index]);
+        });
+        dots.instanceMatrix.needsUpdate = true;
         dots.instanceColor.needsUpdate = true;
       }
       return { x: (project.x + 1) * width / 2, y: (1 - project.y) * height / 2,

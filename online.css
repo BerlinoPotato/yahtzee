@@ -63,15 +63,7 @@
 
 /* Score confirmation in the lightweight table fallback. */
 .online-fallback { position:relative; }
-.fallback-confirmed-dice { position:absolute; inset:0 0 auto; display:flex; justify-content:center; gap:.2rem; pointer-events:none; }
-.fallback-confirmed-dice b { background:#fff7df; color:#173b32; border-radius:.22em; font-size:2rem; line-height:1; }
-@media (prefers-reduced-motion:no-preference) {
-  .fallback-confirmed-dice b { animation:confirmed-fallback-shake .32s ease-in-out infinite alternate; }
-  @keyframes confirmed-fallback-shake {
-    from { transform:rotate(-5deg) translateY(1px); }
-    to { transform:rotate(5deg) translateY(-1px); }
-  }
-}
+.fallback-confirmed-dice { display:block; text-align:center; }
 
 .solo-scorecards .controls { align-items:center; margin:.5rem 0; }
 .solo-score-table thead th:not(:first-child) {

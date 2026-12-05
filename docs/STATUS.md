@@ -1,8 +1,12 @@
 # Yahtzee Live status
 
+## Consistent 3D dice, 0.8.1
+
+December 5, 23:23 Bangkok. Next checkpoint by 23:53. Score confirmation used five cloned flat faces over the live canvas. Reused the live scene for scoring and increased only the upper pip radius from 0.094 to 0.114. The new browser regression reproduced the five unwanted tiles before the change. Isolated Playwright passed at 360, 390 and 1262 pixels after the fix, including an incoming roll interrupting the recap, settled values, holding, sizing and fallback controls.
+
 ## 3D rail and game profiles
 
-December 5, 23:03 Bangkok. Next checkpoint by 23:33. The owner selected game-scoped profiles. Verify role-specific picture and name updates and restore visible 3D faces and roll animation in the compact player rail. Desktop WebGL die widths measured 41/54/69px at M/L/XL, and 27/35/46px on the two phone viewports. Bundled Chromium verified movement, holds and settlement. With the updated local API and rules, independent sessions verified robot rename and avatar upload/removal, live propagation, reload, and Physical host/player scope. Unit suite 130/130, server emulator suite 7/7, Physical rules/model/views 30/30. Production Firebase CLI access to the intended database returned HTTP 403. Render health reported 0.6.0 before rollout. The Online editor appears only on a server that advertises profile support.
+December 5, 23:03 Bangkok. Next checkpoint by 23:33. The owner selected game-scoped profiles. Verify role-specific picture and name updates and restore visible 3D faces and roll animation in the compact player rail. Desktop WebGL die widths measured 41/54/69px at M/L/XL, and 27/35/46px on the two phone viewports. Bundled Chromium verified movement, holds and settlement. With the updated local API and rules, independent sessions verified robot rename and avatar upload/removal, live propagation, reload, and Physical host/player scope. Unit suite 130/130, server emulator suite 7/7, Physical rules/model/views 30/30. Production Firebase CLI access to the intended database returned HTTP 403. Pages deployed commit 5f862d1 (run 47540863956). Isolated Playwright verified the published WebGL canvas, increased XL scale, roll and settlement, and JPEG thumbnail conversion at 390px and 1262px using synthetic data. After publication Render still reported 0.6.0. Owner action remains for Render deployment and live Physical rules publication. The Online editor appears only on a server that advertises profile support.
 
 ## Desktop right rail, 0.7.4
 

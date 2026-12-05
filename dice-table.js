@@ -40,6 +40,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
   const celebration = root.querySelector('.dice-celebration');
   const confirmed = root.querySelector('.dice-confirmed');
   let confirmationTimer;
+  let recapFaces;
   const rollingNotice = root.querySelector('.dice-roll-status');
   const rollButtons = root.querySelectorAll('.dice-throw');
   const rollCount = root.querySelector('.dice-roll-count');
@@ -207,7 +208,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
   function presentScene(next, slide = false) {
     if (!scene) return;
     try {
-      scene.show(next.dice, next.held, { slide });
+      scene.show(recapFaces || next.dice, recapFaces ? [] : next.held, { slide });
     } catch { flat('render'); }
   }
 
@@ -259,6 +260,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
     if (next.stale) return;
     const unchanged = model && model.dice.join() === next.dice.join() && model.held.join() === next.held.join();
     const changedTurn = state && state.turnId !== newState.turnId;
+    if (recapFaces && next.dice.length && (changedTurn || !unchanged || next.animate.length)) clearRecap(false);
     state = newState;
     model = next;
     const ticksMode = sound.preferences.ticks;
@@ -333,24 +335,28 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
     else if (model) presentScene(model);
   }).catch(() => flat());
 
+  function clearRecap(restore = true) {
+    window.clearTimeout(confirmationTimer);
+    if (!recapFaces) return;
+    recapFaces = null;
+    confirmed.hidden = true;
+    delete stage.dataset.confirming;
+    if (restore && model && !activeRoll) presentScene(model);
+  }
+
   return {
     render,
     showConfirmedDice(faces, remainingMs = 2000) {
-      window.clearTimeout(confirmationTimer);
-      confirmed.hidden = true;
-      confirmed.replaceChildren();
-      if (disposed || remainingMs <= 0 || faces?.length !== 5 ||
+      clearRecap();
+      if (disposed || activeRoll || remainingMs <= 0 || faces?.length !== 5 ||
           !faces.every(face => Number.isInteger(face) && face >= 1 && face <= 6)) return;
-      for (const value of faces) {
-        const tile = targets[0].firstElementChild.cloneNode(true);
-        for (const [index, pip] of Array.from(tile.children).entries()) {
-          pip.classList.toggle('is-pip', FACE_PIPS[value].includes(index));
-        }
-        confirmed.append(tile);
-      }
+      recapFaces = faces.slice();
       confirmed.setAttribute('aria-label', 'Confirmed dice: ' + faces.join(', '));
+      confirmed.textContent = 'Scored roll: ' + faces.join(', ');
       confirmed.hidden = false;
-      confirmationTimer = window.setTimeout(() => { confirmed.hidden = true; }, remainingMs);
+      stage.dataset.confirming = 'true';
+      presentScene(model);
+      confirmationTimer = window.setTimeout(clearRecap, remainingMs);
     },
     destroy() {
       disposed = true;

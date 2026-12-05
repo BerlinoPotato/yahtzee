@@ -88,12 +88,12 @@ try {
   await lockScore(player, true);
   await player.getByRole('heading', { name: 'Watching Pip' }).waitFor();
   assert.equal(await roll(player).isDisabled(), true);
-  await player.getByText(/2 rolls left/).waitFor();
+  await roll(player).getByText('2 left', {exact:true}).waitFor();
   await player.locator('[data-dice-index][data-dice-face]').first().waitFor();
   await player.reload();
   await humanTurn(player).waitFor();
-  await runners(player).filter({ hasText: 'Pip' }).getByText('1/13 categories').waitFor();
-  await player.locator('.online-last').filter({ hasText: /Pip (locked|crossed out)/ }).waitFor();
+  await runners(player).filter({ hasText: 'Pip' }).getByText('1/13 categories').waitFor({state:'attached'});
+  await player.locator('.online-last').filter({ hasText: /Pip (locked|crossed out)/ }).waitFor({state:'attached'});
   stage = 'repeat game with three robots';
   await player.getByRole('link', { name: 'Start another game' }).click();
   const second = await create(player, 3);

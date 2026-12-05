@@ -147,7 +147,8 @@ button.dice-tap[aria-pressed="true"]:hover { background: transparent; }
   border: 1px solid #a8906d;
   border-radius: 8px;
   background: var(--tray-ivory);
-  box-shadow: 0 3px 0 #b5a582, 0 4px 6px #071a138c;
+  transform: perspective(180px) rotateX(22deg);
+  box-shadow: 0 2px #cabb99, 0 4px #c2ad88, 0 6px #b5a582, 0 8px 6px #071a138c;
 }
 .dice-fallback-face .is-pip { background: #26372b; border-radius: 50%; }
 .dice-roll-status {
@@ -260,23 +261,25 @@ button.dice-tap[aria-pressed="true"]:hover { background: transparent; }
 .dice-audio label { gap: .3rem; margin: 0; font-size: .79rem; }
 .dice-audio select { min-height: 44px; width: auto; margin: 0; padding: .25rem; }
 .dice-confirmed {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  justify-content: space-evenly;
-  pointer-events: none;
-  background: radial-gradient(ellipse at 38% 18%, #2c6a4a, var(--tray-felt) 67%);
+  position:absolute;
+  bottom:3px;
+  left:6px;
+  pointer-events:none;
+  color:#fff7df;
+  font-size:.75rem;
 }
-.dice-confirmed[hidden] { display: none; }
-.dice-tray .dice-confirmed .dice-fallback-face {
-  display: grid;
-  width: min(15%, var(--face-size, 38px));
+.dice-confirmed[hidden] { display:none; }
+[data-dice-scene="webgl"] .dice-confirmed {
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip-path:inset(50%);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .dice-confirmed .dice-fallback-face { animation: dice-shake .16s ease-in-out infinite alternate; }
-  .dice-confirmed .dice-fallback-face:nth-child(even) { animation-direction: alternate-reverse; }
+  [data-player-rail] [data-confirming] .dice-canvas { animation: recap-bounce .35s ease-in-out 5 alternate; }
+}
+@keyframes recap-bounce {
+  50% { transform:translateY(-2px); }
 }
 
 @keyframes dice-shake {

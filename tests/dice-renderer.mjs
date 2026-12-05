@@ -90,6 +90,12 @@ try {
     await tray.waitFor();
     assert.ok(await tray.locator('canvas').isVisible(), 'player rail shows its live WebGL canvas');
     assert.equal(await dice(page).first().locator('.dice-fallback-face').isVisible(), false);
+    await display(page, {...unrolled, version:2, turnId:'recap'});
+    await page.evaluate(() => window.widget.showConfirmedDice([6,2,3,4,1], 2000));
+    assert.equal(await tray.locator('.dice-confirmed .dice-fallback-face').count(), 0, 'recap uses the same 3D scene');
+    assert.deepEqual(await dice(page).evaluateAll(nodes => nodes.map(n => Number(n.dataset.diceRenderedFace))), [6,2,3,4,1]);
+    await display(page, {...base, silent:true});
+    assert.ok(await tray.locator('.dice-confirmed').isHidden(), 'fresh hand takes precedence');
     const sizes = [];
     for (const size of ['M', 'L', 'XL']) {
       await openSettings(page);
