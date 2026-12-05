@@ -1,0 +1,68 @@
+import {escape} from './js/html.js';
+
+const maxAvatarLength = 16384;
+const jpegPrefix = 'data:image/jpeg;base64,';
+const jpegPattern = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/;
+
+export function avatarMarkup(player) {
+  const value = player?.avatar;
+  if (typeof value !== 'string' || value.length > maxAvatarLength || !jpegPattern.test(value)) return '';
+  return '<img class="player-avatar" alt="" width="32" height="32" src="' + value + '">';
+}
+
+export function profileEditor(players) {
+  if (!players.length) return '';
+  const forms = players.map(player => {
+    const picture = avatarMarkup(player);
+    const name = player.name || 'Player ' + (Number(player.id) + 1);
+    return '<form data-profile-slot="' + escape(player.id) + '">' +
+      '<strong>' + picture + escape(name) + (player.robot ? ' · Robot' : '') + '</strong>' +
+      '<label>Display name<input name="profileName" maxlength="60" value="' + escape(player.name) + '"></label>' +
+      '<label>Picture<input name="profilePicture" type="file" accept="image/jpeg,image/png,image/webp"></label>' +
+      (picture ? '<label class="remove-picture"><input name="removePicture" type="checkbox"> Remove picture</label>' : '') +
+      '<button type="submit" class="primary">Save profile</button></form>';
+  }).join('');
+  return '<details class="profile-editor"><summary>Player profiles</summary><p class="note">Names and pictures apply to this game.</p>' + forms + '</details>';
+}
+
+export async function readAvatar(file) {
+  if (!['image/jpeg','image/png','image/webp'].includes(file.type) || !file.size || file.size > 20 * 1024 * 1024)
+    throw new Error('Choose a JPEG, PNG or WebP picture under 20 MB.');
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    await new Promise((resolve,reject) => {
+      image.onload = resolve;
+      image.onerror = () => reject(new Error('This picture could not be opened.'));
+      image.src = url;
+    });
+    const side = Math.min(image.naturalWidth,image.naturalHeight);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 96;
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#f5f3e9';
+    context.fillRect(0,0,96,96);
+    context.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,0,0,96,96);
+    for (const quality of [0.84,0.65,0.45]) {
+      const encoded = canvas.toDataURL('image/jpeg',quality);
+      if (encoded.startsWith(jpegPrefix) && encoded.length <= maxAvatarLength) return encoded;
+    }
+    throw new Error('This picture could not be saved as a thumbnail.');
+  } finally { URL.revokeObjectURL(url); }
+}
+
+export async function profileChanges(form,player) {
+  const fields = form.elements;
+  const name = fields.profileName.value.trim();
+  const changes = {slot:String(form.dataset.profileSlot)};
+  if (name !== (player.name || '')) {
+    if (!name || name.length > 60) throw new Error('Enter a name of 1–60 characters.');
+    changes.name = name;
+  }
+  const file = fields.profilePicture.files[0];
+  if (file && fields.removePicture?.checked) throw new Error('Choose a new picture or remove the current one.');
+  if (file) changes.avatar = await readAvatar(file);
+  else if (fields.removePicture?.checked) changes.avatar = null;
+  if (Object.keys(changes).length === 1) throw new Error('Change the name or picture first.');
+  return changes;
+}

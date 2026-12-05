@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import jpeg from 'jpeg-js';
 import { gameTotals, scoreOptions, scoresForRound, scoreTotals } from '../js/dice-scoring.mjs';
 
 const idPattern = /^[0-9a-f]{32}$/;
@@ -40,6 +41,29 @@ function readName(value, optional = false) {
   return name.trim();
 }
 
+const avatarPrefix = 'data:image/jpeg;base64,';
+const avatarLimit = 16 * 1024;
+
+function readAvatar(value) {
+  const invalid = () => new GameError(400, 'Choose a JPEG up to 96 by 96 pixels and 16 KiB.');
+  if (typeof value !== 'string' || value.length > avatarLimit || !value.startsWith(avatarPrefix)) throw invalid();
+  const encoded = value.slice(avatarPrefix.length);
+  const bytes = Buffer.from(encoded, 'base64');
+  if (bytes.toString('base64') !== encoded || bytes.length < 4 ||
+      bytes.readUInt16BE(0) !== 0xffd8 || bytes.readUInt16BE(bytes.length - 2) !== 0xffd9) throw invalid();
+  try {
+    const pixels = jpeg.decode(bytes, {tolerantDecoding:false, maxResolutionInMP:96 * 96 / 1e6, maxMemoryUsageInMB:4});
+    if (pixels.width < 1 || pixels.height < 1 || pixels.width > 96 || pixels.height > 96) throw invalid();
+    // Encode only the decoded pixels. Uploaded comments and camera metadata stay out of room snapshots.
+    const image = {width:pixels.width, height:pixels.height, data:pixels.data};
+    for (const quality of [75, 50]) {
+      const avatar = avatarPrefix + jpeg.encode(image, quality).data.toString('base64');
+      if (avatar.length <= avatarLimit) return avatar;
+    }
+  } catch { /* All decode errors use the same public validation message. */ }
+  throw invalid();
+}
+
 function readSettings({ timerSeconds, timeoutPolicy, rollDurationMs }, defaults) {
   const time = timerSeconds === undefined ? defaults.timerSeconds : timerSeconds;
   const policy = timeoutPolicy === undefined ? defaults.timeoutPolicy : timeoutPolicy;
@@ -68,16 +92,16 @@ export function session(record, uid, isAdmin = false, isSoloApproved = false, ac
   requireThat(record?.public, 404, 'Game not found.');
   if (accessScope === 'admin') {
     requireThat(isAdmin, 403, 'Administrator access is required.');
-    return { role: 'admin', public: publicView(record.public) };
+    return { profiles:true, role: 'admin', public: publicView(record.public) };
   }
   if (record.soloOwnerUid === uid) {
     requireThat(isAdmin || isSoloApproved, 403, 'Solo player approval is required.');
-    return { role: 'player', slot: '0', public: publicView(record.public) };
+    return { profiles:true, role: 'player', slot: '0', public: publicView(record.public) };
   }
-  if (isAdmin) return { role: 'admin', public: publicView(record.public) };
+  if (isAdmin) return { profiles:true, role: 'admin', public: publicView(record.public) };
   const slot = Object.keys(record.owners ?? {}).find(key => record.owners[key] === uid);
   requireThat(slot !== undefined, 403, 'This private game link is unavailable.');
-  return { role: 'player', slot, public: publicView(record.public) };
+  return { profiles:true, role: 'player', slot, public: publicView(record.public) };
 }
 
 function mark(game, context, type, payload = {}, turnId = game.turn?.id ?? '') {
@@ -310,6 +334,17 @@ function applyAdmin(record, request, context) {
   }
 }
 
+function applyProfile(game, access, request) {
+  const player = game.players.find(candidate => candidate.id === request.slot);
+  requireThat(player, 404, 'Player not found.');
+  requireThat(access.role === 'admin' || access.slot === player.id ||
+    (game.solo === true && access.slot === '0' && player.robot === true), 403, 'This profile belongs to another player.');
+  requireThat(request.name !== undefined || request.avatar !== undefined, 400, 'Choose a name or a photo.');
+  if (request.name !== undefined) player.name = readName(request.name);
+  if (request.avatar === null) delete player.avatar;
+  else if (request.avatar !== undefined) player.avatar = readAvatar(request.avatar);
+}
+
 function applyPlayer(record, slot, request, context) {
   const game = record.public;
   if (request.action === 'name') {
@@ -414,7 +449,8 @@ export function transition(record, uid, request, context, isAdmin = false, isSol
     requireThat(record.public.version === request.version, 409, 'The game changed. Review its latest state before trying again.');
     next = normalizedRecord(record);
     updateVersion(next.public, context.now);
-    if (access.role === 'admin') slot = applyAdmin(next, request, context);
+    if (request.action === 'profile') applyProfile(next.public, access, request);
+    else if (access.role === 'admin') slot = applyAdmin(next, request, context);
     else applyPlayer(next, access.slot, request, context);
   }
   next.receipts ??= {};

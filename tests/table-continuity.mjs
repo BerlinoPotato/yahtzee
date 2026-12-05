@@ -77,8 +77,8 @@ try {
   const choice=phone.locator('[data-rank="best"] [data-online="select"]:enabled').first();
   await choice.waitFor();
   const first=phone.locator('[data-dice-index="0"]');
-  const pip=first.locator('.is-pip').first();
-  assert.ok((await pip.boundingBox()).width>=3,'die pips visible at phone width');
+  assert.ok(await tray.locator('.dice-canvas').isVisible(), 'phone shows the 3D roll');
+  assert.equal(await first.getAttribute('data-dice-rendered-face'), await first.getAttribute('data-dice-face'));
   await first.click();
   await desktop.locator('[data-dice-index="0"][data-dice-held="true"]').waitFor();
   assert.equal(await desktop.locator('[data-dice-index="0"]').getAttribute('data-dice-face'),await first.getAttribute('data-dice-face'));

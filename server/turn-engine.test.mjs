@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import jpeg from 'jpeg-js';
 import { elapse, session, transition } from './turn-engine.mjs';
 
 const id = 'a'.repeat(32);
@@ -49,6 +50,45 @@ function score(record, actor, category, time = at()) {
   const selected = move(record, actor, 'select', { category }, time);
   return move(selected, actor, 'confirm', undefined, time);
 }
+
+test('in-game profiles respect seat ownership, replay and turn continuity', () => {
+  const started = move(lobby(), host, 'start');
+  const cmd = command(started, 'profile', { slot:'1', name:'  Robert  ' });
+  const { record, response } = transition(started, bob, cmd, at(2400));
+  assert.equal(response.profiles, true);
+  assert.equal(record.public.players[1].name, 'Robert');
+  assert.deepEqual(record.public.turn, started.public.turn);
+  assert.equal(record.nextDeadlineAt, started.nextDeadlineAt);
+  assert.equal(transition(record, bob, cmd, at(2500)).replayed, true);
+  assert.throws(() => move(record, alice, 'profile', { slot:'1', name:'Other' }), status(403));
+  assert.throws(() => move(record, 'unknown', 'profile', { slot:'0', name:'Other' }), status(403));
+  assert.throws(() => move(record, host, 'profile', { slot:'3', name:'Missing' }), status(404));
+  assert.equal(move(record, host, 'profile', {slot:'0', name:'A'}).public.players[0].name, 'A');
+  for (const fields of [{}, {name:''}, {name:'x'.repeat(61)}, {avatar:'https://example.org/a.jpg'},
+    {avatar:'data:image/jpeg;base64,Zm9v'}, {avatar:'x'.repeat(16385)}]) {
+    assert.throws(() => move(record, bob, 'profile', {slot:'1', ...fields}), status(400));
+  }
+});
+
+test('avatars are bounded decoded JPEGs and are removed without retaining image history', () => {
+  const room = lobby();
+  const prefix = 'data:image/jpeg;base64,';
+  const jpg = (width, height) => jpeg.encode({width, height, data:Buffer.alloc(width * height * 4, 120)}).data;
+  const dataUrl = data => prefix + data.toString('base64');
+  const jpegData = jpg(96, 96);
+  const edit = (record, avatar) => move(record, alice, 'profile', {slot:'0', avatar});
+  for (const data of [jpg(97, 1), jpg(1, 97), jpegData.subarray(0, -2), Buffer.concat([jpegData, Buffer.from('tail')])]) {
+    assert.throws(() => edit(room, dataUrl(data)), status(400));
+  }
+  const record = edit(room, dataUrl(jpegData));
+  const avatar = record.public.players[0].avatar;
+  const decoded = jpeg.decode(Buffer.from(avatar.slice(prefix.length), 'base64'));
+  assert.deepEqual([decoded.width, decoded.height], [96, 96]);
+  assert.equal(record.public.players[0].name, 'Alice');
+  assert.equal(move(record, alice, 'profile', {slot:'0', name:'Al'}).public.players[0].avatar, avatar);
+  assert.doesNotMatch(JSON.stringify([record.public.events, record.receipts]), /data:image/);
+  assert.equal(edit(record, null).public.players[0].avatar, undefined);
+});
 
 test('shared administration requires a trusted admin grant even for the saved host UID', () => {
   const create = command(null, 'create', {name:'Table', rounds:6});

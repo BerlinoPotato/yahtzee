@@ -189,7 +189,8 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
   sun.position.set(-4, 8, 2);
   scene.add(sun);
   const resources = new Set();
-  tray(scene, resources);
+  const compact = Boolean(host.closest('[data-player-rail]'));
+  if (!compact) tray(scene, resources);
   const pieces = buildDice(scene, resources);
   const { world, floor } = setupWorld();
   const unit = new Box(new Vec3(edge / 2, edge / 2, edge / 2));
@@ -232,7 +233,7 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
     if (!nextWidth || !nextHeight) return;
     width = nextWidth;
     height = nextHeight;
-    const halfHeight = Math.max(3.4, 5.3 * height / width);
+    const halfHeight = compact ? Math.max(1.35, laneWidth * 2.5 * height / width) : Math.max(3.4, 5.3 * height / width);
     const halfWidth = halfHeight * width / height;
     camera.left = -halfWidth;
     camera.right = halfWidth;
@@ -242,6 +243,9 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
     widthDpr = Math.min(dprCap, globalThis.devicePixelRatio || 1, width < 650 ? 1.3 : 1.65);
     renderer.setPixelRatio(widthDpr);
     renderer.setSize(width, height, false);
+    if (compact) for (const piece of pieces) {
+      if (piece.rawPosition) pose(piece, piece.rawPosition, piece.mesh.quaternion);
+    }
     draw();
   }
 
@@ -269,7 +273,14 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
       const travel = Math.max(0.001, laneWidth / 2 - halfWidth - 0.05);
       piece.mesh.position.x = piece.centerX + travel * Math.tanh((position.x - piece.centerX) / travel);
     }
-    piece.shadow.position.set(piece.mesh.position.x, 0.034, position.z);
+    if (compact) {
+      // Keep the physics rotation, with a short travel path inside each touch lane.
+      const lane = (camera.right - camera.left) / 5;
+      piece.mesh.position.x += piece.centerX * (lane / laneWidth - 1);
+      piece.mesh.position.z = position.z * 0.11 + visualScale * level * (10.4 / 12);
+      piece.mesh.position.y = visualScale * level + (position.y - level) * 0.18;
+    }
+    piece.shadow.position.set(piece.mesh.position.x, 0.034, piece.mesh.position.z);
     piece.shadow.material.opacity = Math.max(0.11, 0.43 - (position.y - level) * 0.135);
     piece.shadow.scale.setScalar(1 + Math.max(0, position.y - level) * 0.2);
   }

@@ -1,3 +1,4 @@
+import {profileEditor,profileChanges} from './profile.js';
 import {deliverResult} from './result-export.js';
 import {startScoreCountdown, deliverLink} from './client-state.js';
 import { OnlineService } from './online-provider.js';
@@ -61,7 +62,7 @@ export function mountOnline(root, route, endpoint) {
   let lastFallback = '';
   let lastHTML = '', hadConnection = false, initialLive = false;
   let latestWhileChecking, retryHandle, retryDelay = 1500, composing = false;
-  let pulseRoll, keyboardChoice;
+  let pulseRoll, keyboardChoice, profileDialog;
   let confirmation, shownConfirmation, confirmationTimer;
   root.classList.add('online-screen');
   const current = () => !closed;
@@ -296,6 +297,7 @@ export function mountOnline(root, route, endpoint) {
     try {
       const session = await service.session();
       if (!current() || epoch !== authEpoch) return;
+      s.profiles = session.profiles === true;
       s.role = session.role; s.slot = session.slot == null ? null : String(session.slot);
       s.online = true; s.connection = 'Live'; if (!s.pending) s.notice = '';
       accept(session.public,true);
@@ -354,6 +356,7 @@ export function mountOnline(root, route, endpoint) {
       s.pending = null;
       if (action === 'add') { s.form.playerName = ''; s.notice = 'Player added. Share the private invitation.'; }
       if (action === 'rotate') s.notice = 'Link replaced. Share the new invitation.';
+      if (action === 'profile') s.notice = 'Profile saved.';
       if (action === 'settings') s.notice = 'Turn settings saved.';
       s.online = !initialLive || hadConnection; s.connection = s.online ? 'Live' : 'Reconnecting';
       accept(result.public);
@@ -407,6 +410,43 @@ export function mountOnline(root, route, endpoint) {
       draw();
     }
     if (action === 'confirm' && controls.score && s.game.turn.selection) act('confirm');
+  }
+  function openProfiles() {
+    if (profileDialog || !s.profiles || !s.game || s.denied) return;
+    const players = s.game.players.filter(player => s.role === 'admin' ||
+      (s.role === 'player' && (player.id === s.slot || (s.game.solo && player.robot))));
+    if (!players.length) return;
+    const dialog = document.createElement('dialog');
+    profileDialog = dialog;
+    dialog.className = 'profiles-dialog';
+    dialog.setAttribute('aria-label','Player profiles');
+    dialog.innerHTML = '<div class="panel-head"><h2>Player profiles</h2><button type="button" data-close>Close</button></div>' +
+      profileEditor(players) + '<p role="status" class="profile-status"></p>';
+    dialog.querySelector('details').open = true;
+    document.body.append(dialog);
+    const status = dialog.querySelector('[role="status"]');
+    let saving = false;
+    dialog.querySelector('[data-close]').onclick = () => dialog.close();
+    dialog.onclose = () => { dialog.remove(); profileDialog = null; };
+    dialog.onsubmit = async event => {
+      event.preventDefault();
+      if (saving) return;
+      const form = event.target;
+      const player = s.game?.players.find(p => p.id === form.dataset.profileSlot);
+      if (!player || !s.online || s.denied) { status.textContent = 'Reconnect before saving a profile.'; return; }
+      saving = true;
+      const submit = form.querySelector('[type="submit"]');
+      submit.disabled = true;
+      try {
+        const changes = await profileChanges(form,player);
+        if (!current() || !dialog.open) return;
+        const result = await act('profile',changes);
+        if (result || s.pending) dialog.close();
+        else status.textContent = s.notice || 'Wait for the current action and try again.';
+      } catch (error) { status.textContent = error.message; }
+      finally { saving = false; submit.disabled = false; }
+    };
+    dialog.showModal();
   }
   async function share(action, id, copyOnly = false) {
     if (action !== 'share-main' && (route.kind !== 'admin' || s.role !== 'admin')) return;
@@ -464,6 +504,7 @@ export function mountOnline(root, route, endpoint) {
       }
       return;
     }
+    if (action === 'profiles') { openProfiles(); return; }
     if (action === 'tab') { s.tab = id; draw(); return; }
     if (action === 'select' && event.detail === 0) keyboardChoice = Number(id);
     if (action === 'retry' && s.pending) { send(s.pending); return; }
@@ -496,7 +537,7 @@ export function mountOnline(root, route, endpoint) {
   refresh();
   const timer = setInterval(tick,250);
   return () => {
-    closed = true; cancelScore(); clearInterval(timer); clearTimeout(retryHandle); clearConfirmation(); events.abort(); renderer?.destroy(); service?.close();
+    closed = true; profileDialog?.close(); cancelScore(); clearInterval(timer); clearTimeout(retryHandle); clearConfirmation(); events.abort(); renderer?.destroy(); service?.close();
     root.classList.remove('online-screen');
   };
 }

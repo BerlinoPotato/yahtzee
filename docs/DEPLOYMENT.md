@@ -17,6 +17,7 @@ Install Node 24 and Java 21, then run the following in the repository root. Star
 
 ~~~sh
 npm ci
+npm ci --prefix server
 npm run build:sdk
 npm run emulators
 npm run site:local
@@ -100,3 +101,8 @@ Send the player the site's `#solo` link. They sign in with the approved Google a
 ### Google sign-in from LINE
 
 Use the external-browser link (site URL followed by `?openExternalBrowser=1#solo`) when sharing solo sign-in in LINE. A signed-out LINE user can open the same route in their default browser before starting Google authentication. If the link stays inside LINE, use its menu to open the game in the browser. Private game invitations continue to work inside LINE. An approved account can sign in independently on multiple devices and open its same solo room. Sound, dice size and browser sign-in sessions are local to each device.
+
+
+## Game profiles
+
+Physical profiles use the generated Firebase database rules. Publish the matching rules from this release to enable game hosts to edit the roster and each private player to edit their own picture. Online and Solo profiles require Render to deploy the matching server. The online session advertises support after deployment, enabling **Player profiles** in the player Scores menu and the admin view. Existing rooms are supported. The editor crops and resizes uploads to a 96-pixel square JPEG and saves it with the room.

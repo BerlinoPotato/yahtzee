@@ -23,7 +23,7 @@ const site = createServer(async (request, response) => {
 });
 await new Promise(resolve => site.listen(0, '127.0.0.1', resolve));
 
-async function open(width, motion, noWebGL = false) {
+async function open(width, motion, noWebGL = false, rail = false) {
   const context = await browser.newContext({ viewport: { width, height: 760 }, hasTouch: true, reducedMotion: motion });
   const page = await context.newPage();
   if (noWebGL) {
@@ -35,7 +35,8 @@ async function open(width, motion, noWebGL = false) {
     });
   }
   await page.goto('http://127.0.0.1:' + site.address().port + '/');
-  await page.evaluate(async () => {
+  await page.evaluate(async rail => {
+    if (rail) document.querySelector('#desk').setAttribute('data-player-rail', '');
     const { mountDiceTable } = await import('./dice-table.js');
     window.actions = [];
     window.readyFaces = [];
@@ -48,7 +49,7 @@ async function open(width, motion, noWebGL = false) {
           target => Number(target.dataset.diceRenderedFace)));
       },
     });
-  });
+  }, rail);
   return page;
 }
 
@@ -82,6 +83,58 @@ async function openSettings(page) {
 }
 
 try {
+  for (const width of [360, 390, 1262]) {
+    const page = await open(width, 'no-preference', false, true);
+    await display(page, base);
+    const tray = page.locator('[data-dice-scene="webgl"]');
+    await tray.waitFor();
+    assert.ok(await tray.locator('canvas').isVisible(), 'player rail shows its live WebGL canvas');
+    assert.equal(await dice(page).first().locator('.dice-fallback-face').isVisible(), false);
+    const sizes = [];
+    for (const size of ['M', 'L', 'XL']) {
+      await openSettings(page);
+      await page.getByRole('button', {name:size, exact:true}).click();
+      await page.locator('.dice-settings summary').press('Enter');
+      const encoded = (await tray.screenshot()).toString('base64');
+      const faceWidth = await page.evaluate(async encoded => {
+        const pixels = await createImageBitmap(await (await fetch('data:image/png;base64,' + encoded)).blob());
+        const canvas = document.createElement('canvas');
+        canvas.width = pixels.width;
+        canvas.height = pixels.height;
+        const context = canvas.getContext('2d');
+        context.drawImage(pixels, 0, 0);
+        const {data} = context.getImageData(0, 0, pixels.width, pixels.height);
+        let min = pixels.width, max = -1;
+        for (let x = Math.ceil(pixels.width * .4); x < pixels.width * .6; x++) {
+          for (let y = 1; y < pixels.height - 1; y++) {
+            const i = (y * pixels.width + x) * 4;
+            if (data[i] > 200 && data[i+1] > 190 && data[i+2] > 155) {
+              min = Math.min(min, x);
+              max = Math.max(max, x);
+            }
+          }
+        }
+        return max - min + 1;
+      }, encoded);
+      sizes.push(faceWidth);
+    }
+    assert.ok(sizes[1] >= sizes[0] * 1.12 && sizes[2] >= sizes[1] * 1.12, JSON.stringify({width, sizes}));
+    assert.ok(sizes[2] >= (width > 720 ? 65 : 36), JSON.stringify({width, sizes}));
+    for (let i = 0; i < 5; i++) {
+      await dice(page).nth(i).tap();
+      assert.equal(await page.evaluate(() => window.actions.at(-1)), i);
+    }
+    const held = await dice(page).nth(1).boundingBox();
+    const before = await dice(page).nth(2).getAttribute('style');
+    await display(page, {...base, version:3, rollId:'rail-reroll', rollMs:1600, dice:[6,3,4,5,2]});
+    await tray.locator('[data-dice-rendered-phase="rolling"]').first().waitFor();
+    assert.notEqual(await dice(page).nth(2).getAttribute('style'), before, 'unheld die moves on the rail');
+    assert.deepEqual(await dice(page).nth(1).boundingBox(), held);
+    await page.locator('[data-dice-rolling="false"]').waitFor();
+    assert.deepEqual(await page.evaluate(() => window.readyFaces.at(-1)), [6,3,4,5,2]);
+    console.log('PASS visible player rail dice widths in CSS pixels', {width, sizes});
+    await page.close();
+  }
   for (const flat of [true, false]) {
     const page = await open(360, 'reduce', flat);
     await display(page, base);
@@ -199,7 +252,7 @@ try {
   });
   assert.deepEqual(crowded, [], 'all five rendered dice have separate silhouettes throughout the throw');
   await spacing.close();
-  const flat = await open(360, 'reduce', true);
+  const flat = await open(360, 'reduce', true, true);
   await display(flat, base);
   await flat.locator('[data-dice-scene="flat"]').waitFor();
   assert.equal(await dice(flat).count(), 5);

@@ -39,7 +39,7 @@ try {
     const playerUrl = await page.evaluate(()=>window.copied);
     const player = await ctx.newPage();
     await player.goto(playerUrl);
-    await player.locator('[name=displayName]').waitFor();
+    await player.locator(mode === 'physical' ? '.profile-editor' : '[name=displayName]').waitFor();
     const viewer = await ctx.newPage();
     await viewer.goto(publicUrl);
     await viewer.locator('button['+attribute+'="copy-main"]').click();

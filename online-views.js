@@ -1,3 +1,4 @@
+import {avatarMarkup} from './profile.js';
 import { CATEGORIES, choiceCells, escape as e, gameLengthField, linkActions, masthead, modeMenu, optionLabel, personalReview, scorecard, standings } from './views.js';
 import {resultActions, soloScorecard} from './views.js';
 import { scoreOptions, scoresForRound, gameTotals } from './js/dice-scoring.mjs';
@@ -117,7 +118,7 @@ function management(s) {
   const rows = order.map((id, i) => {
     const player = slotOf(game,id);
     return '<li><div><span class="rank">' + (i+1) + '</span><strong>' + e(display(player)) +
-      '</strong>' + (!player?.name ? '<span class="note"> · Needs a name</span>' : '') + '</div><div class="controls">' +
+      '</strong>' + avatarMarkup(player) + (!player?.name ? '<span class="note"> · Needs a name</span>' : '') + '</div><div class="controls">' +
       (setup && i > 0 ? button('Move up','up',{id,disabled:blocked}) : '') +
       (setup && i < order.length-1 ? button('Move down','down',{id,disabled:blocked}) : '') +
       (s.links[id] ? linkActions(button,'player',{id,disabled:blocked}) : '') +
@@ -128,7 +129,7 @@ function management(s) {
       inputName('playerName','Player name (optional)',s.form.playerName,false) + submit('Add player',blocked || game.players.length >= 20) + '</form>' : '') +
     '<p class="note">Share player invitations privately. Admin and MAIN links require an approved Google account. Replacing a player invitation revokes the old link.</p>' +
     '<div class="controls"><a class="button" href="#online/main/' + e(game.id) + '">View MAIN</a>' + linkActions(button,'main') +
-    linkActions(button,'admin') + '</div></section>' + (s.role === 'admin' ? resultActions(button) : '') +
+    linkActions(button,'admin') + (s.profiles && game.players.length ? button('Player profiles','profiles') : '') + '</div></section>' + (s.role === 'admin' ? resultActions(button) : '') +
     (setup ? '<section class="panel"><h2>Turn settings</h2><form data-online-form="settings">' +
       timerFields(s.form) + submit('Save settings',blocked) + '</form></section><div class="online-start">' +
       button('Start game','start',{primary:true,disabled:blocked || game.players.length < 2 || game.players.some(p=>!p.name)}) + '</div>' :
@@ -140,7 +141,7 @@ function compactScores(game) {
   const progress = p => game.ruleset === 'column13' ? scoresForRound(game,p.scores).length + '/13 categories' :
     p.scores.length + '/' + game.max_rounds + ' scored';
   return '<ul class="online-runners" aria-label="Player scores">' + game.players.map(p =>
-    '<li' + (p.id === game.turn?.slot ? ' class="at-table"' : '') + '><span>' + e(display(p)) + (p.robot ? ' &middot; Robot' : '') + '</span><strong>' + gameTotals(game,p.scores).grand +
+    '<li' + (p.id === game.turn?.slot ? ' class="at-table"' : '') + '><span>' + avatarMarkup(p) + e(display(p)) + (p.robot ? ' &middot; Robot' : '') + '</span><strong>' + gameTotals(game,p.scores).grand +
     '</strong><small>' + progress(p) + '</small></li>').join('') + '</ul>';
 }
 export function confirmationDice(event, events, now) {
@@ -200,10 +201,11 @@ function table(s) {
   const own = slotOf(game,s.slot);
   const railScores = playerView ? '<details class="rail-scores"><summary>Scores</summary><div>' +
     (game.solo ? compactScores(game) : '<p>Your score &middot; ' + gameTotals(game,own?.scores || []).grand + '</p>') +
-    (next ? '<p>Next &middot; ' + e(display(next)) + '</p>' : '') + lastConfirmation(game) + recentScores(game) + '</div></details>' : '';
+    (next ? '<p>Next &middot; ' + e(display(next)) + '</p>' : '') + (game.solo ? proposed(game,turn) : '') + lastConfirmation(game) + recentScores(game) +
+    (s.profiles ? button('Player profiles','profiles') : '') + '</div></details>' : '';
   return '<section class="online-turn"' + (playerView ? ' data-player-rail' : '') + '><div class="online-hud"><div><p>Round ' + game.round + ' of ' + game.max_rounds +
     (game.ruleset === 'column13' ? ' · Turn ' + Number(turn.ordinal) + ' of 13' : '') + '</p><h2>' +
-    e(label) + '</h2><p>' + (controls.active ? e(display(active)) + ' · ' : '') + (next ? 'Next · ' + e(display(next)) : 'Final turn') +
+    avatarMarkup(active) + e(label) + '</h2><p>' + (controls.active ? e(display(active)) + ' · ' : '') + (next ? 'Next · ' + e(display(next)) : 'Final turn') +
     '</p></div><div class="online-clock"><time data-online-clock>' + timerText(turn.deadlineAt,s.now) + '</time>' +
     '<small data-clock-label>Turn time</small></div>' + railScores + '</div><progress data-clock-progress' + (turn.deadlineAt ? '' : ' hidden') + ' max="1" value="1" aria-label="Time remaining"></progress>' +
     '<div data-online-table></div></section>' + (playerView ? '' :
@@ -248,11 +250,12 @@ export function renderOnline(s) {
   if (game.status === 'setup') {
     return head + (admin ? management(s) : '<section class="panel"><h2>Waiting for the host</h2>' + (play ? '' : compactScores(game)) +
       (play ? '<form data-online-form="name">' + inputName('displayName','Display name',s.form.displayName ?? slotOf(game,s.slot)?.name) +
-      submit('Save name',s.busy || !s.online) + '</form>' : linkActions(button,'main')) + '</section>');
+      submit('Save name',s.busy || !s.online) + '</form>' + (s.profiles ? button('Player profiles','profiles') : '') : linkActions(button,'main')) + '</section>');
   }
   return head + (game.status === 'playing' && game.turn ? table(s) : '') +
     (game.status === 'finished' && s.hadTable ? '<div data-online-table></div>' : '') +
     (play && game.status === 'playing' ? '' : lastConfirmation(game) + recentScores(game)) + (admin ? management(s) : '') +
     (!admin && !play ? '<div class="controls online-share">' + linkActions(button,'main') + '</div>' : '') + history(s) +
+    (play && game.status === 'finished' && s.profiles ? button('Player profiles','profiles') : '') +
     (s.route.solo ? '<a class="button" href="#solo">Start another game</a>' : '');
 }

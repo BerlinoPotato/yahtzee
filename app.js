@@ -2,6 +2,7 @@ import { scoreOptions, scoresForRound } from './js/dice-scoring.mjs';
 import { FirebaseGame, createFirebaseClient, clearPhysicalInvites, listPhysicalGames, deletePhysicalGame } from './firebase-provider.js';
 import { clearOnlineInvites, listOnlineGames, deleteOnlineGame } from './online-provider.js';
 import {deliverResult} from './result-export.js';
+import {profileChanges} from './profile.js';
 import { adminAccess, soloAccess, getAdminUser } from './admin-auth.js';
 import * as config from './config.js';
 import { startScoreCountdown, deliverLink, gameLibrary, requiresAdmin, readRoute, reconcileScore, scoreRequest } from './client-state.js';
@@ -36,15 +37,28 @@ function draw() {
   const focused = document.activeElement;
   const controls = 'input,select,button,a';
   const identity = el => [el.tagName, el.name, el.dataset.category, el.dataset.action,
-    el.dataset.id, el.getAttribute('href'), el.form?.dataset.action].join('|');
+    el.dataset.id, el.getAttribute('href'), el.form?.dataset.action, el.form?.dataset.profileSlot].join('|');
   const focusKey = app.contains(focused) && focused.matches(controls) ? identity(focused) : null;
   const selection = focusKey && focused.tagName === 'INPUT' ? focused.selectionStart : null;
   const end = selection === null ? null : focused.selectionEnd;
   const scroll = [...app.querySelectorAll('.score-scroll,.view-tabs')].map(el => el.scrollLeft);
   const previousColumn = scorecardColumn(app);
   const reviewOpen = app.querySelector('[data-score-review]')?.open;
+  const profilesOpen = app.querySelector('.profile-editor')?.open;
+  const profileDrafts = [...app.querySelectorAll('form[data-profile-slot]')];
   app.innerHTML = html;
   lastHTML = html;
+  const editor = app.querySelector('.profile-editor');
+  if (editor && profilesOpen !== undefined) editor.open = profilesOpen;
+  for (const draft of profileDrafts) {
+    const replacement = editor?.querySelector('[data-profile-slot="' + draft.dataset.profileSlot + '"]');
+    if (!replacement) continue;
+    const fields = draft.elements;
+    if (fields.profileName.value !== fields.profileName.defaultValue)
+      replacement.elements.profileName.value = fields.profileName.value;
+    if (fields.profilePicture.files.length) replacement.elements.profilePicture.replaceWith(fields.profilePicture);
+    if (fields.removePicture?.checked && replacement.elements.removePicture) replacement.elements.removePicture.checked = true;
+  }
   if (focusKey) {
     const replacement = [...app.querySelectorAll(controls)].find(el => identity(el) === focusKey);
     replacement?.focus({ preventScroll: true });
@@ -157,7 +171,7 @@ function openRoute() {
   current = {
     hash: location.hash, uid, route, provider: new FirebaseGame(route), onlineEnabled:Boolean(config.ONLINE_ENDPOINT), data: null,
     links: {}, tab: 'main', scope: 'all', draft: emptyDraft(),
-    form: { gameName: '', rounds: '13', playerName: '', displayName: '' },
+    form: { gameName: '', rounds: '13', playerName: '' },
     busy: false, denied: false, connection: route.kind === 'home' ? 'Local' : 'Connecting',
     notice: '', readVersion: 0, shareVersion: 0, copyLink: null, reading: false, resumeRequested: false, pendingScore: null
   };
@@ -177,10 +191,11 @@ function updateLinks(state) {
 
 function acceptData(state, data) {
   const old = state.data;
-  cancelPhysical(state);
+  if (state.countdown && (!old || old.game.round !== data.game.round || old.game.status !== data.game.status ||
+      old.game.ordinal !== data.game.ordinal || old.game.activeSlot !== data.game.activeSlot ||
+      JSON.stringify(old.player?.scores) !== JSON.stringify(data.player?.scores))) cancelPhysical(state);
   state.data = data;
   if (state.route.kind === 'play') {
-    if (!old || state.form.displayName === old.player.name) state.form.displayName = data.player.name;
     if (old?.game.round !== data.game.round || old?.game.status !== data.game.status ||
         (data.game.ruleset === 'column13' ? old?.game.ordinal !== data.game.ordinal || old?.game.activeSlot !== data.game.activeSlot : data.player.scores.some(s => s.round === data.game.round))) state.draft = emptyDraft();
     if (state.pendingScore) {
@@ -271,9 +286,9 @@ async function refresh(state, force = false) {
   }
 }
 
-const allowedForms = { home: ['create'], admin: ['add', 'advance', 'rotate'], play: ['name', 'score'] };
+const allowedForms = { home: ['create'], admin: ['add', 'advance', 'rotate', 'profile'], play: ['score', 'profile'] };
 
-async function change(action, playerId) {
+async function change(action, playerId, profileForm) {
   const state = current;
   const { kind, id } = state.route;
   if (state.busy || state.denied || !allowedForms[kind]?.includes(action)) return;
@@ -289,10 +304,15 @@ async function change(action, playerId) {
       case 'add':
         body = { id, name: form.playerName.trim() };
         break;
-      case 'name':
-        body = { name: form.displayName.trim() };
-        if (!body.name) throw new Error('Enter your display name.');
+      case 'profile': {
+        const player = kind === 'play' ? state.data.player : state.data.players.find(item => item.id === playerId);
+        if (player?.id !== playerId) return;
+        state.busy = true;
+        try { body = await profileChanges(profileForm, player); }
+        finally { state.busy = false; }
+        if (!isCurrent(state) || state.denied) return;
         break;
+      }
       case 'advance':
         body = { id, round: state.data.game.round, status: state.data.game.status };
         break;
@@ -313,6 +333,7 @@ async function change(action, playerId) {
       }
     }
   } catch (error) {
+    if (!isCurrent(state)) return;
     state.notice = error.message;
     draw();
     return;
@@ -337,9 +358,9 @@ async function change(action, playerId) {
       state.notice = 'Player added. Share their private link.';
     }
     if (action === 'rotate') { updateLinks(state); state.notice = 'Private link replaced. Share the new player link.'; }
-    if (action === 'name') {
-      if (form.displayName.trim() === body.name) form.displayName = body.name;
-      state.notice = 'Display name saved.';
+    if (action === 'profile') {
+      app.querySelector('[data-profile-slot="' + body.slot + '"]')?.reset();
+      state.notice = 'Profile saved.';
     }
   } catch (error) {
     const uncertain = !error.status || error.status >= 500;
@@ -447,6 +468,10 @@ app.addEventListener('compositionend', event => { composing = false; trackInput(
 app.addEventListener('submit', event => {
   if (!current || current.gated || current.route.mode === 'online') return;
   event.preventDefault();
+  if (event.target.hasAttribute('data-profile-slot')) {
+    change('profile', event.target.dataset.profileSlot, event.target);
+    return;
+  }
   change(event.target.dataset.action);
 });
 app.addEventListener('click', event => {

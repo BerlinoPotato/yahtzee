@@ -3,7 +3,6 @@ import { timingSafeEqual } from 'node:crypto';
 import { GameError, validGameId } from './turn-engine.mjs';
 import manifest from './package.json' with { type:'json' };
 
-const maxBody = 8192;
 const minute = 60000;
 
 function userLimit() {
@@ -21,7 +20,7 @@ function userLimit() {
   };
 }
 
-async function readJson(request) {
+async function readJson(request, maxBody) {
   if (!/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? '')) {
     throw new GameError(415, 'Expected JSON.');
   }
@@ -91,7 +90,7 @@ export function onlineServer({ store, verifyIdToken, allowedOrigins, retentionSe
         throw new GameError(401, 'A valid Firebase login is required.');
       }
       consume(claims.uid);
-      const body = await readJson(request);
+      const body = await readJson(request, route === '/online/actions' ? 20 * 1024 : 8192);
       const {admin, solo} = await store.access(claims);
       if (route === '/online/list' || route === '/online/delete') {
         if (!admin) throw new GameError(403, 'Administrator access is required.');

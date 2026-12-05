@@ -22,7 +22,7 @@ function playerRecord(id, raw) {
       if (record) scores.push({ ...record, round: Number(round), ordinal: Number(ordinal) });
     }
   }
-  return { id, name: raw.name, scores };
+  return { id, name: raw.name, ...(raw.avatar ? {avatar: raw.avatar} : {}), scores };
 }
 
 export function gameData(id, raw) {

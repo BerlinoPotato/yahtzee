@@ -21,6 +21,8 @@ test('RTDB numeric arrays and sparse score objects produce the same ordered roun
   assert.deepEqual(data.players.map(p => p.id), ['0', '1']);
   assert.deepEqual(data.players[0].scores, [{ round: 1, ...first }, {round: 8, ...missed}]);
   assert.deepEqual(data.players[1].scores, []);
+  const avatar = 'data:image/jpeg;base64,/9j/2Q==';
+  assert.equal(playerData('room', meta, '0', {...player, avatar}).player.avatar, avatar);
   const array = [];
   array[1] = first;
   array[8] = missed;

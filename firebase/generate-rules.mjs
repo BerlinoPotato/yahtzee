@@ -138,11 +138,14 @@ const previousSlotExists = any(
   ))
 );
 const rosterIssuance = all(
-  '!data.exists()', admin, previousSlotExists,
+  '!data.exists()', admin, previousSlotExists, oldGameSetup,
+  meta(nextNameGame, 'status') + " === 'setup'",
   exists(owner(nameRoot))
 );
-const playerNaming = all(
-  'data.exists()', value(owner('root')) + ' === auth.uid', named('newData')
+const profileAccess = all(
+  exists(previousPlayer), exists(owner('root')),
+  value(owner(nameRoot)) + ' === ' + value(owner('root')),
+  any(admin, value(owner('root')) + ' === auth.uid')
 );
 
 const oldScores = childLiteral(previousPlayer, 'scores');
@@ -253,9 +256,14 @@ const rules = {
           '.read': all(idValid, slotValid, joined, '$slot === ' + mySlot),
           '.validate': all(noPriority, slotValid, required('name')),
           name: {
-            '.write': all(signedIn, idValid, slotValid, 'newData.exists()', oldGameSetup,
-              meta(nextNameGame, 'status') + " === 'setup'", any(rosterIssuance, playerNaming)),
+            '.write': all(signedIn, idValid, slotValid, 'newData.exists()',
+              any(rosterIssuance, all(profileAccess, named('newData')))),
             '.validate': all(noPriority, boundedName('newData'), any("newData.val() === ''", named('newData')))
+          },
+          avatar: {
+            '.write': all(signedIn, idValid, slotValid, profileAccess),
+            '.validate': all(noPriority, 'newData.isString()', 'newData.val().length <= 16384',
+              matches('newData.val()', '/^data:image\\/jpeg;base64,\\/9j\\/[A-Za-z0-9+\\/]*={0,2}$/'))
           },
           cards: {
             '.validate': noPriority,

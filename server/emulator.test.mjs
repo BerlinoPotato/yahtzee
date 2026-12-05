@@ -8,7 +8,7 @@ import { adminIdentity, database } from '../tests/live.mjs';
 import { transition } from './turn-engine.mjs';
 
 const local = 'http://127.0.0.1';
-const api = local + ':8790';
+const api = local + ':' + Number(process.env.YAHTZEE_TEST_ONLINE_PORT ?? 8790);
 const project = 'demo-yahtzee';
 const namespace = project + '-default-rtdb';
 const front = local + ':4174';
@@ -75,6 +75,13 @@ test('trusted HTTP requests enforce Firebase roles and settle concurrent receipt
   assert.equal((await move(host, 'add', { playerUid: second.uid, name: 'Second' })).slot, '1');
   await move(host, 'start');
   assert.equal(state.turn.id, '1:1:0');
+  assert.equal((await post('actions', first, command('profile', {slot:'1', name:'Forbidden'}))).status, 403);
+  const turnBeforeProfile = structuredClone(state.turn);
+  await move(second, 'profile', {slot:'1', name:'New second name'});
+  assert.deepEqual(state.turn, turnBeforeProfile);
+  const reconnected = success(await post('session', first, {gameId}));
+  assert.equal(reconnected.profiles, true);
+  assert.equal(reconnected.public.players[1].name, 'New second name');
   assert.equal((await post('actions', second, command('roll'))).status, 403);
   const roll = command('roll', { dice: [6, 6, 6, 6, 6] });
   const replies = await Promise.all([post('actions', first, roll), post('actions', first, roll)]);

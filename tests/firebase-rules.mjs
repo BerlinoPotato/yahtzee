@@ -132,7 +132,7 @@ test('approved admins can create and share games but cannot backdate creation', 
   denied(await database(game.path + '/meta', host, 'DELETE'));
 });
 
-test('only admins can issue contiguous slots and only their current owners can finish naming', async () => {
+test('admins issue contiguous slots and share profile editing with each current owner', async () => {
   const [host, first, second, third] = await Promise.all([admin(), identity(), identity(), identity()]);
   const game = gameFixture();
   await seedLegacyRoom(game.id,host.uid,game.meta);
@@ -146,7 +146,7 @@ test('only admins can issue contiguous slots and only their current owners can f
   denied(await advance(host, game, 'playing', 1));
   denied(await issue(host, game, '1', third, 'Overwritten'));
   denied(await issue(host, game, '20', third, 'Outside roster'));
-  denied(await database(game.path + '/players/1/name', host, 'PUT', 'Forced'));
+  allowed(await database(game.path + '/players/1/name', host, 'PUT', 'Host choice'));
   denied(await database(game.path + '/players/1/name', first, 'PUT', 'Forced'));
   denied(await database(game.path + '/players/1/name', second, 'PUT', '   '));
   denied(await database(game.path + '/players/1/name', second, 'PUT', '\t \n\r'));
@@ -154,9 +154,22 @@ test('only admins can issue contiguous slots and only their current owners can f
   denied(await advance(first, game, 'playing', 1));
   allowed(await advance(host, game, 'playing', 1));
   denied(await issue(host, game, '2', third, 'Late'));
-  denied(await database(game.path + '/players/1/name', second, 'PUT', 'Changed'));
+  allowed(await database(game.path + '/players/1/name', second, 'PUT', 'Changed'));
+  const avatarPath = game.path + '/players/1/avatar';
+  const avatar = 'data:image/jpeg;base64,/9j/2Q==';
+  allowed(await database(avatarPath, second, 'PUT', avatar));
+  denied(await database(avatarPath, first, 'DELETE'));
+  denied(await database(avatarPath, third, 'PUT', avatar));
+  denied(await database(avatarPath, second, 'PUT', 'https://example.test/picture.jpg'));
+  denied(await database(game.path + '/players/1', second, 'PATCH', {
+    name:'Partial change', avatar:'data:image/svg+xml;base64,AAAA'
+  }));
+  assert.equal(allowed(await database(avatarPath, second)), avatar);
+  denied(await database(avatarPath, second, 'PUT', 'data:image/jpeg;base64,/9j/' + 'A'.repeat(16384)));
+  allowed(await database(avatarPath, host, 'DELETE'));
+  denied(await database(game.path + '/players/2/avatar', host, 'PUT', avatar));
   const snapshot = allowed(await database(game.path,host));
-  assert.deepEqual(snapshot.players.map(player => player.name), ['First', '<b>Second</b>']);
+  assert.deepEqual(snapshot.players.map(player => player.name), ['First', 'Changed']);
 });
 
 test('rotation revokes lookup and writes immediately while preserving the roster', async () => {
@@ -180,6 +193,7 @@ test('rotation revokes lookup and writes immediately while preserving the roster
   denied(await database(game.path, first));
   denied(await database(game.path + '/meta', first));
   denied(await confirm(first, game, '0', 1, 0, 5));
+  denied(await database(game.path + '/players/0/name', first, 'PUT', 'Old link'));
   assert.deepEqual(allowed(await database('links/' + replacement.uid, replacement)), { game: game.id, slot: '0' });
   assert.equal(allowed(await database('owners/' + game.id + '/0', host)), replacement.uid);
   assert.equal(allowed(await database('owners/' + game.id + '/0', replacement)), replacement.uid);

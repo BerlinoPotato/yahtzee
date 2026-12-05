@@ -1,4 +1,6 @@
+import {escape} from './js/html.js';
 import {scoreOptions, scoreTotals as totals, scoresForRound, gameTotals} from './js/dice-scoring.mjs';
+import {avatarMarkup, profileEditor} from './profile.js';
 
 export const CATEGORIES = [
   { label: 'Ones', dice: [1], rule: 'Sum of ones', max: 5 },
@@ -17,13 +19,9 @@ export const CATEGORIES = [
 ];
 
 const PIPS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
-const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const nameList = new Intl.ListFormat('en');
 const emptyCell = '<td class="empty">–</td>';
 
-function escape(value) {
-  return String(value ?? '').replace(/[&<>"']/g, character => ENTITIES[character]);
-}
 
 function dice(faces, decorative = false) {
   const pips = faces.map(face => {
@@ -193,7 +191,7 @@ function showAdmin(model, game, players) {
   const roster = players.map((player, index) => {
     const status = setup ? player.name ? 'Ready' : 'Needs a name' :
       column ? completed(player) + '/13 categories' : completed(player) ? 'Confirmed' : 'Pending';
-    return '<li><div><strong>' + escape(playerName(player, index)) + '</strong><span class="note player-status">' +
+    return '<li><div><strong>' + avatarMarkup(player) + escape(playerName(player, index)) + '</strong><span class="note player-status">' +
       status + '</span></div><div class="controls">' +
       (model.links[player.id] ? linkActions(button, 'player', { id: player.id, disabled: model.busy }) : '') +
       button('Generate new link', 'rotate', { id: player.id, disabled: model.busy }) + '</div></li>';
@@ -209,7 +207,7 @@ function showAdmin(model, game, players) {
     (setup ? '<form class="add-form" data-action="add"><label>Player name <span class="note">(optional)</span>' +
       '<input name="playerName" maxlength="60" value="' + escape(model.form.playerName) + '"></label>' +
       '<button class="primary" type="submit"' + (model.busy ? ' disabled' : '') + '>Add player</button></form>' : '') +
-    '</section><section class="panel"><h2>Game links</h2><p class="note">Admin and MAIN links require an approved Google account.</p><div class="controls">' +
+    profileEditor(players) + '</section><section class="panel"><h2>Game links</h2><p class="note">Admin and MAIN links require an approved Google account.</p><div class="controls">' +
     '<a class="button" href="' + mainLink(game.id) + '">View MAIN</a>' +
     linkActions(button, 'main') + linkActions(button, 'admin') + '</div></section>' + resultActions(button);
 }
@@ -302,7 +300,7 @@ export function soloScorecard(game, human, round, navigation, currentCell) {
     return {player, entries, total:totals(entries),
       running:gameTotals(game,player.scores.filter(score => score.round <= round)).grand};
   });
-  const headings = columns.map(({player}) => '<th scope="col">' + escape(playerName(player)) +
+  const headings = columns.map(({player}) => '<th scope="col">' + avatarMarkup(player) + escape(playerName(player)) +
     '<small>' + (player.id === human.id ? 'You' : 'Robot') + '</small></th>').join('');
   const rows = CATEGORIES.map((rules,category) => '<tr>' + categoryHeading(rules) +
     columns.map(({player,entries}) => scoringCell(entries.find(entry => entry.category === category),
@@ -379,7 +377,7 @@ function scorecard(game, player, model, editable = false) {
   const table = scrollTable('Round scorecard', markup, 'category-table');
   const canSubmit = !model.busy && (model.pendingScore || (model.draft.category !== '' && model.draft.value !== ''));
   const submitLabel = model.pendingScore ? 'Check saved score' : column ? 'Confirm category' : 'Confirm &amp; lock round ' + game.round;
-  const summary = model.tableOnly ? '' : '<section class="hero score-hero"><div class="hero-top"><h2>' + escape(playerName(player)) + '</h2>' +
+  const summary = model.tableOnly ? '' : '<section class="hero score-hero"><div class="hero-top"><h2>' + avatarMarkup(player) + escape(playerName(player)) + '</h2>' +
     '<span class="pill">' + escape(roundLabel(game)) + '</span></div>' + scoreOutput(game, total.grand) +
     '<div class="hero-meta">' + (column ? '<span>Round ' + game.round + ' · ' + completed + '/13 categories</span>' +
       (editable && game.status === 'playing' && game.ordinal ? '<span>Turn ' + game.ordinal + ' of 13</span>' : '') : '') +
@@ -414,7 +412,7 @@ function standings(game, players) {
     const state = game.status === 'setup' ? player.name ? 'Ready' : 'Needs a name' :
       game.status === 'finished' ? 'Finished' : column ? current + '/13 categories' : current ? 'Confirmed' : 'Pending';
     return '<tr><th scope="row"><span class="rank" aria-label="Rank ' + rank + '">' + rank + '</span>' +
-      escape(name) + '</th><td class="total">' + total.grand + '</td><td>' + state + '</td>' +
+      avatarMarkup(player) + escape(name) + '</th><td class="total">' + total.grand + '</td><td>' + state + '</td>' +
       rounds.map(round => {
         const entries = player.scores.filter(score => score.round === round);
         return entries.length ? '<td class="locked">' + (column ? totals(entries).grand : escape(entries[0].value)) + '</td>' : emptyCell;
@@ -447,11 +445,8 @@ function showMain(model, game, players) {
 }
 
 function showPlay(model, game, player) {
-  const setup = game.status === 'setup' ? '<section class="panel"><h2>Set your display name</h2><form data-action="name" class="add-form">' +
-    '<label>Display name<input name="displayName" maxlength="60" required value="' + escape(model.form.displayName ?? player.name) +
-    '"></label><button type="submit" class="primary"' + (model.busy ? ' disabled' : '') + '>Save name</button></form>' +
-    '<p class="note">You can change your display name until the game starts.</p></section>' : '';
-  return masthead(game.name, 'Player scorecard') + feedback(model) + setup + personalReview(game,player,scorecard(game, player, model, true));
+  return masthead(game.name, 'Player scorecard') + feedback(model) + profileEditor([player]) +
+    personalReview(game,player,scorecard(game, player, model, true));
 }
 
 export function render(model) {

@@ -222,6 +222,14 @@ export class FirebaseGame {
     }
     return isolated(user, async ({db}) => {
       if (action === 'advance') return set(ref(db, gamePath + '/meta'), advanceMeta(data.game));
+      if (action === 'profile') {
+        const targetSlot = slot ?? body.slot;
+        if (!/^(?:[0-9]|1[0-9])$/.test(targetSlot) || targetSlot !== body.slot) throw denial();
+        const changes = {};
+        if (body.name !== undefined) changes.name = body.name;
+        if (body.avatar !== undefined) changes.avatar = body.avatar;
+        return update(ref(db, gamePath + '/players/' + targetSlot), changes);
+      }
       const playerPath = gamePath + '/players/' + slot;
       if (action === 'name') return set(ref(db, playerPath + '/name'), body.name);
       if (action === 'score') {

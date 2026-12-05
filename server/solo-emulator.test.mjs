@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import test from 'node:test';
+import jpeg from 'jpeg-js';
 import { deleteApp, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getDatabase } from 'firebase-admin/database';
@@ -108,4 +109,27 @@ test('Google solo approval controls creation and live room access while an invit
   assert.equal((await post(invite,'session',first)).status,403);
   assert.equal((await post(invite,'actions',room())).status,403);
   assert.equal((await post(invite,'list',{})).status,403);
+  const access = (await post(invite, 'session', {gameId:invited.gameId})).body;
+  assert.equal(access.profiles, true);
+  const photo = jpeg.encode({width:1, height:1, data:Buffer.from([255, 0, 0, 255]),
+    comments:['private metadata '.repeat(420)]}).data;
+  const avatar = 'data:image/jpeg;base64,' + photo.toString('base64');
+  assert.ok(avatar.length > 8192 && avatar.length < 16384);
+  const edit = {action:'profile', gameId:invited.gameId, version:access.public.version, requestId:id(),
+    slot:'1', name:'Robot profile', avatar};
+  assert.equal((await post(other, 'actions', edit)).status,403);
+  const changed = await post(invite, 'actions', edit);
+  assert.equal(changed.status, 200, changed.body.error);
+  const robot = changed.body.public.players[1];
+  assert.equal(robot.name, 'Robot profile');
+  assert.notEqual(robot.avatar, avatar);
+  assert.equal(jpeg.decode(Buffer.from(robot.avatar.split(',')[1], 'base64')).comments, undefined);
+  const saved = (await db.ref('onlineGames/' + invited.gameId).get()).val();
+  assert.doesNotMatch(JSON.stringify([saved.public.events, saved.receipts]), /data:image/);
+  assert.deepEqual(Object.keys((await post(host, 'list', {})).body.find(row => row.id === invited.gameId)).sort(),
+    ['createdAt', 'id', 'name']);
+  assert.equal((await post(invite, 'actions', edit)).body.public.version, changed.body.public.version);
+  const cleared = await post(invite, 'actions', {...edit, version:changed.body.public.version, requestId:id(), avatar:null});
+  assert.equal(cleared.status, 200, cleared.body.error);
+  assert.equal(cleared.body.public.players[1].avatar, undefined);
 });

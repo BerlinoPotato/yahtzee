@@ -17,6 +17,18 @@ function humanScore(record, category, now) {
   return human(record, 'confirm', now + 900);
 }
 
+test('signed-in and invited solo humans can edit their robot profiles', () => {
+  const invited = transition(null, 'admin', create({playerUid:'visitor'}), at(), true).record;
+  for (const [room, uid, approved] of [[start(), 'sam', true], [invited, 'visitor', false]]) {
+    const cmd = request('profile', {slot:'1', name:'Pocket', version:room.public.version});
+    const {record} = transition(room, uid, cmd, at(), false, approved);
+    assert.equal(record.public.players[1].name, 'Pocket');
+    assert.equal(record.public.players[1].robot, true);
+    assert.equal(room.public.players[1].name, 'Pip');
+    assert.throws(() => transition(room, 'other', cmd, at(), false, true), status(403));
+  }
+});
+
 test('solo creation binds one human, starts each supported robot roster and can be replayed', () => {
   for (const count of [1, 2, 3]) {
     const cmd = create({ robotCount: count });

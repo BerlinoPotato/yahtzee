@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## 3D rail and game profiles
+
+December 5, 23:03 Bangkok. Next checkpoint by 23:33. The owner selected game-scoped profiles. Verify role-specific picture and name updates and restore visible 3D faces and roll animation in the compact player rail. Desktop WebGL die widths measured 41/54/69px at M/L/XL, and 27/35/46px on the two phone viewports. Bundled Chromium verified movement, holds and settlement. With the updated local API and rules, independent sessions verified robot rename and avatar upload/removal, live propagation, reload, and Physical host/player scope. Unit suite 130/130, server emulator suite 7/7, Physical rules/model/views 30/30. Production Firebase CLI access to the intended database returned HTTP 403. Render health reported 0.6.0 before rollout. The Online editor appears only on a server that advertises profile support.
+
 ## Desktop right rail, 0.7.4
 
 The previous layout stopped at 720px. Active Online and Solo player tables now use the sticky right rail at desktop widths as well. Playwright verified a signed-in emulator game at 1262 x 1023, including the compact tray, one Roll button, concealed score badges, and holding across separate mobile and desktop sessions. A rendered table check passed at 320, 390 and 1262 pixels. All 18 affected view tests passed.

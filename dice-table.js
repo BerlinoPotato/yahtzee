@@ -14,7 +14,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
   root.className = 'dice-table';
   root.setAttribute('aria-label', 'Dice table');
   root.dataset.diceRolling = 'false';
-  const sizes = { M: 1, L: 1.22, XL: 1.45 };
+  const sizes = container.closest('[data-player-rail]') ? { M: 1, L: 1.3, XL: 1.68 } : { M: 1, L: 1.22, XL: 1.45 };
   const rollButton = (side, action, label) =>
     '<button class="primary dice-throw dice-throw-' + side + '" type="button" data-dice-action="' +
     action + '" aria-label="' + label + '"><span aria-hidden="true">&#x2684;</span>Roll<small class="rail-rolls"></small></button>';

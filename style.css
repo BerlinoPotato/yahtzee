@@ -307,3 +307,15 @@ summary { display: inline-list-item; min-height: 48px; padding-block: .55rem; cu
 #admin-catalog { max-width: 70rem; margin: -1rem auto 2rem; padding: 0 .75rem; }
 #admin-catalog .game-list strong { overflow-wrap: anywhere; }
 #admin-catalog [data-action="delete-game"]:enabled { color: #842c22; background: #f7e9e6; }
+
+.player-avatar { display:inline-block; width:2rem; height:2rem; border-radius:50%; vertical-align:middle; margin-inline-end:.45rem; object-fit:cover; }
+.profile-editor { margin:.75rem 0; }
+.profile-editor summary { cursor:pointer; font-weight:700; }
+.profile-editor form { display:grid; gap:.45rem; margin-top:.6rem; padding:.65rem 0; border-top:1px solid var(--line); }
+.profile-editor .remove-picture { display:flex; align-items:center; gap:.4rem; }
+.profile-editor .remove-picture input { width:auto; }
+.profile-editor form > button { justify-self:start; }
+.profiles-dialog { max-height:80dvh; overflow:auto; width:min(26rem,94vw); border:1px solid var(--line); border-radius:.8rem; color:var(--text); padding:1rem; }
+.profiles-dialog::backdrop { background:#112c2399; }
+.profiles-dialog .profile-editor > summary { display:none; }
+.profile-status { color:#67420d; }

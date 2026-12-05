@@ -99,6 +99,26 @@ try {
   await Promise.all([a.goto(p0.url.href), b.goto(p1.url.href), main.goto(site+'#main/'+columnId)]);
   await loginAdmin(main);
   await submit(admin,'advance').click();
+  await a.locator('.profile-editor summary').click();
+  assert.equal(await a.locator('[data-profile-slot]').count(),1);
+  assert.equal(await main.locator('[data-profile-slot]').count(),0);
+  const ownProfile = a.locator('[data-profile-slot="0"]');
+  const png = await a.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1]);
+  await ownProfile.locator('[name=profilePicture]').setInputFiles({
+    name:'player.png', mimeType:'image/png', buffer:Buffer.from(png,'base64')
+  });
+  await ownProfile.getByRole('button',{name:'Save profile'}).click();
+  await main.locator('.standings-table img.player-avatar').waitFor();
+  await a.reload();
+  await a.locator('.score-hero img.player-avatar').waitFor();
+  await admin.locator('.profile-editor summary').click();
+  const hostProfile = admin.locator('[data-profile-slot="0"]');
+  await hostProfile.locator('[name=profileName]').fill('Alice at table');
+  await hostProfile.locator('[name=removePicture]').check();
+  await hostProfile.getByRole('button',{name:'Save profile'}).click();
+  await a.getByRole('heading',{name:'Alice at table',exact:true}).waitFor();
+  await main.locator('.standings-table img.player-avatar').waitFor({state:'detached'});
+  console.log('PASS Physical profile image upload, propagation, reload, host rename and image removal in independent sessions.');
   await a.locator('input[data-category="8"]').fill('0');
   await submit(a,'score').click();
   await b.locator('input[data-category="0"]').fill('3');
@@ -133,8 +153,9 @@ try {
   await main.getByRole('heading', { name: 'This link is unavailable' }).waitFor();
   await Promise.all([a.goto(alice.url.href), b.goto(bob.url.href), main.goto(site + '#main/' + id)]);
   const name = '<b>Alice</b>';
-  await field(a, 'displayName').fill(name);
-  await submit(a, 'name').click();
+  await a.locator('.profile-editor summary').click();
+  await field(a, 'profileName').fill(name);
+  await a.getByRole('button', {name:'Save profile'}).click();
   await main.getByRole('button', { name, exact: false }).first().waitFor();
   await submit(admin, 'advance').click();
   const input = a.locator('input[data-category="0"]');
