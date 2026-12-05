@@ -1,6 +1,14 @@
 # Yahtzee Live status
 
+## Production release 0.4.0
+
+GitHub Pages [deployed the admin release](https://github.com/BerlinoPotato/yahtzee/actions/runs/47524484528) from commit `14b1fd4` on December 5. The project owner confirmed Google provider activation and publication of the rules and showed the private allowlist entry. Firebase's public configuration confirmed the Pages domain is authorized. Production rejected anonymous reads of a Physical room path, an Online room snapshot path, and the administrator list with HTTP 401.
+
+In a clean Chrome session, the live start, MAIN, and admin routes for both modes showed Google sign-in, and sign-in reached the Google account chooser. An invalid Physical player invitation reached its own unavailable-link screen without a Google prompt. Opening the live dashboard as the approved account still needs the owner's Google session. No production game was created or deleted during these checks. Production Online creation continues to require a trusted backend. The earlier preparation notes below describe the state before deployment.
+
 ## Google admin access and retention
+
+The verified source was published on [the 0.4.0 release branch](https://github.com/BerlinoPotato/yahtzee/tree/release/google-admin-0.4.0). Its snapshot uses a no-reply author address and preserves the existing public branch history. Neither nominated admin email nor its database key appears in the release tree. The superseded address already exists in historical public Git author metadata. The GitHub Pages workflow is available for cutover after the live Firebase allowlist, authorized hostname, and database rules are in place. Publishing the release branch did not change the website.
 
 Work began December 5 at 19:52 Bangkok; checkpoint due by 20:22. Version 0.4.0 is verified in the local preview. The owner approved shared Google administrator access and manual game deletion more than 72 hours after creation. Only valid player links bypass the admin sign-in screen. The replacement admin entry was saved and the earlier address removed in the emulator. Owner confirmed the Google provider is enabled in production. The existing CLI session returned HTTP 403 on project registration and could not read the production allowlist. The public Firebase configuration confirmed the Pages hostname was absent from authorized domains. Production permission rules, the live allowlist, domain approval and real Google sign-in still require cutover or verification.
 
