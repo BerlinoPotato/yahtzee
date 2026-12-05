@@ -1,4 +1,4 @@
-import { API_BASE } from './config.js';
+import { FirebaseGame } from './firebase-provider.js';
 import { gameLibrary, readRoute, reconcileScore, scoreRequest } from './client-state.js';
 import { CATEGORIES, render } from './views.js';
 
@@ -37,11 +37,12 @@ function draw() {
 function openRoute() {
   const route = readRoute(location.hash);
   if (current?.hash === location.hash) return;
+  current?.provider.close();
   composing = false;
   app.replaceChildren();
   lastHTML = '';
   current = {
-    hash: location.hash, route, data: null, recent: route.kind === 'home' ? library.recent() : [],
+    hash: location.hash, route, provider: new FirebaseGame(route), data: null, recent: route.kind === 'home' ? library.recent() : [],
     links: {}, tab: 'main', scope: route.kind === 'play' ? 'current' : 'all', draft: emptyDraft(),
     form: { gameName: '', rounds: '13', playerName: '', displayName: '' },
     busy: false, denied: false, connection: route.kind === 'home' ? 'Local' : 'Connecting',
@@ -53,30 +54,6 @@ function openRoute() {
   }
   draw();
   refresh(current);
-}
-
-async function api(path, secret, body) {
-  if (!API_BASE) throw new Error('The game service has not been configured for this site.');
-  const headers = { Accept: 'application/json' };
-  if (secret) headers.Authorization = 'Bearer ' + secret;
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10000);
-  try {
-    const response = await fetch(API_BASE + path, {
-      method: body === undefined ? 'GET' : 'POST', headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      cache: 'no-store', credentials: 'omit', redirect: 'error',
-      referrerPolicy: 'no-referrer', signal: controller.signal
-    });
-    const result = await response.json();
-    if (!response.ok) {
-      throw Object.assign(new Error(result.error || 'The game service rejected the request.'), { status: response.status });
-    }
-    return result;
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 function updateLinks(state) {
@@ -109,45 +86,78 @@ function acceptData(state, data) {
   }
 }
 
+function receive(state, data) {
+  if (state.connection === 'Live' && !state.pendingScore && JSON.stringify(data) === JSON.stringify(state.data)) return;
+  if (state.readError && state.notice === state.readError) state.notice = '';
+  state.denied = false;
+  state.connection = 'Live';
+  acceptData(state, data);
+  draw();
+}
+
+function readFailed(state, error) {
+  if (error.status === 403 || error.status === 404 || error.status === 401) {
+    state.provider.stopWatching();
+    state.data = null;
+    state.copyLink = null;
+    state.links = {};
+    state.draft = emptyDraft();
+    state.pendingScore = null;
+    state.denied = true;
+    state.connection = 'Access denied';
+  } else state.connection = navigator.onLine ? 'Reconnecting' : 'Offline';
+  const previousError = state.readError;
+  state.readError = state.pendingScore ? 'Confirmation is unknown. Reconnect and check the saved score.' : error.message;
+  if (state.pendingScore || state.denied || !state.data || !state.notice || state.notice === previousError) {
+    state.notice = state.readError;
+  }
+  draw();
+}
+
+function watch(state) {
+  if (document.hidden) return;
+  state.provider.watch(data => {
+    if (!isCurrent(state) || state.denied || document.hidden) return;
+    if (state.busy || state.reading) { state.liveUpdatePending = true; return; }
+    if (state.pendingScore && reconcileScore(data, state.pendingScore.request) === 'absent') return;
+    receive(state, data);
+  }, connected => {
+    if (!isCurrent(state) || state.denied) return;
+    if (connected) {
+      if (state.wasDisconnected) resume(true);
+      state.wasConnected = true;
+      state.wasDisconnected = false;
+    } else if (state.wasConnected) {
+      state.wasDisconnected = true;
+      state.connection = navigator.onLine ? 'Reconnecting' : 'Offline';
+      draw();
+    }
+  }, error => {
+    if (!isCurrent(state)) return;
+    ++state.readVersion;
+    state.reading = false;
+    readFailed(state, error);
+  });
+}
+
 async function refresh(state, force = false) {
-  const { kind, id, secret } = state.route;
-  if (!['main', 'admin', 'play'].includes(kind) || !isCurrent(state) ||
+  if (!['main', 'admin', 'play'].includes(state.route.kind) || !isCurrent(state) ||
       (!force && (state.reading || state.busy || state.denied || document.hidden))) return;
   const sequence = ++state.readVersion;
   state.reading = true;
-  const path = kind === 'play' ? '/play' : (kind === 'admin' ? '/admin' : '/game') + '?id=' + id;
+  state.liveUpdatePending = false;
   try {
-    const data = await api(path, secret);
+    const data = await state.provider.read();
     if (!isCurrent(state) || sequence !== state.readVersion) return;
-    if (state.connection === 'Live' && !state.pendingScore && JSON.stringify(data) === JSON.stringify(state.data)) return;
-    if (state.readError && state.notice === state.readError) state.notice = '';
-    state.denied = false;
-    state.connection = 'Live';
-    acceptData(state, data);
-    draw();
+    receive(state, data);
+    watch(state);
   } catch (error) {
-    if (!isCurrent(state) || sequence !== state.readVersion) return;
-    if (error.status === 403 || error.status === 404 || error.status === 401) {
-      state.data = null;
-      state.copyLink = null;
-      state.links = {};
-      state.draft = emptyDraft();
-      state.pendingScore = null;
-      state.denied = true;
-      state.connection = 'Access denied';
-    } else {
-      state.connection = navigator.onLine ? 'Reconnecting' : 'Offline';
-    }
-    const previousError = state.readError;
-    if (state.pendingScore) state.readError = 'Confirmation is unknown. Reconnect and check the saved score.';
-    else if (error.status || !API_BASE) state.readError = error.message;
-    else state.readError = 'Could not refresh. Check your connection and try again.';
-    if (state.pendingScore || state.denied || !state.data || !state.notice || state.notice === previousError) {
-      state.notice = state.readError;
-    }
-    draw();
+    if (isCurrent(state) && sequence === state.readVersion) readFailed(state, error);
   } finally {
-    if (sequence === state.readVersion) state.reading = false;
+    if (sequence === state.readVersion) {
+      state.reading = false;
+      if (state.liveUpdatePending && !state.busy) refresh(state);
+    }
   }
 }
 
@@ -158,31 +168,31 @@ async function change(action, playerId) {
   const { kind, id, secret } = state.route;
   if (state.busy || state.denied || !allowedForms[kind]?.includes(action)) return;
   if (kind !== 'home' && !state.data) return;
-  let path, body;
+  let body;
   const form = state.form;
   try {
     switch (action) {
       case 'create':
-        path = '/games'; body = { name: form.gameName.trim(), rounds: Number(form.rounds) };
+        body = { name: form.gameName.trim(), rounds: Number(form.rounds) };
         if (!body.name) throw new Error('Enter a game name.');
         break;
       case 'add':
-        path = '/players'; body = { id, name: form.playerName.trim() };
+        body = { id, name: form.playerName.trim() };
         break;
       case 'name':
-        path = '/name'; body = { name: form.displayName.trim() };
+        body = { name: form.displayName.trim() };
         if (!body.name) throw new Error('Enter your display name.');
         break;
       case 'advance':
-        path = '/advance'; body = { id, round: state.data.game.round, status: state.data.game.status };
+        body = { id, round: state.data.game.round, status: state.data.game.status };
         break;
       case 'rotate':
-        path = '/rotate'; body = { id, player: playerId };
+        body = { id, player: playerId };
         if (!window.confirm('Replace this player’s link? Their old link will stop working.')) return;
         break;
       case 'score': {
         if (state.pendingScore) { await refresh(state, true); return; }
-        path = '/score'; body = scoreRequest(state.data, state.draft);
+        body = scoreRequest(state.data, state.draft);
         const label = CATEGORIES[body.category].label;
         const bonus = body.extra ? ' and a +100 Yahtzee bonus' : '';
         if (!window.confirm('Lock ' + label + ' for ' + body.value + ' points' + bonus + ' in round ' +
@@ -202,7 +212,7 @@ async function change(action, playerId) {
   state.notice = '';
   draw();
   try {
-    const result = await api(path, secret, body);
+    const result = await state.provider.change(action, body, state.data);
     if (action === 'create') {
       library.visit(result.id, body.name, result.secret);
       if (isCurrent(state)) location.hash = '#admin/' + result.id + '/' + result.secret;
@@ -221,16 +231,15 @@ async function change(action, playerId) {
       if (form.displayName.trim() === body.name) form.displayName = body.name;
       state.notice = 'Display name saved.';
     }
-    if (action === 'advance' || action === 'name') acceptData(state, result);
   } catch (error) {
     const uncertain = !error.status || error.status >= 500;
     if (action === 'rotate' && uncertain) library.playerLink(id, secret, body.player, '');
     if (!isCurrent(state)) return;
     if (action === 'rotate') updateLinks(state);
     if (action === 'score') {
-      state.pendingScore.failure = uncertain ? '' : error.message;
+      if (state.pendingScore) state.pendingScore.failure = uncertain ? '' : error.message;
     } else if (uncertain) {
-      state.notice = !API_BASE ? error.message : action === 'create' ?
+      state.notice = action === 'create' ?
         'Game creation could not be confirmed. Check your connection before creating another game.' :
         action === 'rotate' ? 'Link replacement could not be confirmed. Replace it again before sharing.' :
         action === 'add' ? 'Player creation could not be confirmed. Check the roster and replace any missing link.' :
@@ -242,7 +251,7 @@ async function change(action, playerId) {
       if (isCurrent(state)) {
         state.busy = false;
         draw();
-        if (state.resumeRequested) {
+        if (state.resumeRequested || state.liveUpdatePending) {
           state.resumeRequested = false;
           refresh(state);
         }
@@ -275,10 +284,7 @@ async function share(action, playerId, copyOnly = false) {
       return;
     }
     try {
-      const verified = await api('/play', token);
-      if (verified.game.id !== route.id || verified.player.id !== playerId) {
-        throw Object.assign(new Error('Player link mismatch'), { status: 403 });
-      }
+      await state.provider.verifyPlayer(playerId, token);
     } catch (error) {
       if (!stillSharing() || library.playerLink(route.id, route.secret, playerId) !== token) return;
       if ([401, 403, 404].includes(error.status)) {
@@ -354,7 +360,8 @@ app.addEventListener('click', event => {
 });
 
 function resume(event) {
-  if (document.hidden || !current) return;
+  if (!current) return;
+  if (document.hidden) { current.provider.stopWatching(); return; }
   if (!current.busy) refresh(current);
   else if (event) current.resumeRequested = true;
 }
@@ -372,4 +379,3 @@ window.addEventListener('storage', () => {
   draw();
 });
 openRoute();
-setInterval(resume, 4000);

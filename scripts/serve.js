@@ -4,7 +4,8 @@ import { readFile } from 'node:fs/promises';
 const assets = new Map(Object.entries({
   'index.html': 'text/html', 'style.css': 'text/css',
   'app.js': 'text/javascript', 'views.js': 'text/javascript', 'config.js': 'text/javascript',
-  'client-state.js': 'text/javascript'
+  'client-state.js': 'text/javascript', 'firebase-sdk.js': 'text/javascript',
+  'firebase-provider.js': 'text/javascript', 'firebase-model.js': 'text/javascript'
 }));
 createServer(async (request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname.replace(/^\/(yahtzee\/)?/, '') || 'index.html';

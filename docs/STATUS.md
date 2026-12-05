@@ -1,5 +1,27 @@
 # Yahtzee Live status
 
+## Firebase migration, 5 December 2026
+
+The owner approved Firebase Realtime Database on the free Spark plan. GitHub Pages remains the frontend. The prior Cloudflare release below is historical evidence. Local migration work started at 17:44 Bangkok time. Checkpoint due by 18:14. The owner supplied the dedicated project ID and Singapore database endpoint, and confirmed Email/Password is enabled. Project settings are kept outside git. Firebase CLI authorization, live rule verification and release are pending.
+
+The Firebase browser bundle builds from 14 source modules. Pages stages only explicitly named frontend files and validates public SDK settings before including them. Browser storage, OAuth artifacts, emulator logs, local databases and service-account files are excluded from the Git release.
+
+### Release 20261205.03 / application 0.2.0
+
+Firebase local acceptance passed on 5 December 2026. GitHub Pages deployment uses GitHub Actions with a frontend file allowlist and a repository variable for public web settings. The live Firebase CLI session returned HTTP 403 when reading project registration, so production setup is continuing through the owner's Firebase console. Existing remote rules have not been overwritten by the CLI.
+
+| Check | Result |
+| --- | --- |
+| `npm test` | 25 passed, 0 failed. Client state, rendering, Firebase model, generated rule structure, and safe Pages configuration parsing. |
+| `node firebase/generate-rules.mjs --check` and `node --test tests/firebase-rules.mjs` | Generated policy matches source. All four scenario tests passed on real Auth and Database emulators, including atomic creation, closure of incomplete rounds, concurrent scores, duplicate category rejection, immutable writes, rotation, and bonus eligibility. |
+| `npm run test:browser` | Exit 0. Four Chrome sessions at 360 and 390 px verified live updates, offline retry, post-commit reply loss, pre-commit writer disposal, hidden/resumed tabs, revoked open sessions and replacement links. Completed all three game lengths and verified totals 309/509. |
+| Pages artifact | A build with synthetic public configuration produced ten allowlisted assets and no local logs, account files, source database, or tests. The browser SDK bundle imports Auth and RTDB. |
+
+The first emulator startup rejected an unsupported name-validation regex. Its replacement passed actual blank and whitespace-name checks. The initial full browser run reached completed game fixtures but counted RTDB's leading null array entry as a score. The corrected check compares actual round keys. The full browser suite then passed.
+
+The package audit reported high findings in Firestore and gRPC dependency paths installed through the umbrella Firebase package. The static app uses Auth and RTDB only. The SDK build checks its resolved imports and fails if Firestore, gRPC or the Firebase CLI enter the browser bundle. Native LINE share sheets and background/resume behavior still need physical-device verification.
+
+
 ## Implementation run, 5 December 2026
 
 Started at 17:22 Bangkok time. First progress checkpoint due by 17:52. The initial workspace contained two reference scorecards, a starter Worker and schema, and no live frontend.

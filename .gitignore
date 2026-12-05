@@ -3,5 +3,13 @@ node_modules/
 .dev.vars*
 .env*
 .local/
+firebase-debug*.log
+database-debug*.log
+.firebase/
 playwright-report/
 test-results/
+
+firebase-sdk.js
+*service-account*.json
+*firebase-adminsdk*.json
+*.pem

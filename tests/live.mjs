@@ -1,43 +1,123 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { credentialsFor } from '../firebase-model.js';
 
-// Local integration fixtures only. Every run uses new game IDs.
-async function call(path, body, token, expected = 200) {
-  const response = await fetch('http://127.0.0.1:8787' + path, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: { 'Content-Type': 'application/json', ...(token && {Authorization: 'Bearer ' + token}) },
+export const databaseOrigin = 'http://127.0.0.1:9000';
+const authOrigin = 'http://127.0.0.1:9099';
+const namespace = 'demo-yahtzee-default-rtdb';
+const capability = () => randomBytes(16).toString('hex');
+
+export async function identity(secret = capability(), method = 'signUp') {
+  const url = authOrigin + '/identitytoolkit.googleapis.com/v1/accounts:' + method + '?key=demo-yahtzee';
+  const body = { ...await credentialsFor(secret), returnSecureToken: true };
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body)
   });
+  const result = await response.json();
+  assert.ok(response.ok, 'Auth emulator ' + method + ' returned ' + response.status + ' (' + (result.error?.message ?? '') + ')');
+  return { id: result.localId, token: result.idToken, secret };
+}
+
+export async function database(path, { method = 'GET', body, account, denied = false } = {}) {
+  const url = new URL(path + '.json', databaseOrigin);
+  url.searchParams.set('ns', namespace);
+  if (account) url.searchParams.set('auth', account.token);
+  const response = await fetch(url, {
+    method,
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (denied) {
+    assert.ok([401, 403].includes(response.status), 'RTDB denied ' + method + ' on ' + path + ' (' + response.status + ')');
+    return null;
+  }
   const data = await response.json();
-  assert.equal(response.status, expected, path.split('?')[0] + ' ' + (data.error || 'unexpected HTTP status'));
+  assert.ok(response.ok, 'RTDB ' + method + ' on ' + path + ' returned ' + response.status + ' (' + (data?.error ?? '') + ')');
   return data;
 }
 
+export function readGame(id) {
+  return database('/games/' + id);
+}
+
+export async function readPlayerCapability(secret, denied = false) {
+  const player = await identity(secret, 'signInWithPassword');
+  return database('/links/' + player.id, { account: player, denied });
+}
+
+export async function rotateAsHost(id, slot, account) {
+  const replacement = await identity();
+  await database('/', {
+    method: 'PATCH', account,
+    body: {
+      ['owners/' + id + '/' + slot]: replacement.id,
+      ['links/' + replacement.id]: { game: id, slot },
+    },
+  });
+  return replacement;
+}
+
+// Every fixture uses new game IDs and ordinary Auth emulator identities under the deployed rules.
 export async function completedGame(rounds, size) {
-  const game = await call('/games', { rounds, name: 'Acceptance ' + rounds }, undefined, 201);
-  const advance = (round, status, expected) => call('/advance', {id:game.id, round, status}, game.secret, expected);
+  const host = await identity();
+  const game = { id: capability(), secret: host.secret };
+  const meta = { name: 'Acceptance ' + rounds, max_rounds: rounds, round: 1, status: 'setup' };
+  const gamePath = '/games/' + game.id;
+  const metaPath = gamePath + '/meta';
+  await database('/', {
+    method: 'PATCH', account: host,
+    body: { ['hosts/' + game.id]: host.id, [metaPath.slice(1)]: meta },
+  });
   const slots = [];
   for (let i = 0; i < size; i++) {
-    slots.push(await call('/players', {id:game.id, name:'Player ' + (i+1)}, game.secret, 201));
+    const slot = String(i);
+    const player = await identity();
+    await database('/', {
+      method: 'PATCH', account: host,
+      body: {
+        [gamePath.slice(1) + '/players/' + slot + '/name']: 'Player ' + (i + 1),
+        ['owners/' + game.id + '/' + slot]: player.id,
+        ['links/' + player.id]: { game: game.id, slot },
+      },
+    });
+    slots.push({ ...player, slot });
   }
-  const first = slots[0];
-  const old = first.secret;
-  first.secret = (await call('/rotate', {id:game.id, player:first.id}, game.secret)).secret;
-  await call('/play', undefined, old, 403);
-  await advance(1, 'setup');
-  const values = [5,6,9,16,10,18,20,25,25,30,40,50,20];
-  const categories = [11,0,1,2,3,4,5,6,7,8,9,10,12];
+  const original = slots[0];
+  slots[0] = { ...await rotateAsHost(game.id, original.slot, host), slot: original.slot };
+  await database('/links/' + original.id, { account: original, denied: true });
+  const scorePath = (player, round) => gamePath + '/players/' + player.slot + '/scores/' + round;
+  const writeScore = (player, round, body, denied = false) => database(scorePath(player, round), {
+    method: 'PUT', account: player, body, denied,
+  });
+  await writeScore(slots[0], 1, { category: 11, value: 50, extra: 0 }, true);
+  await database(metaPath, { method: 'PUT', account: host, body: { ...meta, status: 'playing' } });
+  const values = [5, 6, 9, 16, 10, 18, 20, 25, 25, 30, 40, 50, 20];
+  const categories = [11, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12];
   for (let round = 1; round <= rounds; round++) {
-    const category = categories[round-1];
-    await advance(round, 'playing', 409);
-    await Promise.all(slots.map((player, i) => call('/score', {
-      round, category, value:values[category], extra:Number(rounds === 13 && i > 0 && [12,13].includes(round))
-    }, player.secret)));
-    await advance(round, 'playing');
+    const category = categories[round - 1];
+    const next = {
+      ...meta,
+      status: round === rounds ? 'finished' : 'playing',
+      round: Math.min(round + 1, rounds),
+    };
+    await database(metaPath, { method: 'PUT', account: host, body: next, denied: true });
+    await Promise.all(slots.map((player, i) => writeScore(player, round, {
+      category,
+      value: values[category],
+      extra: Number(rounds === 13 && i > 0 && [12, 13].includes(round)),
+    })));
+    await database(metaPath, { method: 'PUT', account: host, body: next });
   }
-  const snapshot = await call('/game?id=' + game.id);
-  assert.equal(snapshot.game.status, 'finished');
-  assert.equal(snapshot.players.length, size);
-  for (const player of snapshot.players) assert.equal(player.scores.length, rounds);
-  await call('/score', {round:rounds, category:12, value:5, extra:0}, first.secret, 409);
-  return {game, slots, snapshot};
+  const snapshot = await readGame(game.id);
+  assert.equal(snapshot.meta.status, 'finished');
+  assert.equal(Object.values(snapshot.players).length, size);
+  const expectedRounds = Array.from({ length: rounds }, (_, index) => String(index + 1));
+  for (const player of Object.values(snapshot.players)) {
+    const actualRounds = Object.keys(player.scores).filter(round => player.scores[round]);
+    assert.deepEqual(actualRounds, expectedRounds);
+  }
+  await writeScore(slots[0], rounds, { category: 12, value: 5, extra: 0 }, true);
+  return { game, slots, snapshot };
 }

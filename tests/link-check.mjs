@@ -1,25 +1,32 @@
 import assert from 'node:assert/strict';
+import { identity, readPlayerCapability, rotateAsHost } from './live.mjs';
 
-export async function verifyPrivateLinks(admin, api, id, host, playerId) {
-  const sharePlayer = admin.locator('button[data-action="share-player"][data-id="' + playerId + '"]');
-  const rotate = admin.locator('button[data-action="rotate"][data-id="' + playerId + '"]');
-  // Stand in for the operating-system share sheet and clipboard. Verify the real link against D1.
-  async function interceptSharing() {
-    await admin.evaluate(() => {
-      window.sharedLink = '';
-      Object.defineProperty(navigator, 'share', {
-        configurable: true, value: async ({ url }) => { window.sharedLink = url; }
-      });
+function playerButton(admin, action, slot) {
+  return admin.locator('button[data-action="' + action + '"][data-id="' + slot + '"]');
+}
+
+export async function capturePlayerLink(admin, id, slot) {
+  const sharePlayer = playerButton(admin, 'share-player', slot);
+  // Stand in for the OS share sheet. Verify the actual application-generated link against RTDB.
+  await admin.evaluate(() => {
+    window.sharedLink = '';
+    Object.defineProperty(navigator, 'share', {
+      configurable: true, value: async ({ url }) => { window.sharedLink = url; }
     });
-  }
-  await interceptSharing();
+  });
   await sharePlayer.click();
   await admin.waitForFunction(() => Boolean(window.sharedLink));
   const original = new URL(await admin.evaluate(() => window.sharedLink));
   const token = original.hash.slice('#play/'.length);
-  assert.ok(!original.search && /^[0-9a-f]{32}$/.test(token));
-  const readPlayer = async secret => fetch(api + '/play', { headers: { Authorization: 'Bearer ' + secret } });
-  assert.equal((await (await readPlayer(token)).json()).player.id, playerId);
+  assert.ok(!original.search && /^#play\/[0-9a-f]{32}$/.test(original.hash));
+  assert.deepEqual(await readPlayerCapability(token), { game: id, slot });
+  return { url: original, secret: token, slot };
+}
+
+export async function verifyPrivateLinks(admin, id, host, slot, revokedPlayer) {
+  const sharePlayer = playerButton(admin, 'share-player', slot);
+  const rotate = playerButton(admin, 'rotate', slot);
+  const { url: original, secret: token } = await capturePlayerLink(admin, id, slot);
   const stored = await admin.evaluate(() => JSON.stringify([localStorage, sessionStorage]));
   assert.ok(!stored.includes(host) && !stored.includes(token), 'browser storage contains only public game history');
 
@@ -37,20 +44,26 @@ export async function verifyPrivateLinks(admin, api, id, host, playerId) {
   await copy.waitFor({timeout: 4000});
   assert.equal(await admin.evaluate(() => Boolean(window.copiedLink)), false, 'cancel leaves the clipboard unchanged');
   assert.ok(!(await admin.locator('body').innerHTML()).includes(token), 'Copy link carries no capability in the DOM');
-  const checked = admin.waitForResponse(response => response.url() === api + '/play');
   await copy.click();
-  assert.equal((await checked).status(), 200);
   await admin.waitForFunction(() => Boolean(window.copiedLink));
   assert.ok((await admin.evaluate(() => window.copiedLink)) === original.href);
   await admin.evaluate(() => { window.copiedLink = ''; });
   await sharePlayer.click();
   await copy.waitFor();
-  const changed = await fetch(api + '/rotate', { method: 'POST',
-    headers: { Authorization: 'Bearer ' + host, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id, player: playerId }) });
-  assert.equal(changed.status, 200);
+  const hostAccount = await identity(host, 'signInWithPassword');
+  await rotateAsHost(id, slot, hostAccount);
+  await readPlayerCapability(token, true);
+  await revokedPlayer.getByRole('heading', { name: 'This link is unavailable' }).waitFor();
+  assert.equal(await revokedPlayer.locator('input[data-category]').count(), 0);
   await admin.evaluate(() => { window.sharedLink = ''; });
-  await copy.click();
+  // A live owner listener may already have invalidated the Copy action.
+  if (await copy.isVisible()) {
+    try {
+      await copy.click({ timeout: 2000 });
+    } catch (error) {
+      if (await copy.isVisible()) throw error;
+    }
+  }
   await sharePlayer.waitFor({ state: 'detached' });
   assert.equal(await admin.evaluate(() => Boolean(window.sharedLink || window.copiedLink)), false,
     'revoked capability never reaches sharing or copying');
@@ -71,6 +84,6 @@ export async function verifyPrivateLinks(admin, api, id, host, playerId) {
   await admin.waitForFunction(() => Boolean(window.copiedLink));
   const replacement = new URL(await admin.evaluate(() => window.copiedLink)).hash.slice('#play/'.length);
   assert.ok(replacement !== token);
-  assert.equal((await (await readPlayer(replacement)).json()).player.id, playerId);
+  assert.deepEqual(await readPlayerCapability(replacement), { game: id, slot });
   console.log('PASS private sharing, explicit copy after cancellation, revoked-link check, ephemeral credentials, reload and clipboard fallback.');
 }

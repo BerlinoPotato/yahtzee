@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { chromium } from 'playwright';
-import { completedGame } from './live.mjs';
-import { verifyPrivateLinks } from './link-check.mjs';
+import { completedGame, readGame } from './live.mjs';
+import { capturePlayerLink, verifyPrivateLinks } from './link-check.mjs';
+import { verifyDisposedWrite } from './disposed-write.mjs';
 
 const site = 'http://127.0.0.1:4173/yahtzee/';
-const api = 'http://127.0.0.1:8787';
+const databaseSocket = /^ws:\/\/127\.0\.0\.1:9000\/\.ws(?:\?|$)/;
 const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
 const errors = [];
 const action = (page, name) => page.locator('[data-action="' + name + '"]');
@@ -39,14 +41,10 @@ async function inspectMatrix(page) {
   }), 'round matrix scrolls with pinned first column');
 }
 
-const responseFor = (p, path) => p.waitForResponse(res => res.url() === api + path && res.request().method() === 'POST');
-async function rosterSlot(admin, name) {
+async function rosterSlot(admin, id, slot, name) {
   await field(admin, 'playerName').fill(name);
-  const response = responseFor(admin, '/players');
   await submit(admin, 'add').click();
-  const res = await response;
-  assert.equal(res.status(), 201);
-  return res.json();
+  return capturePlayerLink(admin, id, slot);
 }
 
 async function score(player, category, value) {
@@ -54,8 +52,37 @@ async function score(player, category, value) {
   await submit(player, 'score').click();
 }
 
-async function state(id) {
-  return (await fetch(api + '/game?id=' + id)).json();
+async function setHidden(page, hidden) {
+  await page.evaluate(value => {
+    if (value) Object.defineProperty(document, 'hidden', { configurable: true, value });
+    else delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+}
+
+function frameData(message) {
+  return typeof message === 'string' && message.startsWith('{') ? JSON.parse(message).d : null;
+}
+
+async function dropScoreAcknowledgement(page, id, slot, round) {
+  const target = '/games/' + id + '/players/' + slot + '/scores/' + round;
+  const lost = { committed: false };
+  await page.routeWebSocket(databaseSocket, socket => {
+    const server = socket.connectToServer();
+    let write;
+    socket.onMessage(message => {
+      const frame = frameData(message);
+      if (frame?.a === 'p' && frame.b?.p === target) write = frame.r;
+      server.send(message);
+    });
+    server.onMessage(message => {
+      const frame = frameData(message);
+      if (write !== undefined && frame?.r === write && frame.b?.s === 'ok') {
+        lost.committed = true;
+      } else socket.send(message);
+    });
+  });
+  return lost;
 }
 
 try {
@@ -63,13 +90,16 @@ try {
   await admin.goto(site);
   await field(admin, 'gameName').fill('Saturday dice');
   await field(admin, 'rounds').selectOption('6');
-  const creation = responseFor(admin, '/games');
   await submit(admin, 'create').click();
-  const { id, secret: host } = await (await creation).json();
-  const alice = await rosterSlot(admin, '');
-  const bob = await rosterSlot(admin, 'Bo');
+  await admin.waitForURL(/#admin\/[0-9a-f]{32}\/[0-9a-f]{32}$/);
+  const [, id, host] = new URL(admin.url()).hash.split('/');
+  const alice = await rosterSlot(admin, id, '0', '');
+  const bob = await rosterSlot(admin, id, '1', 'Bo');
   assert.ok(alice.secret !== bob.secret);
-  await Promise.all([a.goto(site + '#play/' + alice.secret), b.goto(site + '#play/' + bob.secret), main.goto(site + '#main/' + id)]);
+  const lost = await dropScoreAcknowledgement(a, id, alice.slot, 1);
+  await main.goto(site + '#play/' + randomBytes(16).toString('hex'));
+  await main.getByRole('heading', { name: 'This link is unavailable' }).waitFor();
+  await Promise.all([a.goto(alice.url.href), b.goto(bob.url.href), main.goto(site + '#main/' + id)]);
   const name = '<b>Alice</b>';
   await field(a, 'displayName').fill(name);
   await submit(a, 'name').click();
@@ -77,33 +107,20 @@ try {
   await submit(admin, 'advance').click();
   const input = a.locator('input[data-category="0"]');
   await input.fill('0');
-  const poll = a.waitForResponse(res => res.url() === api + '/play');
-  await poll;
-  assert.equal(await input.inputValue(), '0');
   assert.equal(await submit(admin, 'advance').isEnabled(), false);
   await ensureFits(admin);
   await ensureFits(b);
   await action(a, 'scope').filter({hasText:/all/i}).first().click();
   await inspectMatrix(a);
 
-  // Lose the server acknowledgement after D1 commits. The UI must reconcile from a read.
-  await a.route(api + '/score', async route => {
-    const committed = await route.fetch();
-    assert.equal(committed.status(), 200);
-    await route.abort('failed');
-  }, {times:1});
-  await submit(a, 'score').click();
-  await action(a, 'score').waitFor({ state: 'detached' });
-  assert.equal((await state(id)).players[0].scores[0].value, 0);
-  await a.reload();
-  await a.locator('output').first().waitFor();
-  assert.equal(await a.locator('input[data-category]:enabled').count(), 0);
-
   await b.context().setOffline(true);
-  await b.locator('input[data-category="11"]').fill('50');
-  await submit(b, 'score').click();
-  await b.getByRole('button', {name:'Check saved score'}).waitFor();
-  assert.equal((await state(id)).players[1].scores.length, 0);
+  const bobScore = b.locator('input[data-category="11"]');
+  await bobScore.fill('50');
+  if (await submit(b, 'score').isEnabled()) {
+    await submit(b, 'score').click();
+    await b.getByRole('button', { name: 'Check saved score' }).waitFor();
+  }
+  assert.equal((await readGame(id)).players[bob.slot].scores, undefined, 'disconnected action did not write a score');
   await b.context().setOffline(false);
   await b.bringToFront();
   await b.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow')));
@@ -111,16 +128,32 @@ try {
   await b.getByRole('button', {name:'Confirm & lock round 1'}).waitFor();
   await score(b, 11, 50);
   await main.getByText('50', {exact:true}).first().waitFor();
+  assert.equal(await input.inputValue(), '0', 'zero draft survived another player’s live update and switching views');
+
+  // Drop only the committed writer's acknowledgement. Reconciliation must use real provider state.
+  await submit(a, 'score').click();
+  await action(a, 'score').waitFor({ state: 'detached', timeout: 30000 });
+  assert.equal(lost.committed, true, 'the write acknowledgement was intercepted and withheld');
+  assert.deepEqual((await readGame(id)).players[alice.slot].scores[1], { category: 0, value: 0, extra: 0 });
+  await a.reload();
+  await a.locator('output').first().waitFor();
+  assert.equal(await a.locator('input[data-category]:enabled').count(), 0);
   const publicMarkup = await main.locator('body').innerHTML();
   for (const secret of [host, alice.secret, bob.secret]) assert.ok(!publicMarkup.includes(secret));
   await action(main,'tab').filter({hasText:name}).first().click();
   await inspectMatrix(main);
   assert.equal(await main.locator('b').filter({hasText:/^Alice$/}).count(), 0);
+  await setHidden(a, true);
   await submit(admin, 'advance').click();
+  await admin.getByRole('button', { name: 'Open round 3', exact: true }).waitFor();
+  assert.equal((await readGame(id)).meta.round, 2);
+  assert.equal(await a.locator('input[data-category]').count(), 0, 'hidden player does not reload the scorecard');
+  await setHidden(a, false);
   await a.locator('input[data-category="1"]:enabled').waitFor();
   assert.equal(await a.locator('input[data-category="0"]:enabled').count(), 0);
   assert.equal(await a.locator('input[data-category]:enabled').count(), 12);
-  await verifyPrivateLinks(admin, api, id, host, bob.id);
+  await verifyDisposedWrite(a, id, alice.slot);
+  await verifyPrivateLinks(admin, id, host, bob.slot, b);
   for (const [rounds, size] of [[6,2],[10,3],[13,4]]) {
     const fixture = await completedGame(rounds, size);
     await main.goto(site + '#main/' + fixture.game.id);
@@ -128,11 +161,14 @@ try {
     await total.waitFor();
     if (rounds === 13) {
       assert.equal(await total.textContent(), '509');
-      await action(main,'tab').filter({hasText:'Player 1'}).click();
-      assert.equal(await total.textContent(), '309');
-      await a.goto(site + '#play/' + fixture.slots[0].secret);
-      await a.locator('output[aria-label="Final score"]').waitFor();
-      assert.equal(await a.locator('output[aria-label="Final score"]').first().textContent(), '309');
+      for (const [index, expected] of [[0, '309'], [1, '509']]) {
+        await main.getByRole('button', { name: 'Player ' + (index + 1), exact: true }).click();
+        assert.equal(await total.textContent(), expected);
+        await a.goto(site + '#play/' + fixture.slots[index].secret);
+        const ownTotal = a.locator('output[aria-label="Final score"]');
+        await ownTotal.waitFor();
+        assert.equal(await ownTotal.textContent(), expected);
+      }
     } else {
       await main.getByText(/Tie:/).first().waitFor();
       await action(main,'tab').filter({hasText:'Player 1'}).click();
@@ -140,7 +176,7 @@ try {
     }
   }
   assert.deepEqual(errors, []);
-  console.log('PASS four isolated mobile sessions: creation, naming, MAIN, locking, polling, draft, lost reply, offline, reload, advancement, sticky matrix. Completed 6/10/13 rounds with 2/3/4 players, rotation, ties, short cards and totals 309/509.');
+  console.log('PASS four isolated mobile sessions on the Firebase emulators: creation, naming, MAIN, live updates, locking, draft, lost reply, offline, reload, advancement and sticky matrix. Completed 6/10/13 rounds with 2/3/4 players, rotation, ties, short cards and totals 309/509.');
 } finally {
   await browser.close();
 }

@@ -4,9 +4,9 @@ A shared scorecard for games played with physical dice. The host creates a 6-, 1
 
 ## Run locally
 
-Use Node.js 24, npm and a local Chrome installation. From the repository root run `npm ci` and `npm run db:local`. Start `npm run api:local` and `npm run site:local` in separate terminals, then open http://127.0.0.1:4173/yahtzee/. Both servers bind to loopback. Local D1 files stay under backend/.wrangler and persist across Worker restarts.
+Use Node.js 24, Java 21, npm and a local Chrome installation. Run `npm ci` and `npm run build:sdk`. Start `npm run emulators` and `npm run site:local` in separate terminals, then open http://127.0.0.1:4173/yahtzee/. The Firebase emulators use a local demo project.
 
-Run `npm test` for focused checks. With both servers running, `npm run test:browser` uses separate Chrome contexts and fresh local games. Set BROWSER_CHANNEL to msedge to use installed Edge.
+Run `npm test` for focused checks, `npm run test:rules` for database authorization, and `npm run test:browser` for independent browser sessions. Run the last two with the emulators online. Browser tests also need the static server.
 
 ## Play and host
 
