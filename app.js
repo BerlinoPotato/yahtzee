@@ -1,4 +1,6 @@
+import { scoreOptions } from './js/dice-scoring.mjs';
 import { FirebaseGame } from './firebase-provider.js';
+import * as config from './config.js';
 import { gameLibrary, readRoute, reconcileScore, scoreRequest } from './client-state.js';
 import { CATEGORIES, render } from './views.js';
 
@@ -13,7 +15,7 @@ const emptyDraft = () => ({ category: '', value: '', extra: false });
 const isCurrent = state => current === state && state.hash === location.hash;
 
 function draw() {
-  if (composing) return;
+  if (composing || current?.route.mode === 'online') return;
   const html = render(current);
   if (html === lastHTML) return;
   const focused = document.activeElement;
@@ -41,8 +43,19 @@ function openRoute() {
   composing = false;
   app.replaceChildren();
   lastHTML = '';
+  if (route.mode === 'online') {
+    let closed = false, unmount;
+    current = {hash:location.hash, route, provider:{close() { closed = true; unmount?.(); }}};
+    app.textContent = 'Opening online game…';
+    import('./online-screen.js').then(({mountOnline}) => {
+      if (!closed) unmount = mountOnline(app,route,config.ONLINE_ENDPOINT || '',library);
+    }).catch(() => {
+      if (!closed) app.innerHTML = '<h1>Online game unavailable</h1><p>Reconnect and reopen this link.</p><a href="#">Games</a>';
+    });
+    return;
+  }
   current = {
-    hash: location.hash, route, provider: new FirebaseGame(route), data: null, recent: route.kind === 'home' ? library.recent() : [],
+    hash: location.hash, route, provider: new FirebaseGame(route), onlineEnabled:Boolean(config.ONLINE_ENDPOINT), data: null, recent: route.kind === 'home' ? library.recent() : [],
     links: {}, tab: 'main', scope: route.kind === 'play' ? 'current' : 'all', draft: emptyDraft(),
     form: { gameName: '', rounds: '13', playerName: '', displayName: '' },
     busy: false, denied: false, connection: route.kind === 'home' ? 'Local' : 'Connecting',
@@ -321,9 +334,19 @@ async function share(action, playerId, copyOnly = false) {
 }
 
 function trackInput(event) {
+  if (current.route.mode === 'online') return;
   const field = event.target;
   const state = current;
-  if (field.matches('input[data-category]')) {
+  if (field.name === 'faces' && state.draft.faces !== field.value) {
+    state.draft = { ...emptyDraft(), faces: field.value };
+    draw();
+  } else if (field.name === 'assisted') {
+    const faces = state.draft.faces;
+    const option = scoreOptions([...faces].map(Number), state.data.player.scores)
+      .find(entry => String(entry.category) === field.value);
+    state.draft = option ? { faces, category: String(option.category), value: String(option.value), extra: Boolean(option.extra) } : { ...emptyDraft(), faces };
+    draw();
+  } else if (field.matches('input[data-category]')) {
     state.draft.category = field.dataset.category;
     state.draft.value = field.value;
     app.querySelectorAll('input[data-category]').forEach(other => { if (other !== field) other.value = ''; });
@@ -340,10 +363,12 @@ app.addEventListener('change', trackInput);
 app.addEventListener('compositionstart', () => { composing = true; });
 app.addEventListener('compositionend', event => { composing = false; trackInput(event); requestAnimationFrame(draw); });
 app.addEventListener('submit', event => {
+  if (current.route.mode === 'online') return;
   event.preventDefault();
   change(event.target.dataset.action);
 });
 app.addEventListener('click', event => {
+  if (current.route.mode === 'online') return;
   const button = event.target.closest('button[data-action]');
   if (!button || button.disabled) return;
   const { action, id } = button.dataset;
@@ -354,13 +379,14 @@ app.addEventListener('click', event => {
   if (action === 'scope') { current.scope = id; draw(); }
   if (action === 'rotate') change(action, id);
   if (action === 'open-admin' && current.route.kind === 'home') {
-    const secret = library.adminLink(id);
-    if (secret) location.hash = '#admin/' + id + '/' + secret;
+    const online = id.startsWith('online/'), gameId = online ? id.slice(7) : id;
+    const secret = library.adminLink(gameId,online ? 'online' : 'physical');
+    if (secret) location.hash = (online ? '#online/admin/' : '#admin/') + gameId + '/' + secret;
   }
 });
 
 function resume(event) {
-  if (!current) return;
+  if (!current || current.route.mode === 'online') return;
   if (document.hidden) { current.provider.stopWatching(); return; }
   if (!current.busy) refresh(current);
   else if (event) current.resumeRequested = true;
@@ -374,6 +400,7 @@ window.addEventListener('offline', () => {
   if (current?.data) { current.connection = 'Offline'; draw(); }
 });
 window.addEventListener('storage', () => {
+  if (current?.route.mode === 'online') return;
   if (current.route.kind === 'home') current.recent = library.recent();
   if (current.route.kind === 'admin' && current.data) updateLinks(current);
   draw();

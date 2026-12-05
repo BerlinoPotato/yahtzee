@@ -148,6 +148,10 @@ const oldLinkSlot = value(childLiteral('data', 'slot'));
 const rules = {
   '.read': false,
   '.write': false,
+  onlineGames: {
+    '.indexOn': ['nextDeadlineAt'],
+    '$gid': { public: { '.read': idValid } }
+  },
   games: {
     '$gid': {
       '.read': idValid,

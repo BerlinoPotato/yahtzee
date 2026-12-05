@@ -1,8 +1,8 @@
 # Firebase deployment
 
-Yahtzee Live uses GitHub Pages, Firebase Authentication and Firebase Realtime Database on the Spark plan. The app needs a single dedicated Yahtzee database. No Cloud Functions or paid services are required. The previous Cloudflare implementation is archived in git at 77d7d75.
+Yahtzee Live uses GitHub Pages, Firebase Authentication and Firebase Realtime Database on the Spark plan. The app needs a single dedicated Yahtzee database. Physical games require no paid services. The previous Cloudflare implementation is archived in git at 77d7d75.
 
-## Local acceptance
+## Local Physical acceptance
 
 Install Node 24 and Java 21, then run the following in the repository root. Start the emulators and static server in separate terminals. Use the demo project ID for local tests. This isolates tests from your Firebase account.
 
@@ -41,3 +41,27 @@ Local emulator state is disposable. For a local game that needs to survive emula
 6. In GitHub Pages select GitHub Actions as the source. Run the Publish Yahtzee Live workflow on main after the database rules are live. It publishes an explicit list of frontend assets. Test game creation, two independent private player links, scoring, rotation, realtime updates and reconnect on the actual Pages URL. Verify sharing and switching apps on physical LINE clients for iOS and Android.
 
 The app reads the production project only when opened away from loopback. Test fixtures target the local demo emulators. A host can save the admin link privately, share a player link directly, and regenerate a lost link. Anyone with a MAIN URL can read that game's names and scores. Browser history stores recent MAIN game IDs and titles; projects on the same Pages origin share access to that history.
+
+## Online deployment boundary
+
+Spark permits up to 100 simultaneous RTDB connections, 1 GB stored and 10 GB downloaded per month. Tabs can count separately. Deploying Firebase Cloud Functions requires the Blaze billing plan. Some usage is covered by free allowances, and deployment storage or excess usage may incur charges. An existing trusted HTTPS Node service is an alternative. Use managed identity or a private service credential on that host. [Firebase pricing](https://firebase.google.com/pricing/) · [Functions billing](https://firebase.google.com/docs/functions/faq-and-troubleshooting)
+
+Publish database policy through Realtime Database **Rules** or the authenticated CLI. The Data tab imports game data and can overwrite existing records. Preserve game records. Verify public-child access before enabling the endpoint in Pages.
+
+For rollback, disable new Online creation and redeploy a verified Pages revision. Preserve RTDB history. Keep the compatible service available to current games during a planned rollback, or announce the outage until service is restored. Physical v0.2.0 can read pre-expansion Physical records.
+
+## Trusted Node service
+
+The server in `server/` runs independently of Pages. It needs Node 22 or later and a long-running process with outbound access to Firebase. The deadline listener must keep running while games are active, including when no browser is open. An HTTP-only function that sleeps between requests needs a separate durable deadline trigger before it is an equivalent deployment.
+
+For local play, install the root and server lockfiles with `npm ci` and `npm ci --prefix server`, build the SDK and dice renderer, start Auth and RTDB emulators, then run `npm run local --prefix server` and `npm run site:local`. The demo backend listens on loopback port 8790. For a trusted host, deploy the full checkout, including the shared js/dice-scoring.mjs module. Run `npm start --prefix server` under a process supervisor with HTTPS at the reverse proxy. Set these environment variables privately on the host:
+
+| Variable | Purpose |
+|---|---|
+| YAHTZEE_PROJECT_ID | Dedicated Firebase project |
+| YAHTZEE_DATABASE_URL | Exact regional RTDB HTTPS URL |
+| YAHTZEE_ALLOWED_ORIGINS | Comma-separated frontend origins, including the production Pages origin |
+| YAHTZEE_BIND, PORT | Interface and port for the reverse proxy |
+| NODE_ENV | Use production to reject emulator settings |
+
+The process obtains Firebase Admin access via Application Default Credentials. Grant only the dedicated project's required database permissions. Restrict host access and avoid logging authorization headers or URL fragments. Set the public service base URL as the Pages Actions variable `ONLINE_ENDPOINT` only after testing HTTPS, origin restrictions, role checks, deadline recovery and realtime delivery. Keep the variable empty to leave Online disabled. Billing-plan approval alone does not provision a trusted server.

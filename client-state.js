@@ -4,6 +4,15 @@ export function readRoute(hash) {
   const path = hash.replace(/^#/, '');
   if (!path) return { kind: 'home' };
   const parts = path.split('/');
+  if (parts[0] === 'online') {
+    const [, kind, id, secret] = parts;
+    if (parts.length === 1) return {kind:'home', mode:'online'};
+    if (parts.length === 3 && kind === 'main' && capability.test(id)) return {kind, id, mode:'online'};
+    if (parts.length === 4 && ['admin','play'].includes(kind) && capability.test(id) && capability.test(secret)) {
+      return {kind, id, secret, mode:'online'};
+    }
+    return {kind:'invalid'};
+  }
   const [kind, first, second] = parts;
   if (parts.length === 2 && capability.test(first)) {
     if (kind === 'main') return { kind, id: first };
@@ -56,26 +65,28 @@ export function gameLibrary(storage) {
       try {
         const saved = JSON.parse(storage.getItem(key));
         records = Array.isArray(saved) ? saved.filter(item => item && capability.test(item.id) && typeof item.name === 'string')
-          .map(({ id, name }) => ({ id, name })) : [];
+          .map(({ id, name, mode }) => mode === 'online' ? { id, name, mode } : { id, name }) : [];
       } catch { persistent = false; }
     }
     return records;
   }
   return {
     get persistent() { return persistent; },
-    adminLink(id) { return admins.get(id) || ''; },
-    visit(id, name, secret) {
-      if (capability.test(secret)) admins.set(id, secret);
+    adminLink(id, mode) { return admins.get(mode === 'online' ? 'online/' + id : id) || ''; },
+    visit(id, name, secret, mode) {
+      const online = mode === 'online';
+      if (capability.test(secret)) admins.set(online ? 'online/' + id : id, secret);
       const items = history();
-      if (items[0]?.id === id && items[0].name === name) return;
-      records = [{ id, name }, ...items.filter(item => item.id !== id)].slice(0, 30);
+      const same = item => item?.id === id && (item.mode === 'online') === online;
+      if (same(items[0]) && items[0].name === name) return;
+      records = [online ? {id,name,mode} : {id,name}, ...items.filter(item => !same(item))].slice(0, 30);
       if (persistent) {
         try { storage.setItem(key, JSON.stringify(records)); }
         catch { persistent = false; }
       }
     },
     recent() {
-      return history().map(({ id, name }) => ({ id, name, admin: admins.has(id) }));
+      return history().map(item => ({ ...item, admin: admins.has(item.mode === 'online' ? 'online/' + item.id : item.id) }));
     },
     playerLink(id, adminSecret, playerId, value) {
       if (!adminSecret || admins.get(id) !== adminSecret) return '';

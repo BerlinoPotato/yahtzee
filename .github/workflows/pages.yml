@@ -20,8 +20,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:sdk
+      - run: npm run build:dice
       - run: node scripts/build-pages.js
         env:
+          ONLINE_ENDPOINT: ${{ vars.ONLINE_ENDPOINT }}
           FIREBASE_WEB_CONFIG: ${{ vars.FIREBASE_WEB_CONFIG }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4

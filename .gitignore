@@ -10,6 +10,7 @@ playwright-report/
 test-results/
 
 firebase-sdk.js
+dice-scene.js
 *service-account*.json
 *firebase-adminsdk*.json
 *.pem

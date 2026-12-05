@@ -26,3 +26,11 @@ export function readConsoleConfig(source) {
     throw new Error('Use only the firebaseConfig object from the Firebase web app settings.');
   }
 }
+export function onlineEndpoint(input) {
+  if (!input) return '';
+  const url = new URL(input);
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
+    throw new Error('Expected a public HTTPS backend URL.');
+  }
+  return url.href.replace(/\/$/, '');
+}

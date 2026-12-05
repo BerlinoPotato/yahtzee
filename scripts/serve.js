@@ -1,12 +1,10 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 
-const assets = new Map(Object.entries({
-  'index.html': 'text/html', 'style.css': 'text/css',
-  'app.js': 'text/javascript', 'views.js': 'text/javascript', 'config.js': 'text/javascript',
-  'client-state.js': 'text/javascript', 'firebase-sdk.js': 'text/javascript',
-  'firebase-provider.js': 'text/javascript', 'firebase-model.js': 'text/javascript'
-}));
+import {assets as files} from './assets.js';
+const assets = new Map([...files, 'config.js'].map(file => [
+  file, file.endsWith('.html') ? 'text/html' : file.endsWith('.css') ? 'text/css' : 'text/javascript'
+]));
 createServer(async (request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname.replace(/^\/(yahtzee\/)?/, '') || 'index.html';
   if (!assets.has(path)) {
@@ -19,4 +17,4 @@ createServer(async (request, response) => {
   } catch {
     response.writeHead(404).end();
   }
-}).listen(4173, '127.0.0.1', () => console.log('Scorecard at http://127.0.0.1:4173/yahtzee/'));
+}).listen(Number(process.env.SITE_PORT || 4173), '127.0.0.1');

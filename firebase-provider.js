@@ -59,6 +59,8 @@ async function identify(auth, seed, create = false) {
 
 const value = async (db, path) => (await get(ref(db, path))).val();
 
+export { client as createFirebaseClient, identify as authenticateSeed, friendly as firebaseError };
+
 async function access(db, user, route) {
   if (route.kind === 'main') return { id: route.id };
   if (route.kind === 'admin') {

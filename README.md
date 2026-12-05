@@ -1,6 +1,6 @@
 # Yahtzee Live
 
-A shared scorecard for games played with physical dice. The host creates a 6-, 10- or 13-round game and shares a private link with each player. Players enter one score per round. The host opens the next round after everyone confirms. MAIN is the read-only scoreboard.
+Yahtzee Live supports a shared physical scorecard. The Online expansion adds a virtual table with trusted dice and live spectators. See the release status for current availability. The host creates a 6-, 10- or 13-round game and shares a private link with each player. Players enter one score per round. The host opens the next round after everyone confirms. MAIN is the read-only scoreboard.
 
 ## Run locally
 
@@ -23,3 +23,10 @@ Target: a live mobile multiplayer scorecard for real physical dice, hosted at ht
 Start with AGENTS.md, docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/GAME_RULES.md, docs/ACCEPTANCE.md, docs/DEPLOYMENT.md and docs/STATUS.md.
 
 reference/original.html is the latest individual scorecard; it includes dice pip graphics, all-round matrix, validation, local storage, bonuses, sharing. It is not connected to a shared database. reference/first-multiplayer-local.html is an older single-device experiment. The screenshot illustrates a score of 309. backend is a reconstructed starter implementation, not a tested release. No deployed frontend is included; Codex must build it using the existing reference design.
+
+## Two game modes
+In Physical mode a player may enter five dice for scoring assistance or enter points manually. Hosts advance completed rounds. Online mode gives each player a turn at the shared table. Hold dice between rolls, select a category and confirm once to pass play. MAIN can watch without an invitation. Private player and host links should be shared only with their intended recipients.
+
+The live baseline is the Physical release. Online production availability requires a verified trusted HTTPS service. See [release status](docs/STATUS.md), [milestones](docs/BACKLOG.md) and the [approved master requirements](docs/MASTER_REQUIREMENTS.md).
+
+For local Online play, also run `npm ci --prefix server`, `npm run build:dice` and `npm run online:local`. Select **Online dice** on the home screen. See the [trusted service setup](docs/DEPLOYMENT.md) for host configuration and the [provider decision](docs/ARCHITECTURE.md) for the Spark billing boundary.

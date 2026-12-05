@@ -11,3 +11,20 @@ The static vanilla JavaScript frontend on GitHub Pages talks directly to Firebas
 - The production project and regional database URL are injected into the Pages artifact from the public web configuration. Git contains only local demo settings. Local builds use the demo project and loopback Auth and Database emulators.
 
 The Worker/D1 design and its original evidence are available in commit 77d7d75. Existing Cloudflare test results apply to that release only.
+
+## Online trust boundary
+
+Firebase Auth and RTDB serve both modes. Existing Physical games retain their data and access rules. Online games live under a separate collection. Clients can listen to one known game’s public child. The trusted service verifies the bearer identity, current role, expected version and turn on each mutation. Credentials, owner bindings and request receipts stay outside the public tree.
+
+A game transaction owns the turn, deadline, events and score records. The service generates unbiased random faces, computes legal scores and commits confirmed points, bonuses and turn progression together. Retries use the original command identifier. Viewers animate timestamped events locally and reconcile to the authoritative snapshot. Reconnecting clients restore silently. Local graphics and sound never supply game results.
+
+App Check can reduce unauthorized use from outside the app. Player authorization and game rules still require separate checks. Evaluate web attestation on physical LINE/iOS and Android devices before enabling enforcement. [Firebase App Check](https://firebase.google.com/docs/app-check)
+## Provider decision
+
+Keep GitHub Pages for files and a single Firebase Realtime Database for scores and live turns. Continue using Firebase Authentication for private links. There is no migration prerequisite for Physical games. A browser cannot attest that its own roll was unbiased. Database rules can reject an invalid face, but any valid face could have been chosen by the browser. Online games therefore use a trusted process to draw official results and advance the state.
+
+**Recommended first release:** retain Spark and the existing public Physical game. Run Online acceptance locally on the Firebase emulators. Publish Online only after the owner chooses a trusted HTTPS host. The current Node service can use an existing always-on host. Deploying Cloud Functions is optional and would require a separate billing decision plus a durable timer trigger. A temporary tunnel or a development machine that sleeps cannot provide reliable public turn deadlines.
+
+## Game and rendering events
+
+A roll event carries the turn ID, sequence, server time, final faces, hold mask and settlement deadline. Clients use the same event for the throw, impacts, settlement and Yahtzee celebration. Holding changes broadcast the resulting mask. A selected category remains a preview until confirmation. Confirmed score, bonus, turn-completed, round-completed and next-turn or game-completed events can share one transaction version and have distinct event sequences. The bounded event history animates recent changes; full snapshots supply state after a longer absence.

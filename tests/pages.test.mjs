@@ -22,3 +22,12 @@ test('rejects incomplete settings, unexpected origins and private key material',
     assert.throws(() => publicWebConfig(unsafe));
   }
 });
+import { onlineEndpoint } from '../scripts/pages-config.js';
+
+test('production Online is opt-in through a public HTTPS endpoint', () => {
+  assert.equal(onlineEndpoint(''), '');
+  assert.equal(onlineEndpoint('https://games.example.org/'), 'https://games.example.org');
+  for (const input of ['http://example.org','https://example-user@example.org','https://example.org/?token=abc','https://example.org/#private']) {
+    assert.throws(() => onlineEndpoint(input));
+  }
+});

@@ -4,3 +4,9 @@
 3. Upper 62=>0, 63=>35, 64=>35. First Yahtzee 0/blank cannot earn extra; prior 50 can earn +100 on each qualifying subsequent turn, one per round. Screenshot fixture 309. Ensure MAIN and detail and PLAY totals identical. Test ties and final round; verify 6/10 modes leave unused categories blank.
 4. MAIN summary and one tab per player, all rounds visible via horizontal scroll; dice examples on each row; large score; 360px/390px mobile widths, no global horizontal overflow, usable touch controls. Player only sees own editable scorecard. Realtime updates and reconnects preserve a draft. XSS names rendered as text.
 5. Two or more isolated browser contexts with separate tokens: confirm, reload, switch away/back, see scores on MAIN through its database listener, next round unlocks only empty categories. Simulate offline and ambiguous network result; no false success. Record test commands and actual results. Physical LINE/iOS/Android verification by user remains a separate acceptance gate.
+
+## Online release gates
+
+Run four independent contexts for host, active player, next player and MAIN. Verify identical final faces, holds, proposed score, bonus, deadline and permanent record. Open and close a personal scorecard while broadcasts arrive. Refresh during a turn. Verify reconnect is silent and rotated identities lose authorization. Complete a game and check winners and ties.
+
+Exercise each timer length and policy, including expiry without a roll. Test stale versions, concurrent actions and repeated confirmation. Verify orientations, reduced motion, fallback, muted and background play, personal notifications and event deduplication. Record desktop, simulated touch, actual Android/iOS and LINE results separately. Track the [master acceptance criteria](MASTER_REQUIREMENTS.md) against [milestone IDs](BACKLOG.md).

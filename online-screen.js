@@ -1,0 +1,357 @@
+import { OnlineService } from './online-provider.js';
+import { normalizeOnline, onlineControls, clockDisplay, recheckAccess, renderOnline } from './online-views.js';
+
+const uncertainty = error => !error.status || error.status >= 500;
+
+export function mountOnline(root, route, endpoint, library) {
+  const events = new AbortController();
+  const publicOnly = !endpoint && route.kind === 'main';
+  const service = endpoint || publicOnly ? new OnlineService(route,endpoint) : null;
+  const s = {
+    route, game:null, role:'main', slot:null, publicOnly, unavailable:!service, online:false, connection:service ? 'Connecting' : 'Unavailable',
+    busy:false, pending:null, rolling:false, form:{gameName:'',rounds:13,timerSeconds:60,timeoutPolicy:'warning',playerName:''},
+    tab:'main', links:{}, notice:'', now:Date.now(), offset:0
+  };
+  let closed = false, authEpoch = 0, shareEpoch = 0, refreshing = false, capturedSeq = 0;
+  let tableNode, renderer, renderPromise, silentSnapshot = true, cues = [], lastDice, nextPolicyCheck = '';
+  let lastHTML = '', hadConnection = false, initialLive = false;
+  let latestWhileChecking, retryHandle, retryDelay = 1500, composing = false;
+  root.classList.add('online-screen');
+  const current = () => !closed;
+  const on = (target,name,handler) => target.addEventListener(name,handler,{signal:events.signal});
+  const formValues = form => Object.fromEntries(new FormData(form));
+  const serverNow = () => Date.now() + s.offset;
+
+  function tableState() {
+    const game = s.game;
+    if (!game) return null;
+    const turn = game.turn;
+    if (!turn && !lastDice) return null;
+    const controls = onlineControls(game,s,s.now);
+    if (turn) {
+      const roll = [...game.events].reverse().find(event => event.type === 'roll' && event.turnId === turn.id);
+      lastDice = {dice:turn.dice, held:turn.held, turnId:turn.id, rollId:turn.rolls ? turn.id + '/' + turn.rolls : '',
+        rollAt:(roll?.at ?? turn.settlesAt ?? 0)-s.offset, rollsRemaining:3-turn.rolls};
+    }
+    return {...lastDice,version:game.version,canRoll:controls.roll,canHold:controls.hold,cues,silent:silentSnapshot,
+      timerId:turn?.deadlineAt ? turn.id + ':' + turn.deadlineAt : '',
+      secondsLeft:turn?.deadlineAt ? Math.max(0,Math.ceil((turn.deadlineAt-s.now)/1000)) : null};
+  }
+
+  function updateDice() {
+    const state = tableState();
+    if (!tableNode || !state) return;
+    if (renderer) {
+      try { renderer.render(state); silentSnapshot = false; return; }
+      catch {
+        try { renderer.destroy(); } catch { /* Retain working controls after a graphics failure. */ }
+        renderer = null; s.rolling = false;
+      }
+    }
+    // A failed renderer download must still leave the official results playable.
+    const dice = state.dice.map((value,index) =>
+      '<button type="button" data-online="hold" data-id="' + index + '" aria-pressed="' + Boolean(state.held[index]) +
+      '" aria-label="' + (state.held[index] ? 'Release' : 'Hold') + ' die ' + (index+1) + ', ' + Number(value) + '"' +
+      (state.canHold ? '' : ' disabled') + '>' + String.fromCodePoint(0x267f+Number(value)) + '</button>').join('');
+    const markup = '<div class="online-fallback"><div>' + dice + '</div><button type="button" data-online="roll" class="primary"' +
+      (state.canRoll ? '' : ' disabled') + '>Roll dice</button><span>' + state.rollsRemaining + ' rolls left</span></div>';
+    if (tableNode.innerHTML !== markup) tableNode.innerHTML = markup;
+  }
+
+  function startRenderer() {
+    if (renderPromise || !tableNode) return;
+    renderPromise = import('./dice-table.js').then(({mountDiceTable}) => {
+      if (!current() || !tableNode) return;
+      renderer = mountDiceTable(tableNode,{
+        onThrow:() => play('roll'), onSelect:index => play('hold',index),
+        onRollingChange:rolling => {
+          if (current() && s.rolling !== rolling) { s.rolling = rolling; queueMicrotask(draw); }
+        }
+      });
+      updateDice();
+    }).catch(() => { if (current()) updateDice(); });
+  }
+
+  function tick() {
+    if (!current() || document.hidden) return;
+    s.now = serverNow();
+    const turn = s.game?.turn;
+    if (!turn) return;
+    const t = root.querySelector('[data-online-clock]');
+    if (t) {
+      const display = clockDisplay(turn,s.now);
+      t.textContent = display.text;
+      const clock = t.parentElement;
+      clock.classList.toggle('clock-low',display.warn);
+      clock.querySelector('[data-clock-label]').textContent = display.label;
+      const progress = root.querySelector('[data-clock-progress]');
+      progress.hidden = display.progress === null;
+      if (display.progress !== null) progress.value = display.progress;
+    }
+    const controls = onlineControls(s.game,s,s.now);
+    const key = [controls.roll,controls.hold,controls.score,controls.expired].join('/');
+    if (nextPolicyCheck !== key) { nextPolicyCheck = key; draw(); }
+    else updateDice();
+  }
+
+  function draw() {
+    if (!current() || composing && !s.denied) return;
+    s.now = serverNow();
+    const html = renderOnline(s);
+    if (html !== lastHTML) {
+      const focus = document.activeElement;
+      const name = root.contains(focus) ? focus.name : null;
+      const focusedAction = root.contains(focus) ? focus.dataset.online : null;
+      const focusedId = focus?.dataset?.id;
+      const caret = name && focus.tagName === 'INPUT' ? focus.selectionStart : null;
+      const review = root.querySelector('[data-score-review]')?.open;
+      const scroll = [...root.querySelectorAll('.score-scroll,.view-tabs')].map(el=>el.scrollLeft);
+      root.innerHTML = html;
+      lastHTML = html;
+      const target = root.querySelector('[data-online-table]');
+      if (target) {
+        if (tableNode) target.replaceWith(tableNode);
+        else tableNode = target;
+        s.hadTable = true;
+      } else if (tableNode) {
+        renderer?.destroy(); renderer = null; tableNode = null; renderPromise = null;
+      }
+      if (review && root.querySelector('[data-score-review]')) root.querySelector('[data-score-review]').open = true;
+      root.querySelectorAll('.score-scroll,.view-tabs').forEach((el,i) => { el.scrollLeft = scroll[i] || 0; });
+      if (name) {
+        const field = [...root.querySelectorAll('input,select')].find(el=>el.name === name);
+        field?.focus({preventScroll:true});
+        if (field && caret != null) field.setSelectionRange?.(caret,caret);
+      } else if (focusedAction) {
+        const replacement = [...root.querySelectorAll('button[data-online]')].find(el =>
+          el.dataset.online === focusedAction && el.dataset.id === focusedId);
+        replacement?.focus({preventScroll:true});
+      }
+    }
+    updateDice();
+    startRenderer();
+  }
+
+  function accept(raw, silent = false) {
+    const game = normalizeOnline(raw), old = s.game;
+    if (!game || (old && game.version < old.version)) return;
+    if (!old || old.name !== game.name) {
+      if (route.kind !== 'play') library.visit(game.id,game.name,route.kind === 'admin' ? route.secret : undefined,'online');
+    }
+    if (!old || old.settings.timerSeconds !== game.settings.timerSeconds) s.form.timerSeconds = game.settings.timerSeconds;
+    if (!old || old.settings.timeoutPolicy !== game.settings.timeoutPolicy) s.form.timeoutPolicy = game.settings.timeoutPolicy;
+    const own = game.players.find(p=>p.id === s.slot);
+    if (own && (s.form.displayName == null || s.form.displayName === old?.players.find(p=>p.id === s.slot)?.name)) s.form.displayName = own.name;
+    s.links = Object.fromEntries(game.players.map(p=>[p.id,service.hasInvite(p.id)]));
+    const incoming = game.events.filter(event=>event.seq > capturedSeq);
+    const verify = !silent && route.kind === 'play' && old && game.version > old.version &&
+      recheckAccess(incoming,capturedSeq,s.slot);
+    if (silent || !old) { silentSnapshot = true; cues = []; }
+    else if (incoming.length) {
+      cues = incoming.filter(event=>serverNow()-event.at < 4000).flatMap(event => {
+        const type = event.type === 'turn-started' ? String(event.slot) === s.slot ? 'your-turn' : 'turn' :
+          event.type === 'score-confirmed' ? 'score' : event.type === 'game-completed' ? 'winner' : null;
+        return type ? [{id:event.id,type,at:event.at-s.offset}] : [];
+      });
+    }
+    capturedSeq = Math.max(capturedSeq,...game.events.map(event=>event.seq));
+    s.game = game;
+    if (verify) { refresh(); return; }
+    draw();
+  }
+
+  function fail(error, identity = false) {
+    if (!current()) return;
+    if (identity && [401,403,404].includes(error.status)) {
+      s.denied = true; s.game = null; s.online = false; s.connection = 'Access denied'; s.copyLink = null;
+      service.stopWatching(); s.pending = null;
+    } else if (uncertainty(error)) {
+      s.online = false; s.connection = navigator.onLine ? 'Reconnecting' : 'Offline';
+    }
+    s.notice = error.message;
+    draw();
+  }
+
+  async function refresh() {
+    if (!current() || s.denied || !service || route.kind === 'home' || document.hidden) return;
+    const epoch = ++authEpoch;
+    refreshing = true; s.online = false; s.connection = 'Connecting'; draw();
+    try {
+      const session = await service.session();
+      if (!current() || epoch !== authEpoch) return;
+      s.role = session.role; s.slot = session.slot == null ? null : String(session.slot);
+      s.online = true; s.connection = 'Live'; if (!s.pending) s.notice = '';
+      accept(session.public,true);
+      if (document.hidden) return;
+      service.watch(raw => {
+        if (!current() || s.denied) return;
+        if (refreshing) latestWhileChecking = raw;
+        else accept(raw);
+      },
+        connected => {
+          if (!current() || s.denied) return;
+          if (!connected && !initialLive) return;
+          initialLive = true;
+          const resumed = !hadConnection && connected && !s.online;
+          hadConnection = Boolean(connected);
+          s.online = hadConnection && navigator.onLine;
+          s.connection = s.online ? 'Live' : 'Reconnecting';
+          if (resumed && !refreshing) refresh(); else draw();
+        },offset => { s.offset = offset; },error => fail(error,true));
+      if (s.pending && !s.busy) send(s.pending);
+    } catch (error) {
+      if (current() && epoch === authEpoch) { fail(error,true); if (uncertainty(error)) retryLater(); }
+    } finally {
+      if (epoch === authEpoch) {
+        refreshing = false;
+        if (current() && !s.denied && latestWhileChecking) {
+          const latest = latestWhileChecking; latestWhileChecking = null;
+          if (s.online) accept(latest);
+        }
+      }
+    }
+  }
+
+  function retryLater() {
+    clearTimeout(retryHandle);
+    retryHandle = setTimeout(() => {
+      if (!current() || document.hidden || !navigator.onLine || s.denied || s.busy) return;
+      if (s.pending) send(s.pending); else refresh();
+    },retryDelay);
+    retryDelay = Math.min(30000,retryDelay*2);
+  }
+
+  async function send(command) {
+    if (!current() || s.busy) return;
+    s.busy = true; s.notice = ''; draw();
+    try {
+      const result = await service.send(command);
+      retryDelay = 1500; clearTimeout(retryHandle);
+      const {action,gameId} = command.body;
+      if (action === 'create') {
+        library.visit(gameId,result.public.name,command.seed,'online');
+        if (current()) location.hash = '#online/admin/' + gameId + '/' + command.seed;
+        return;
+      }
+      if (!current()) return;
+      s.pending = null;
+      if (action === 'add') { s.form.playerName = ''; s.notice = 'Player added. Share the private invitation.'; }
+      if (action === 'rotate') s.notice = 'Link replaced. Share the new invitation.';
+      if (action === 'settings') s.notice = 'Turn settings saved.';
+      s.online = !initialLive || hadConnection; s.connection = s.online ? 'Live' : 'Reconnecting';
+      accept(result.public);
+    } catch (error) {
+      if (!current()) return;
+      if (uncertainty(error)) {
+        s.pending = command;
+        s.notice = 'The server has not confirmed this action. Reconnect to check it.';
+        s.online = false; s.connection = navigator.onLine ? 'Reconnecting' : 'Offline';
+        retryLater();
+      } else {
+        s.pending = null;
+        if (route.kind !== 'home') await refresh();
+        if (!s.denied) s.notice = error.message;
+      }
+    } finally { if (current()) { s.busy = false; draw(); } }
+  }
+
+  async function act(action, params = {}) {
+    if (s.busy || s.pending || !service || (route.kind !== 'home' && (!s.online || s.denied || refreshing))) return;
+    s.busy = true; s.copyLink = null; s.notice = ''; draw();
+    try {
+      const command = await service.prepare(action,params,s.game);
+      if (!current()) return;
+      s.busy = false;
+      await send(command);
+    } catch (error) { if (current()) { s.busy = false; fail(error); } }
+  }
+  function play(action,id) {
+    const controls = onlineControls(s.game,s,serverNow());
+    if (action === 'roll' && controls.roll) act('roll');
+    if (action === 'hold' && controls.hold) act('hold',{index:Number(id),held:!s.game.turn.held[id]});
+    if (action === 'select' && controls.score) act('select',{category:Number(id)});
+    if (action === 'confirm' && controls.score && s.game.turn.selection) act('confirm');
+  }
+  async function share(action, id, copyOnly = false) {
+    const epoch = ++shareEpoch;
+    const live = () => current() && epoch === shareEpoch && !s.denied;
+    s.copyLink = null;
+    try {
+      let path = '#online/main/' + route.id;
+      if (action === 'share-admin') path = '#online/admin/' + route.id + '/' + route.secret;
+      if (action === 'share-player') path = '#online/play/' + route.id + '/' + await service.verifyInvite(id);
+      if (!live()) return;
+      const url = location.origin + location.pathname + path;
+      if (!copyOnly && navigator.share) {
+        try { await navigator.share({title:'Yahtzee Live',url}); return; }
+        catch (error) {
+          if (!live()) return;
+          if (error.name === 'AbortError') { s.copyLink = {action,id}; s.notice = 'Sharing closed. You can copy the link.'; draw(); return; }
+        }
+      }
+      try { await navigator.clipboard.writeText(url); if (live()) s.notice = 'Link copied.'; }
+      catch { if (live()) window.prompt('Copy this link',url); }
+    } catch (error) {
+      if (live()) { s.notice = error.message; if (id != null) s.links[id] = service.hasInvite(id); }
+    } finally { if (live()) draw(); }
+  }
+
+  on(root,'submit',event => {
+    const action = event.target.dataset.onlineForm;
+    if (!action) return;
+    event.preventDefault();
+    const form = formValues(event.target);
+    const settings = {timerSeconds:Number(form.timerSeconds),timeoutPolicy:form.timeoutPolicy};
+    if (action === 'create') act(action,{name:form.gameName.trim(),rounds:Number(form.rounds),...settings});
+    if (action === 'add') act(action,{name:form.playerName.trim()});
+    if (action === 'name') act(action,{name:form.displayName.trim()});
+    if (action === 'settings') act(action,settings);
+  });
+  function input(event) {
+    const field = event.target;
+    if (field.form?.dataset.onlineForm && field.name) {
+      s.form[field.name] = field.value;
+      if (field.name === 'timeoutPolicy') draw();
+    }
+  }
+  on(root,'input',input); on(root,'change',input);
+  on(root,'compositionstart',() => { composing = true; });
+  on(root,'compositionend',event => { composing = false; input(event); requestAnimationFrame(draw); });
+  on(root,'click',event => {
+    const button = event.target.closest('button[data-online]');
+    if (!button || button.disabled) return;
+    const {online:action,id} = button.dataset;
+    if (action === 'tab') { s.tab = id; draw(); return; }
+    if (action === 'retry' && s.pending) { send(s.pending); return; }
+    if (action === 'refresh') { refresh(); return; }
+    if (action.startsWith('share-')) { share(action,id); return; }
+    if (action === 'copy' && s.copyLink) { share(s.copyLink.action,s.copyLink.id,true); return; }
+    if (action === 'up' || action === 'down') {
+      const slots = [...s.game.turnOrder], from = slots.indexOf(id), to = from + (action === 'up' ? -1 : 1);
+      if (from >= 0 && to >= 0 && to < slots.length) { [slots[from],slots[to]] = [slots[to],slots[from]]; act('order',{slots}); }
+    } else if (action === 'rotate') {
+      if (window.confirm('Replace this player’s invitation? The previous link will stop working.')) act(action,{slot:id});
+    } else if (action === 'resolve-timeout') {
+      if (window.confirm('Apply the timeout score and finish this turn? The score will be locked.')) act(action);
+    } else if (action === 'start') act(action);
+    else if (action === 'extend') act(action,{seconds:30});
+    else play(action,id);
+  });
+  on(document,'visibilitychange',() => {
+    if (document.hidden) { service?.stopWatching(); s.online = false; silentSnapshot = true; }
+    else refresh();
+  });
+  on(window,'online',() => {
+    if (route.kind === 'home' && s.pending && !s.busy) send(s.pending);
+    else refresh();
+  });
+  on(window,'offline',() => { s.online = false; s.connection = 'Offline'; draw(); });
+  on(window,'pageshow',event => { if (event.persisted) refresh(); });
+  draw();
+  refresh();
+  const timer = setInterval(tick,250);
+  return () => {
+    closed = true; clearInterval(timer); clearTimeout(retryHandle); events.abort(); renderer?.destroy(); service?.close();
+    root.classList.remove('online-screen');
+  };
+}

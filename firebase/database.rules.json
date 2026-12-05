@@ -2,6 +2,16 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "onlineGames": {
+      ".indexOn": [
+        "nextDeadlineAt"
+      ],
+      "$gid": {
+        "public": {
+          ".read": "$gid.matches(/^[a-f0-9]{32}$/)"
+        }
+      }
+    },
     "games": {
       "$gid": {
         ".read": "$gid.matches(/^[a-f0-9]{32}$/)",

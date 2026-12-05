@@ -1,0 +1,59 @@
+// Opposite faces sum to seven. The same normals drive pip geometry and settled orientation.
+export const FACE_NORMALS = [null, [0, 1, 0], [0, 0, 1], [1, 0, 0], [-1, 0, 0], [0, 0, -1], [0, -1, 0]];
+export const FACE_PIPS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
+
+export function faceUp(face, yaw = 0) {
+  const halfTurn = Math.SQRT1_2;
+  const tilts = [null, [0, 0, 0, 1], [-halfTurn, 0, 0, halfTurn], [0, 0, halfTurn, halfTurn],
+    [0, 0, -halfTurn, halfTurn], [halfTurn, 0, 0, halfTurn], [1, 0, 0, 0]];
+  const [x, y, z, w] = tilts[face] || tilts[1];
+  const c = Math.cos(yaw / 2);
+  const s = Math.sin(yaw / 2);
+  return [c * x + s * z, c * y + s * w, c * z - s * x, c * w - s * y];
+}
+
+export function topFace([x, y, z, w]) {
+  const worldUp = [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)];
+  let best = 1;
+  let highest = -Infinity;
+  for (let face = 1; face <= 6; face++) {
+    const height = FACE_NORMALS[face].reduce((sum, normal, index) => sum + normal * worldUp[index], 0);
+    if (height > highest) { highest = height; best = face; }
+  }
+  return best;
+}
+
+function remember(seen, id) {
+  if (!id || seen.has(id)) return false;
+  seen.add(id);
+  if (seen.size > 192) seen.delete(seen.values().next().value);
+  return true;
+}
+
+function isLive(at, now, maxAge) {
+  return at == null || (Number.isFinite(at) && at <= now + 1500 && at >= now - maxAge);
+}
+
+export function createDicePresentation(now = Date.now) {
+  const rolls = new Set();
+  const sounds = new Set();
+  let previous;
+  return (state, visible = true) => {
+    const version = state.version ?? previous?.version;
+    if (version < previous?.version) return { stale: true };
+    const dice = state.dice?.length === 5 && state.dice.every(value => Number.isInteger(value) && value >= 1 && value <= 6)
+      ? [...state.dice] : [];
+    const held = Array.from({ length: 5 }, (_, index) => Boolean(state.held?.[index]));
+    const time = now();
+    const hydrated = Boolean(previous);
+    const changedRoll = remember(rolls, state.rollId);
+    const sameRoll = previous?.rollId === state.rollId && previous?.turnId === state.turnId;
+    const animate = hydrated && visible && changedRoll && isLive(state.rollAt, time, 2500)
+      ? dice.flatMap((_, index) => held[index] ? [] : [index]) : [];
+    const holdChanges = hydrated && visible && sameRoll
+      ? held.flatMap((value, index) => value === previous.held[index] ? [] : [{ index, held: value }]) : [];
+    const cues = (state.cues || []).filter(cue => remember(sounds, cue.id) && hydrated && visible && isLive(cue.at, time, 4000));
+    previous = { version, rollId: state.rollId, turnId: state.turnId, held };
+    return { dice, held, animate, holdChanges, cues, yahtzee: dice.length === 5 && dice.every(value => value === dice[0]) };
+  };
+}

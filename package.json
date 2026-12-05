@@ -1,15 +1,19 @@
 {
   "name": "yahtzee-live",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build:sdk": "node scripts/build-sdk.js",
+    "build:dice": "node scripts/build-dice-scene.js",
     "emulators": "firebase emulators:start --only auth,database --project demo-yahtzee",
     "site:local": "node scripts/serve.js",
-    "test": "node --test tests/client.test.js tests/views.test.mjs tests/firebase*.test.mjs tests/pages.test.mjs",
+    "test": "node --test tests/*.test.js tests/*.test.mjs server/turn-engine.test.mjs",
     "test:rules": "node firebase/generate-rules.mjs --check && node --test tests/firebase-rules.mjs",
-    "test:browser": "node tests/browser.mjs"
+    "test:browser": "node tests/browser.mjs",
+    "test:dice": "node tests/dice-renderer.mjs",
+    "test:online": "node tests/online-browser.mjs",
+    "online:local": "npm run local --prefix server"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
@@ -17,6 +21,8 @@
     "playwright": "1.65.1"
   },
   "dependencies": {
-    "firebase": "13.4.0"
+    "cannon-es": "0.20.0",
+    "firebase": "13.4.0",
+    "three": "0.187.0"
   }
 }

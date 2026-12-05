@@ -5,7 +5,7 @@ import { completedGame, readGame } from './live.mjs';
 import { capturePlayerLink, verifyPrivateLinks } from './link-check.mjs';
 import { verifyDisposedWrite } from './disposed-write.mjs';
 
-const site = 'http://127.0.0.1:4173/yahtzee/';
+const site = 'http://127.0.0.1:' + (process.env.SITE_PORT || '4173') + '/yahtzee/';
 const databaseSocket = /^ws:\/\/127\.0\.0\.1:9000\/\.ws(?:\?|$)/;
 const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
 const errors = [];
@@ -126,7 +126,10 @@ try {
   await b.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow')));
   await b.locator('.connection').filter({hasText:/^Live$/}).waitFor();
   await b.getByRole('button', {name:'Confirm & lock round 1'}).waitFor();
-  await score(b, 11, 50);
+  await field(b, 'faces').fill('44444');
+  await b.getByText('Yahtzee!', {exact:true}).waitFor();
+  await field(b, 'assisted').selectOption('11');
+  await submit(b, 'score').click();
   await main.getByText('50', {exact:true}).first().waitFor();
   assert.equal(await input.inputValue(), '0', 'zero draft survived another player’s live update and switching views');
 

@@ -1,3 +1,23 @@
+# Online expansion working record
+
+2026-12-05, Bangkok. Work resumed 18:21. Next owner checkpoint due by 18:51. Production evidence below applies to Physical v0.2.0. The approved two-mode expansion is in development. Public deployment of the trusted service requires a hosting decision.
+
+## Release 20261205.06, application 0.3.0
+
+Release acceptance passed locally. Both browser bundles built. The release ran 71 unit and regression checks, five Firebase database-rule scenarios, two trusted-service emulator scenarios, separate Physical and Online four-context Chrome games, and dedicated renderer and recovery checks. The WebGL test verified actual top-face orientations, touch controls, background recovery, and context loss. The frontend allowlist contains 20 staged files including generated config. A GitHub variable-name check found only FIREBASE_WEB_CONFIG. Production Online stays disabled. Production Physical publication and live smoke evidence are recorded separately.
+
+## Online candidate 0.3.0
+
+An independent host, Alice, Bo and MAIN completed a six-round Online game on local Auth and RTDB emulators with the trusted service. The Chrome run exercised mobile touch targets, holding and releasing, a three-roll turn, selection visible to spectators, reconnect and refresh, scorecard review and automatic round progression. A screenshot inspection verified the angled 3D table with five distinct rendered dice at 360 CSS pixels. A separate fallback run finished the same game flow. Hardware Safari, Android and LINE acceptance remains open.
+
+The backend passed 14 engine tests covering all supported lengths and timers, including ties, automatic zero-roll expiry, stale commands, duplicate receipts and both bonuses. Two service-to-emulator scenarios passed for token verification, competing requests, immutable scores, revoked identity and unattended expiry. Five database-rule scenarios passed. UI checks included 24 viewport and role combinations. The review found and corrected timer labeling, upper-bonus preview and timeout ranking, score history when the endpoint is disabled, IME preservation and a held-die overlay. Final candidate and delivery evidence follows when available.
+
+## Hosting review, 18:31 Bangkok
+
+The owner asked why Cloud Functions would be needed. The requirement is trusted dice and atomic turn handling. Cloud Functions is one hosting option; the implementation uses a portable Node service. Production default remains Spark for Physical and an empty Online endpoint. No billing or infrastructure upgrade authorized. A future public Online release needs a continuously available trusted HTTPS host or a separately accepted serverless deadline design. Existing Firebase project, private link authentication, records and Pages remain valid.
+
+Local checks so far: five emulator rule scenarios passed. Four independent Physical Chrome sessions verified five-face Yahtzee assistance, manual zero, public realtime, history, rotation and recovery. All 7,776 possible ordered first rolls produced the expected category frequency counts. Final combined release acceptance remains pending.
+
 # Yahtzee Live status
 
 ## Pages publication, release 20261205.04

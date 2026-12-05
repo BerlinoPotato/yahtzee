@@ -181,3 +181,13 @@ test('score confirmation and advancement enforce the game rules even for concurr
   denied(await advance(host, game, 'playing', 6));
   denied(await confirm(second, game, '1', 6, 12, 5));
 });
+test('Online snapshots are public by game ID and all direct client mutations are denied', async () => {
+  const id = randomId();
+  const player = await identity();
+  const path = 'onlineGames/' + id;
+  allowed(await database(path + '/public', null));
+  denied(await database('onlineGames', null));
+  denied(await database(path, player));
+  denied(await database(path + '/public/version', player, 'PUT', 2));
+  denied(await database(path + '/private', player));
+});

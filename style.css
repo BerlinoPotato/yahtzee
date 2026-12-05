@@ -47,7 +47,7 @@ button, .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
+  min-height: 48px;
   max-width: 100%;
   padding: .55rem .85rem;
   border: 0;
@@ -74,7 +74,7 @@ button:disabled { background: #e0e7e1; color: var(--muted); cursor: default; }
 
 input:not([type="checkbox"]), select {
   width: 100%;
-  min-height: 44px;
+  min-height: 48px;
   border: 1px solid #7e9a87;
   border-radius: .55rem;
   padding: .45rem .65rem;
@@ -96,7 +96,7 @@ label > :where(input:not([type="checkbox"]), select) { display: block; margin-to
 .masthead, .hero-top, .panel-head { justify-content: space-between; }
 .masthead > div { min-width: 0; }
 .masthead .dice { flex: none; align-self: flex-start; margin-top: .35rem; }
-.brand { display: inline-flex; align-items: center; min-height: 44px; margin-right: .55rem; font-weight: 750; }
+.brand { display: inline-flex; align-items: center; min-height: 48px; margin-right: .55rem; font-weight: 750; }
 .view-label, .note, .score-label { font-size: .84rem; }
 .view-label, .note { color: var(--muted); }
 .note { margin-block: .55rem; }
@@ -259,9 +259,9 @@ progress::-moz-progress-bar { background: var(--gold); }
   font-weight: 800;
   scroll-margin-bottom: 6rem;
 }
-.check { display: flex; align-items: center; gap: .55rem; min-height: 44px; cursor: pointer; }
+.check { display: flex; align-items: center; gap: .55rem; min-height: 48px; cursor: pointer; }
 .check input { width: 1.2rem; height: 1.2rem; flex: none; accent-color: var(--green); }
-summary { display: inline-list-item; min-height: 44px; padding-block: .55rem; cursor: pointer; font-weight: 650; }
+summary { display: inline-list-item; min-height: 48px; padding-block: .55rem; cursor: pointer; font-weight: 650; }
 .score-actions {
   position: fixed;
   z-index: 3;

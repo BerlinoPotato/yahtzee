@@ -1,0 +1,170 @@
+.dice-table {
+  --tray-felt: #174734;
+  --tray-wood: #714629;
+  --tray-ivory: #faebca;
+  --tray-gold: #f2cf80;
+  min-width: 0;
+}
+
+.dice-tray {
+  position: relative;
+  width: 100%;
+  height: clamp(210px, 63vw, 414px);
+  overflow: hidden;
+  isolation: isolate;
+  border: 6px solid var(--tray-wood);
+  border-radius: 1rem;
+  background:
+    repeating-linear-gradient(112deg, #ffffff05 0 1px, #00000009 1px 2px, transparent 2px 4px),
+    radial-gradient(ellipse at 38% 18%, #2c6a4a, var(--tray-felt) 67%);
+  box-shadow: inset 0 0 12px #0e2b20a0, 0 3px 8px #1c312833;
+}
+
+.dice-tray[data-dice-scene="webgl"] {
+  border-color: transparent;
+  background: radial-gradient(ellipse at 44% 40%, #30483a 0, #142c23 68%);
+  box-shadow: 0 3px 8px #1c312833;
+}
+
+.dice-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.dice-held-label {
+  position: absolute;
+  z-index: 1;
+  top: 5px;
+  left: 9px;
+  border-radius: .35rem;
+  padding: .16rem .45rem;
+  background: #14382b;
+  color: #fff5dd;
+  font-size: .78rem;
+  font-weight: 750;
+}
+
+.dice-divider {
+  position: absolute;
+  top: 43%;
+  inset-inline: 5%;
+  border-top: 1px solid #c5a562a0;
+}
+
+[data-dice-scene="webgl"] .dice-divider,
+[data-dice-scene="webgl"] .dice-fallback-face { display: none; }
+
+.dice-tap {
+  position: absolute;
+  z-index: 2;
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  transform: translate(-50%, -50%);
+  touch-action: manipulation;
+}
+.dice-tap[hidden] { display: none; }
+.dice-tap:hover,
+.dice-tap:disabled,
+.dice-tap:disabled:hover,
+button.dice-tap[aria-pressed="true"],
+button.dice-tap[aria-pressed="true"]:hover { background: transparent; }
+.dice-tap:focus-visible { outline: 2px solid #ffe9a4; outline-offset: 1px; }
+.dice-tap[data-dice-held="true"] {
+  border-color: var(--tray-gold);
+  box-shadow: 0 0 0 2px #1a482e4d;
+}
+.dice-tap[data-dice-moving="true"] { pointer-events: none; }
+
+[data-dice-scene="webgl"] .dice-tap {
+  top: 0;
+  left: 0;
+  transform: translate3d(-999px, -999px, 0);
+}
+
+[data-dice-scene="flat"] .dice-tap {
+  top: 71%;
+  left: var(--position);
+  transition: top 240ms cubic-bezier(.2,.8,.3,1);
+}
+[data-dice-scene="flat"] .dice-tap[data-dice-held="true"] { top: 28%; }
+[data-dice-index="0"] { --position: 12%; }
+[data-dice-index="1"] { --position: 31%; }
+[data-dice-index="2"] { --position: 50%; }
+[data-dice-index="3"] { --position: 69%; }
+[data-dice-index="4"] { --position: 88%; }
+
+.dice-fallback-face {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  padding: 5px;
+  gap: 3px;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  border: 1px solid #a8906d;
+  border-radius: 8px;
+  background: var(--tray-ivory);
+  box-shadow: 0 3px 0 #b5a582, 0 4px 6px #071a138c;
+}
+.dice-fallback-face .is-pip { background: #26372b; border-radius: 50%; }
+[data-dice-scene="flat"] [data-dice-moving="true"] .dice-fallback-face {
+  animation: dice-shake .135s ease-in-out infinite alternate;
+}
+.dice-celebration {
+  position: absolute;
+  z-index: 1;
+  top: 52%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-3deg);
+  padding: .15rem .65rem;
+  border: 1px solid #f2cf80ab;
+  border-radius: .5rem;
+  background: #17392d;
+  color: var(--tray-gold);
+  font-size: clamp(1.6rem, 6vw, 3rem);
+  font-weight: 900;
+  line-height: 1.25;
+  text-shadow: 0 2px 0 #0b2a1d;
+}
+.dice-yahtzee .dice-tap { border-color: #efd682a8; }
+
+.dice-toolbar, .dice-audio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem .75rem;
+  margin-top: .8rem;
+}
+.dice-throw { min-height: 52px; flex: 1 1 10rem; font-size: 1.15rem; }
+.dice-roll-count { color: var(--muted, #546b60); font-size: .87rem; }
+.dice-audio { justify-content: space-between; }
+.dice-audio button, .dice-audio input, .dice-audio select { min-height: 48px; }
+.dice-audio label { flex: 1 1 5.5rem; min-width: 0; font-size: .79rem; }
+.dice-audio input[type="range"] {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: var(--green, #21744f);
+}
+.dice-audio select { margin: 0; padding-inline: .35rem; }
+
+@keyframes dice-shake {
+  from { transform: translateY(-8px) rotate(-15deg); }
+  to { transform: translateY(2px) rotate(13deg); }
+}
+@media (max-width: 380px) {
+  .dice-roll-count { flex: 1 1 100%; text-align: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-dice-scene="flat"] .dice-tap { transition: none; }
+  [data-dice-scene="flat"] [data-dice-moving="true"] .dice-fallback-face { animation: none; }
+}

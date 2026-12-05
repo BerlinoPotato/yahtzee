@@ -9,3 +9,4 @@ export const FIREBASE_CONFIG = local ? {
   authDomain: 'demo-yahtzee.firebaseapp.com',
   appId: '1:123:web:local'
 } : production;
+export const ONLINE_ENDPOINT = local ? 'http://127.0.0.1:8790' : '';

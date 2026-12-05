@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const site = 'http://127.0.0.1:' + (process.env.SITE_PORT || '4173') + '/yahtzee/';
+const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || 'chrome',
+  args: process.env.TEST_WEBGL ? ['--use-angle=swiftshader','--enable-unsafe-swiftshader'] : []});
+const errors = [];
+const action = (p,a) => p.locator('[data-online="'+a+'"]');
+const form = (p,a) => p.locator('[data-online-form="'+a+'"]');
+const submit = (p,a) => form(p,a).locator('[type=submit]');
+const pageFor = async width => {
+  const ctx = await browser.newContext({viewport:{width,height:820}, hasTouch:true});
+  await ctx.addInitScript(() => Object.defineProperty(navigator,'share',{value:async data => {window.invite=data.url;}}));
+  const p = await ctx.newPage();
+  p.setDefaultTimeout(15000);
+  p.on('pageerror',error=>errors.push(error.name));
+  p.on('dialog',dialog=>dialog.accept());
+  return p;
+};
+async function add(host, name, slot) {
+  await form(host,'add').locator('input').fill(name);
+  await submit(host,'add').click();
+  await host.evaluate(()=>{window.invite='';});
+  await action(host,'share-player').filter({visible:true}).nth(slot).click();
+  await host.waitForFunction(()=>Boolean(window.invite));
+  return host.evaluate(()=>window.invite);
+}
+const active = p => p.getByRole('heading',{name:'Your turn',exact:true});
+const watcher = (p,name) => p.getByRole('heading',{name:'Watching '+name,exact:true});
+async function fits(p) {
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
+}
+const rollButton = p => p.locator('[data-dice-action="roll"]');
+const die = (p,index) => p.locator('[data-dice-index="'+index+'"]');
+async function synchronizedDice(pages) {
+  const states = await Promise.all(pages.map(p => p.locator('[data-dice-index]').evaluateAll(dice =>
+    dice.map(d => [d.dataset.diceFace,d.dataset.diceHeld]))));
+  assert.equal(states[0].length,5);
+  for (const state of states) assert.deepEqual(state,states[0]);
+  return states[0];
+}
+async function verifyTableTurn(a,b,main) {
+  const pages = [a,b,main];
+  const waitSettled = async rollCount => {
+    await Promise.all(pages.map(async p => {
+      await p.waitForFunction(() => document.querySelectorAll('[data-dice-index][data-dice-face]').length===5 &&
+        !document.querySelector('[data-dice-rolling="true"]') &&
+        Array.from(document.querySelectorAll('[data-dice-index]')).every(d=>Number(d.dataset.diceFace)>=1));
+    }));
+    // Score selection is enabled only after the service's settlement deadline.
+    await a.locator('[data-online="select"]:enabled').first().waitFor();
+    const held = await synchronizedDice(pages);
+    if(rollCount===3) assert.equal(await rollButton(a).isDisabled(),true);
+    return held;
+  };
+  for(const p of [b,main]) assert.equal(await rollButton(p).isDisabled(),true);
+  await rollButton(a).click();
+  const first = await waitSettled(1);
+  if(process.env.CAPTURE_TABLE) await a.locator('[data-online-table]').screenshot({path:'.local/online-table.png'});
+  assert.ok(await die(a,0).evaluate(el=>el.getBoundingClientRect().width>=48 && el.getBoundingClientRect().height>=48));
+  for (const p of [b,main]) assert.equal(await die(p,0).isDisabled(),true);
+  await die(a,0).click();
+  for(const p of pages) await p.locator('[data-dice-index="0"][data-dice-held="true"]').waitFor();
+  await die(a,0).click();
+  for(const p of pages) await p.locator('[data-dice-index="0"][data-dice-held="false"]').waitFor();
+  await die(a,0).click();
+  for(const p of pages) await p.locator('[data-dice-index="0"][data-dice-held="true"]').waitFor();
+  await rollButton(a).click();
+  const second = await waitSettled(2);
+  assert.equal(first[0][0],second[0][0]);
+  await rollButton(a).click();
+  const third = await waitSettled(3);
+  assert.equal(first[0][0],third[0][0]);
+  const seconds = await Promise.all(pages.map(async p => {
+    const [min,sec] = (await p.locator('[data-online-clock]').textContent()).split(':').map(Number);
+    return min*60+sec;
+  }));
+  assert.ok(Math.max(...seconds)-Math.min(...seconds)<=2);
+}
+let stage = 'create';
+try {
+  const [host,a,b,main] = await Promise.all([390,360,390,360].map(pageFor));
+  await host.goto(site);
+  await host.getByRole('link',{name:'Online dice'}).click();
+  await form(host,'create').locator('[name=gameName]').fill('Friday online table');
+  await form(host,'create').locator('[name=rounds]').selectOption('6');
+  await submit(host,'create').click();
+  await form(host,'add').waitFor();
+  const invites = [await add(host,'Alice',0),await add(host,'Bo',1)];
+  const mainHash = await host.getByRole('link',{name:'View MAIN'}).getAttribute('href');
+  await Promise.all([a.goto(invites[0]),b.goto(invites[1]),main.goto(site+mainHash)]);
+  await action(host,'start').click();
+  await Promise.all([active(a).waitFor(),watcher(b,'Alice').waitFor(),watcher(main,'Alice').waitFor()]);
+  await Promise.all([fits(a),fits(b),fits(main)]);
+  await b.locator('[data-score-review] summary').click();
+  const reviewOpen = () => b.locator('[data-score-review]').getAttribute('open');
+  stage = 'live roll and holds';
+  await verifyTableTurn(a,b,main);
+  assert.notEqual(await reviewOpen(),null);
+  await b.context().setOffline(true);
+  await b.locator('.connection').filter({hasText:/Offline|Reconnecting/}).waitFor();
+  await action(a,'select').filter({hasText:'Chance'}).click();
+  await main.locator('.online-proposal').filter({hasText:'Chance'}).waitFor();
+  await b.context().setOffline(false);
+  for (const p of [b,main]) await p.locator('.online-proposal').filter({hasText:'Chance'}).waitFor();
+  await main.reload();
+  await watcher(main,'Alice').waitFor();
+  await main.locator('.online-proposal').filter({hasText:'Chance'}).waitFor();
+  await action(a,'confirm').click();
+  await Promise.all([watcher(a,'Bo').waitFor(),active(b).waitFor(),watcher(main,'Bo').waitFor()]);
+  stage = 'complete six rounds';
+  for(let turn=1;turn<12;turn++) {
+    const p = turn%2 ? b : a;
+    await active(p).waitFor();
+    await rollButton(p).click();
+    await p.locator('[data-online="select"]:enabled').first().click();
+    await action(p,'confirm').click();
+  }
+  await main.getByRole('heading',{name:'Game complete'}).waitFor();
+  const total = await main.locator('output[aria-label="Final score"]').first().textContent();
+  assert.match(total,/^\d+$/);
+  for(const p of [host,a,b,main]) await fits(p);
+  assert.deepEqual(errors,[]);
+  console.log('PASS Online game creation, two private invitations, three independent table views, holds, rerolls, timer, score review, snapshot restoration, automatic progression and six-round finish.');
+} catch(error) {
+  // Private invitation hashes can be included in Playwright errors. Keep logs public-safe.
+  console.error(stage, String(error.message).replace(/#[^\s"']+\/[0-9a-f]{32}[^\s"']*/gi,'[private route]'));
+  process.exitCode=1;
+} finally {await browser.close();}
