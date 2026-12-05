@@ -77,9 +77,12 @@ try {
   });
   assert.ok(left>0);
   await desktop.card.locator('[data-online="select"][data-id="12"]').click();
-  await desktop.card.locator('[data-score-countdown]').waitFor();
-  assert.equal(await mobile.card.locator('[data-score-countdown]').count(),0);
+  const selected = '[data-online="confirm"][data-id="12"]:enabled';
+  await mobile.card.locator(selected).waitFor();
+  await desktop.page.waitForTimeout(3200);
+  assert.ok(await desktop.card.locator(selected).isVisible(),'default selection waits for explicit confirmation');
   assert.equal(await mobile.frame.evaluate(el=>el.scrollLeft),left);
+  await desktop.card.locator(selected).click();
   for (const {page,card} of [mobile,desktop]) {
     await card.locator('tr:has(.category:text-is("Chance")) td.locked').first().waitFor();
     assert.equal(await card.locator('[data-online="select"],[data-online="confirm"]').count(),0);

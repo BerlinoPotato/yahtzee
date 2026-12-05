@@ -131,11 +131,21 @@ try {
   assert.equal(await a.locator('.category-table thead th').count(),8);
   assert.ok(await square.evaluate(el=>el.offsetWidth >= 48 && el.offsetWidth === el.offsetHeight));
   await square.click();
-  await a.locator('[data-choice="11"] [data-score-countdown]').waitFor();
+  const confirmAssisted = a.locator('[data-choice="11"] .inline-confirm');
+  await confirmAssisted.waitFor();
+  await a.waitForTimeout(3200);
+  assert.equal((await readGame(columnId)).players[0].cards[1][2], undefined);
+  await confirmAssisted.click();
   await b.locator('input[data-category="12"]').waitFor();
   const firstCard = (await readGame(columnId)).players[0].cards[1];
   assert.equal(firstCard[1].crossed,true);
   assert.equal(firstCard[2].value,50);
+  await b.locator('details').filter({has:b.getByText('Settings',{exact:true})}).locator('summary').click();
+  await b.locator('[data-one-tap-scoring]').check();
+  await field(b,'faces').fill('12345');
+  await b.locator('td [data-action="assisted"][data-id="11"]').click();
+  await a.locator('input[data-category="12"]').waitFor();
+  assert.equal((await readGame(columnId)).players[1].cards[1][2].crossed,true);
   assert.equal(await submit(admin,'advance').isEnabled(),false);
   console.log('PASS new Physical columns: Alice and Bo alternate, a crossed box locks, the next score stays in R1, assisted scoring works.');
 
@@ -182,7 +192,6 @@ try {
   await field(b, 'faces').fill('44444');
   await b.getByText('Yahtzee!', {exact:true}).waitFor();
   await b.locator('td [data-action="assisted"][data-id="11"]').click();
-  await b.locator('[data-score-countdown]').waitFor();
   await main.getByText('50', {exact:true}).first().waitFor();
   assert.equal(await input.inputValue(), '0', 'zero draft survived another player’s live update and switching views');
 

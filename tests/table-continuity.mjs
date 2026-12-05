@@ -83,8 +83,8 @@ try {
   await desktop.locator('[data-dice-index="0"][data-dice-held="true"]').waitFor();
   assert.equal(await desktop.locator('[data-dice-index="0"]').getAttribute('data-dice-face'),await first.getAttribute('data-dice-face'));
   await choice.click();
-  await phone.locator('[data-score-countdown]').waitFor();
-  await phone.locator('[data-score-countdown]').click();
+  await phone.locator('[data-online="confirm"]:enabled').waitFor();
+  await desktop.locator('[data-online="confirm"]:enabled').waitFor();
   if (process.env.TABLE_MOBILE_PREVIEW) {
     await phone.evaluate(()=>scrollTo(0,0));
     await phone.screenshot({path:process.env.TABLE_MOBILE_PREVIEW});

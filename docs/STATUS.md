@@ -1,8 +1,12 @@
 # Yahtzee Live status
 
+## Score confirmation, 0.9.1
+
+December 5 at 23:45 Bangkok. Next checkpoint by 00:15. Replace automatic scoring after three seconds with an explicit preview and confirmation. Offer one-tap scoring in Settings and remember the choice in this browser. Local verification passed 142 unit tests and isolated Chromium checks for Physical, Online, and Solo. A preview remained uncommitted beyond the old deadline; selecting another category and explicit confirmation, one-tap scoring after reload, cross-outs, and multi-session score propagation passed. This is a Pages-only release compatible with the existing 0.8.0 Online backend.
+
 ## Round podium, 0.9.0
 
-December 5, 23:35 Bangkok. Verified round-only totals, bonuses, tied winners, optional photos, local dismissal and reopening. New Online and Solo games pause at intermission; existing rooms retain their original progression. The Physical host uses the existing round advance and final Finish game action. Legacy private Physical links without access to the roster have only their own card. The full unit run passed 141 checks; the final podium and Online view tests passed 22 checks. Isolated Playwright exercised two concurrent Firebase emulator sessions in both Online Solo and Physical, including dismissal, authorized continuation, persistence and live updates. Before deployment Render reported 0.8.0. Pending production checks are the Pages publish and Render 0.9.0 health capability.
+December 5, 23:35 Bangkok. Verified round-only totals, bonuses, tied winners, optional photos, local dismissal and reopening. New Online and Solo games pause at intermission; existing rooms retain their original progression. The Physical host uses the existing round advance and final Finish game action. Legacy private Physical links without access to the roster have only their own card. The full unit run passed 141 checks; the final podium and Online view tests passed 22 checks. Isolated Playwright exercised two concurrent Firebase emulator sessions in both Online Solo and Physical, including dismissal, authorized continuation, persistence and live updates. GitHub Pages published commit 0954752 (run 47543009260). Isolated Playwright verified the published modal at 390 and 1262 pixels using synthetic scores, including dismissal and reopening. The four-session Physical emulator acceptance passed. After publication the exact production Render /health URL still reported 0.8.0; the live Online/Solo intermission requires the owner to deploy the latest main commit on Render and verify 0.9.0 with roundPodium true. The /health endpoint rejects query strings. A real production game was not used for acceptance.
 
 ## Consistent 3D dice, 0.8.1
 

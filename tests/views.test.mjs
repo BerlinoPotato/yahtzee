@@ -227,6 +227,9 @@ test('calculated Physical choices rank immediate bonuses, show ties, and confirm
   const diceScores = [6,9,12,5,30].map((v,i)=>score(i+1,v,1));
   const s = {route:{kind:'play'},scope:'current',data:{game,player:{...alex,scores:diceScores}},draft:{category:'',value:'',faces:'11223'}};
   const html = render(s);
+  assert.match(html,/<summary>Settings<\/summary>.*?data-one-tap-scoring/);
+  assert.doesNotMatch(html,/lock it in 3 seconds/);
+  assert.doesNotMatch(render({route:{kind:'main'},data:{game,players:[alex]}}),/data-one-tap-scoring/);
   assert.match(html,/>R6<\/th>/);
   const cell = (markup,n) => markup.match(new RegExp('<td[^>]*data-choice="'+n+'"[^>]*>(.*?)</td>'))?.[0];
   assert.match(cell(html,0),/data-rank="best"/);

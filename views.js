@@ -1,3 +1,4 @@
+import {getOneTapScoring, scorePreferenceControl} from './client-state.js';
 import {escape} from './js/html.js';
 import {scoreOptions, scoreTotals as totals, scoresForRound, gameTotals} from './js/dice-scoring.mjs';
 import {avatarMarkup, profileEditor} from './profile.js';
@@ -222,7 +223,11 @@ export function optionLabel(game,scores,option) {
   return points + (option.extra ? ' + 100 Yahtzee bonus' : '') + (upperBonus ? ' + 35 upper bonus' : '');
 }
 
-export function choiceCells(game,scores,options,selected,{online = false, disabled = false,pending = false,countdown} = {}) {
+export function scoreChoiceHint() {
+  return getOneTapScoring() ? 'Tap a score or cross-out to lock it immediately.' : 'Select a score or cross-out, then confirm your choice.';
+}
+
+export function choiceCells(game,scores,options,selected,{online = false, disabled = false,pending = false} = {}) {
   const before = totals(scores).grand;
   const choices = new Map(options.map(option=>[option.category,{
     option, gain:totals([...scores,option]).grand - before
@@ -237,14 +242,9 @@ export function choiceCells(game,scores,options,selected,{online = false, disabl
     const preview = String(selected ?? '') === String(category);
     const blocked = disabled || pending && !preview ? ' disabled' : '';
     const short = game.ruleset === 'column13' && option.value === 0 ? '×' : option.value;
-    const label = 'Preview ' + CATEGORIES[category].label + ', ' + points + (rank === 'best' ? ', highest immediate score' : '');
+    const label = (getOneTapScoring() ? 'Lock ' : 'Preview ') + CATEGORIES[category].label + ', ' + points + (rank === 'best' ? ', highest immediate score' : '');
     const choose = (online ? 'data-online="select"' : 'data-action="assisted"') + ' data-id="'+category+'"';
     const confirm = online ? 'type="button" data-online="confirm" data-id="'+category+'"' : 'type="submit"';
-    if (countdown?.category === category) {
-      return '<td class="online-choice selected" data-choice="'+category+'"><button type="button" '+choose+
-        ' class="score-countdown" data-score-countdown aria-label="Cancel '+escape(CATEGORIES[category].label)+', '+escape(points)+'">'+
-        '<strong>'+escape(option.value)+'</strong> <span>Locking in <span data-seconds>3</span>s</span><progress max="3000" value="3000" aria-label="Time until score locks"></progress>Cancel</button></td>';
-    }
     return '<td class="online-choice' + (preview ? ' selected' : '') + '" data-choice="'+category+'" data-rank="'+rank+'"' +
       (online ? ' data-online-eligible' : '') + '>' + (preview ?
         '<span class="cell-preview" aria-live="polite"><strong>Proposed</strong> '+escape(points)+'</span><button '+confirm+
@@ -315,7 +315,7 @@ export function soloScorecard(game, human, round, navigation, currentCell) {
     sum('Round total',c => c.total.grand) + sum('Running total',c => c.running,'grand-total') + '</tbody>';
   return '<section class="panel card-panel solo-scorecards"><h2>Table scorecards</h2><div class="controls">' +
     '<strong>Round ' + round + ' of ' + game.max_rounds + '</strong>' + navigation + '</div>' +
-    (currentCell ? '<p class="choice-key">Tap a score to lock it in 3 seconds. Tap again to cancel. <b>★</b> Highest score including bonuses.</p>' : '') +
+    (currentCell ? '<p class="choice-key">' + scoreChoiceHint() + ' <b>★</b> Highest score including bonuses.</p>' : '') +
     scrollTable('Table scorecards, round ' + round,table,'solo-score-table') + '</section>';
 }
 
@@ -331,7 +331,7 @@ function scorecard(game, player, model, editable = false) {
   const optionsHistory = scoresForRound(game,player.scores);
   const options = open && /^[1-6]{5}$/.test(faces) ? scoreOptions([...faces].map(Number), optionsHistory) : [];
   const currentCell = options.length ? choiceCells(game,optionsHistory,options,model.draft.category,
-    {disabled:model.busy || Boolean(model.connection && model.connection !== 'Live' && !model.pendingScore),pending:model.pendingScore,countdown:model.countdown}) : model.currentCell;
+    {disabled:model.busy || Boolean(model.connection && model.connection !== 'Live' && !model.pendingScore),pending:model.pendingScore}) : model.currentCell;
   const total = gameTotals(game,player.scores);
   const cardTotals = totals(optionsHistory);
   const runningTotals = new Map(), roundTotals = new Map();
@@ -362,7 +362,7 @@ function scorecard(game, player, model, editable = false) {
   const viewOptions = editable && !faces ? '<div class="controls">' +
     button('This round', 'scope', { id: 'current', pressed: scope === 'current' }) +
     button('All rounds', 'scope', { id: 'all', pressed: scope === 'all' }) + '</div>' : '';
-  const hint = model.hint || (options.length ? 'Tap a score to lock it in 3 seconds. Tap again to cancel, or choose another box. Confirm cross-outs separately.' : open ? (column ? 'Enter a score in one open category. Enter 0 to cross it out.' : 'Enter points in one unused category. You can score zero.') :
+  const hint = model.hint || (options.length ? scoreChoiceHint() : open ? (column ? 'Enter a score in one open category. Enter 0 to cross it out.' : 'Enter points in one unused category. You can score zero.') :
     atRound && game.status === 'playing' && editable ? 'Round ' + game.round + ' confirmed. Waiting for the admin.' :
       column && editable && game.status === 'playing' ? 'Waiting for your turn.' :
       game.status === 'setup' ? 'The scorecard opens when the admin starts the game.' : '');
@@ -448,6 +448,7 @@ function showMain(model, game, players) {
 
 function showPlay(model, game, player) {
   return masthead(game.name, 'Player scorecard') + feedback(model) + profileEditor([player]) +
+    '<details class="panel score-settings"><summary>Settings</summary>' + scorePreferenceControl() + '</details>' +
     personalReview(game,player,scorecard(game, player, model, true));
 }
 

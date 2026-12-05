@@ -47,9 +47,19 @@ assert.equal(seeded.status,204,'local emulator fixture');
 
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage({viewport:{width:360,height:780},hasTouch:true});
   for (const mode of ['online','physical']) {
-    await page.goto(site+(mode==='online' ? '#online/play/'+online+'/' : '#play/')+players[0].secret);
+    const openPlayer = async slot => {
+      const page = await browser.newPage({viewport:{width:360,height:780},hasTouch:true});
+      await page.goto(site+(mode==='online' ? '#online/play/'+online+'/' : '#play/')+players[slot].secret);
+      return page;
+    };
+    const savedScore = async slot => {
+      const account = players[slot];
+      if (mode === 'physical') return database('/games/'+physical+'/players/'+slot+'/cards/6/6',{account});
+      const scores = await database('/onlineGames/'+online+'/public/players/'+slot+'/scores',{account});
+      return scores.find(entry=>entry.round === 6 && entry.ordinal === 6) ?? null;
+    };
+    const page = await openPlayer(0);
     if (mode === 'physical') await page.locator('[name="faces"]').fill(faces.join(''));
     const card = page.locator('[data-score-review]');
     const best = card.locator('td[data-choice="0"][data-rank="best"]');
@@ -86,49 +96,54 @@ try {
       el.scrollLeft += current.getBoundingClientRect().right-el.getBoundingClientRect().right;
     });
     await alternate.click();
-    const countdown = card.locator('[data-score-countdown]');
-    await countdown.waitFor({timeout:2500});
-    assert.ok(await countdown.getByRole('progressbar').count());
-    await countdown.click();
-    await countdown.waitFor({state:'detached'});
-    await alternate.click();
-    await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
-    await countdown.waitFor({state:'detached'});
-    await page.evaluate(()=>window.dispatchEvent(new Event('online')));
-    await page.locator('.connection').filter({hasText:'Live'}).waitFor();
-    await alternate.click();
-    await countdown.waitFor();
-    await page.evaluate(()=>{
-      Object.defineProperty(document,'hidden',{value:true,configurable:true});
-      document.dispatchEvent(new Event('visibilitychange'));
-      delete document.hidden;
-      document.dispatchEvent(new Event('visibilitychange'));
-    });
-    await countdown.waitFor({state:'detached'});
-    await page.locator('.connection').filter({hasText:'Live'}).waitFor();
-    await alternate.click();
-    const chosen = mode === 'online' ? best.locator('.score-square') : cross;
-    await chosen.press('Enter');
-    if(mode === 'physical') {
-      const confirm=card.locator('.inline-confirm');
-      await confirm.waitFor();
-      await page.waitForTimeout(3100);
-      await confirm.click();
-    } else {
-      await card.locator('[data-choice="0"] [data-score-countdown]').waitFor();
-      await page.waitForTimeout(800);
-      assert.equal(await countdown.count(),1);
-    }
+    const preview = card.locator('[data-choice="12"] .inline-confirm');
+    await preview.waitFor({timeout:2500});
+    // The superseded three-second deadline must never commit a preview.
+    await page.waitForTimeout(3300);
+    assert.equal(await savedScore(0),null,mode+' leaves the selected score uncommitted');
+    assert.ok(await preview.isVisible());
+    const finalCategory = mode === 'online' ? 0 : 11;
+    const finalSquare = mode === 'online' ? best.locator('.score-square') : cross;
+    await finalSquare.press('Enter');
+    await card.locator('[data-choice="'+finalCategory+'"] .inline-confirm').click();
     await card.locator('.score-square').first().waitFor({state:'detached'});
+    const manual = await savedScore(0);
+    assert.equal(manual.category,finalCategory);
+    assert.equal(manual.value,mode === 'online' ? 2 : 0);
+    if (mode === 'physical') assert.equal(manual.crossed,true);
     assert.equal(await card.locator('.category-table').count(),1);
     await card.locator('summary').click();
     assert.equal(await card.getAttribute('open'),null);
+    await page.close();
+
+    const second = await openPlayer(1);
+    const toggle = second.locator('[data-one-tap-scoring]');
+    await toggle.waitFor({state:'attached'});
+    const settings = toggle.locator('xpath=ancestor::details[1]');
+    assert.equal(await settings.getAttribute('open'),null,mode+' Settings initially collapsed');
+    await settings.locator('summary').click();
+    assert.equal(await toggle.isChecked(),false);
+    await toggle.check();
+    await second.reload();
+    await toggle.waitFor({state:'attached'});
+    assert.ok(await toggle.isChecked(),mode+' keeps one-tap choice across reload');
+    if (mode === 'online') {
+      await second.locator('[data-dice-action="roll"]:visible').first().click();
+    } else {
+      await second.locator('[name="faces"]').fill(faces.join(''));
+    }
+    const chance = second.locator('[data-score-review] [data-choice="12"] .score-square:enabled');
+    await chance.waitFor();
+    const value = Number(await chance.textContent());
+    assert.ok(value >= 5 && value <= 30);
+    await chance.click();
+    await second.locator('[data-score-review] .score-square').first().waitFor({state:'detached'});
+    const oneTap = await savedScore(1);
+    assert.equal(oneTap.category,12);
+    assert.equal(oneTap.value,value);
+    await second.close();
   }
-  const scored = await database('/onlineGames/'+online+'/public/players/0/scores',{account:players[0]});
-  assert.equal(scored.at(-1).value,2);
-  const crossed = await database('/games/'+physical+'/players/0/cards/6/6',{account:players[0]});
-  assert.equal(crossed.crossed,true);
-  console.log('PASS 360px Online and Physical full card, visible R6, 48px ranked squares, +35 bonus ranking, timed scoring, cancellation, switching, background and offline interruption, explicit cross-out and waiting review.');
+  console.log('PASS 360px Online and Physical scorecards: visible R6, 48px ranked squares, +35 bonus, durable manual confirmation, switching choices, collapsed Settings, remembered one-tap scoring, and persisted scores.');
 } catch (error) {
   console.error(String(error.stack).replace(/[a-f0-9]{32}/gi,'[id]'));
   process.exitCode=1;

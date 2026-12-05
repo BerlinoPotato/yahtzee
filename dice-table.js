@@ -1,3 +1,4 @@
+import {scorePreferenceControl,setOneTapScoring} from './client-state.js';
 import { createDiceAudio, createTimerAudio } from './dice-audio.js';
 import { createDicePresentation, FACE_PIPS } from './dice-model.js';
 
@@ -34,7 +35,8 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
     '<path class="sound-on" d="M15 9q3 3 0 6m3-9q6 6 0 12"/><path class="sound-off" d="m16 9 6 6m0-6-6 6"/></g></svg></button>' +
     '<input name="dice-volume" aria-label="Volume" type="range" min="0" max="100" step="5"></div>' +
     '<label>Timer sound <select name="dice-timer-sound"><option value="final">Last 10s</option>' +
-    '<option value="throughout">Always</option><option value="off">Off</option></select></label></div></details>';
+    '<option value="throughout">Always</option><option value="off">Off</option></select></label>' +
+    scorePreferenceControl(storage) + '</div></details>';
   container.replaceChildren(root);
   const stage = root.querySelector('.dice-tray');
   const celebration = root.querySelector('.dice-celebration');
@@ -64,6 +66,8 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
     scene?.setScale(sizes[size]);
     try { storage?.setItem('yahtzee.diceSize', size); } catch { /* Session only. */ }
   });
+  const scoringMode = root.querySelector('[data-one-tap-scoring]');
+  scoringMode.addEventListener('change', () => setOneTapScoring(scoringMode.checked,storage));
   const targets = [];
   let scene;
   let state;

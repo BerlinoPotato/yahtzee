@@ -37,9 +37,6 @@
 .online-choice.selected { background:#fff2ca; }
 .cell-preview { display:block; width:5.2rem; margin:0 auto .25rem; color:#493710; font-size:.78rem; line-height:1.22; }
 .cell-preview strong { display:block; }
-.score-countdown { width: 100%; min-width: 48px; min-height: 48px; padding: .15rem; background: #fff2ca; color: #493710; font-size: .75rem; line-height: 1.1; }
-.score-countdown > span { display: block; }
-.score-countdown progress { display: block; width: 90%; height: .3rem; margin: .15rem auto; accent-color: #705100; }
 .inline-confirm { width:5.2rem; min-height:48px; padding:.25rem; font-size:.8rem; line-height:1.15; }
 @media (prefers-reduced-motion:no-preference) {
   .new-roll-choices .online-choice:not(.selected) button:enabled { animation:show-choice 1s ease-out var(--pulse-delay,0ms) both; }

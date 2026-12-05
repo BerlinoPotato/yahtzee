@@ -115,18 +115,21 @@ export async function deliverLink(resolveUrl, title, copyOnly, stillCurrent) {
   catch { if (stillCurrent()) window.prompt('Copy this link',url); }
 }
 
-// The pending score belongs to this page. Only expiry can request a write.
-export function startScoreCountdown(root, category, valid, finish, dismiss) {
-  const deadline = performance.now() + 3000;
-  const timer = setInterval(() => {
-    if (document.hidden || !navigator.onLine || !valid()) { stop(); dismiss(); return; }
-    const left = Math.max(0, deadline - performance.now());
-    const button = root.querySelector('[data-score-countdown]');
-    if (!button) { stop(); dismiss(); return; }
-    button.querySelector('progress').value = left;
-    button.querySelector('[data-seconds]').textContent = Math.ceil(left / 1000);
-    if (!left) { stop(); finish(); }
-  }, 75);
-  function stop() { clearInterval(timer); }
-  return {category, stop};
+const oneTapKey = 'yahtzee.oneTapScoring';
+let sessionOneTap = false;
+
+export function getOneTapScoring(storage) {
+  try { return (storage ?? globalThis.localStorage).getItem(oneTapKey) === 'true'; }
+  catch { return sessionOneTap; }
+}
+
+export function setOneTapScoring(enabled, storage) {
+  sessionOneTap = enabled === true;
+  try { (storage ?? globalThis.localStorage).setItem(oneTapKey,String(sessionOneTap)); }
+  catch { /* Keep the setting for this session when storage is unavailable. */ }
+}
+
+export function scorePreferenceControl(storage) {
+  return '<label class="one-tap-setting"><input type="checkbox" data-one-tap-scoring' +
+    (getOneTapScoring(storage) ? ' checked' : '') + '> Lock scores with one tap</label>';
 }

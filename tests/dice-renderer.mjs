@@ -15,10 +15,10 @@ const site = createServer(async (request, response) => {
       '<link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./dice-table.css">' +
       '<main id="app"><div id="desk"></div></main>');
   }
-  if (!/^(style\.css|dice-[a-z]+\.js|dice-table\.css)$/.test(file)) return response.writeHead(404).end();
+  if (!/^(style\.css|client-state\.js|js\/dice-scoring\.mjs|dice-[a-z]+\.js|dice-table\.css)$/.test(file)) return response.writeHead(404).end();
   try {
     const contents = await readFile(new URL('../' + file, import.meta.url));
-    response.setHeader('Content-Type', file.endsWith('.js') ? 'text/javascript' : 'text/css').end(contents);
+    response.setHeader('Content-Type', file.endsWith('js') ? 'text/javascript' : 'text/css').end(contents);
   } catch { response.writeHead(404).end(); }
 });
 await new Promise(resolve => site.listen(0, '127.0.0.1', resolve));

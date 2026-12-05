@@ -110,21 +110,25 @@ try {
   await b.locator('.connection').filter({hasText:/Offline|Reconnecting/}).waitFor();
   const chance = a.locator('td [data-online="select"][data-id="12"]');
   await chance.click();
-  await a.locator('[data-score-countdown]').waitFor();
+  await action(a,'confirm').waitFor();
   await b.context().setOffline(false);
   await b.locator('.connection').filter({hasText:'Live'}).waitFor();
   await main.reload();
+  await action(a,'confirm').click();
   await Promise.all([watcher(a,'Bo').waitFor(),active(b).waitFor(),watcher(main,'Bo').waitFor()]);
   stage = 'complete six rounds';
+  for (const p of [a,b]) {
+    await p.locator('.dice-settings summary').click();
+    await p.locator('[data-one-tap-scoring]').check();
+    await p.locator('.dice-settings summary').click();
+  }
   for(let turn=1;turn<2*6*13;turn++) {
     if (turn % 26 === 0) await host.locator('[data-podium-action="continue"]').click();
     const p = turn%2 ? b : a;
     await active(p).waitFor();
     await rollButton(p).click();
     const choice = p.locator('[data-online="select"]:enabled').first();
-    const cross = await choice.locator('..').getAttribute('data-rank') === 'cross';
     await choice.click();
-    if (cross) await action(p,'confirm').click();
   }
   await main.locator('[data-podium-action="dismiss"]').click();
   await main.getByRole('heading',{name:'Game complete'}).waitFor();

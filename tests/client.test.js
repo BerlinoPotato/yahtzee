@@ -68,3 +68,14 @@ test('unavailable storage leaves private sharing usable for the signed-in sessio
   host.playerLink(id,playerId,'');
   assert.equal(host.playerLink(id,playerId),'');
 });
+test('one-tap scoring is off for a fresh browser and follows its saved preference', async () => {
+  const {getOneTapScoring,setOneTapScoring,scorePreferenceControl} = await import('../client-state.js');
+  const values = new Map();
+  const storage = {getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
+  assert.equal(getOneTapScoring(storage),false);
+  setOneTapScoring(true,storage);
+  assert.equal(getOneTapScoring(storage),true);
+  assert.match(scorePreferenceControl(storage),/data-one-tap-scoring checked/);
+  setOneTapScoring(false,storage);
+  assert.equal(getOneTapScoring(storage),false);
+});

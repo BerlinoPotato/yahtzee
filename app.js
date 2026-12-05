@@ -5,7 +5,7 @@ import {deliverResult} from './result-export.js';
 import {profileChanges} from './profile.js';
 import { adminAccess, soloAccess, getAdminUser } from './admin-auth.js';
 import * as config from './config.js';
-import { startScoreCountdown, deliverLink, gameLibrary, requiresAdmin, readRoute, reconcileScore, scoreRequest } from './client-state.js';
+import { getOneTapScoring, setOneTapScoring, deliverLink, gameLibrary, requiresAdmin, readRoute, reconcileScore, scoreRequest } from './client-state.js';
 import { CATEGORIES, escape, gameCatalog, lineSignInHandoff, loginView, render, revealScorecardColumn, scorecardColumn } from './views.js';
 
 const app = document.querySelector('#app');
@@ -23,15 +23,20 @@ let composing = false;
 const emptyDraft = () => ({ category: '', value: '', extra: false });
 const isCurrent = state => current === state && state.hash === location.hash;
 
-function cancelPhysical(state) {
-  if (!state?.countdown) return;
-  state.countdown.stop();
-  state.countdown = null;
-  state.draft = {...emptyDraft(),faces:state.draft.faces};
-}
+// Keep the visible confirmation policy in sync when another game tab changes it.
+window.addEventListener('storage', event => {
+  if (event.key !== 'yahtzee.oneTapScoring' && event.key !== null) return;
+  if (current?.route.mode === 'online') {
+    const checkbox = app.querySelector('[data-one-tap-scoring]');
+    if (checkbox) {
+      checkbox.checked = getOneTapScoring();
+      checkbox.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+  } else draw();
+});
+
 function draw() {
   if (!current || current.gated || composing || current.route.mode === 'online') return;
-  if (current.connection !== 'Live' || current.denied) cancelPhysical(current);
   const html = render(current);
   if (html === lastHTML) return;
   const focused = document.activeElement;
@@ -44,11 +49,14 @@ function draw() {
   const scroll = [...app.querySelectorAll('.score-scroll,.view-tabs')].map(el => el.scrollLeft);
   const previousColumn = scorecardColumn(app);
   const reviewOpen = app.querySelector('[data-score-review]')?.open;
+  const settingsOpen = app.querySelector('.score-settings')?.open;
   const profilesOpen = app.querySelector('.profile-editor')?.open;
   const profileDrafts = [...app.querySelectorAll('form[data-profile-slot]')];
   const wasShowingPodium = Boolean(app.querySelector('.round-podium[open]'));
   app.innerHTML = html;
   lastHTML = html;
+  const settings = app.querySelector('.score-settings');
+  if (settings && settingsOpen !== undefined) settings.open = settingsOpen;
   const editor = app.querySelector('.profile-editor');
   if (editor && profilesOpen !== undefined) editor.open = profilesOpen;
   for (const draft of profileDrafts) {
@@ -134,7 +142,6 @@ function updateAccount(scope,next) {
 }
 
 function openRoute() {
-  cancelPhysical(current);
   const route = readRoute(location.hash);
   if (route.kind === 'admin' && route.secret) {
     const canonical = (route.mode === 'online' ? '#online/admin/' : '#admin/') + route.id;
@@ -206,9 +213,6 @@ function updateLinks(state) {
 
 function acceptData(state, data) {
   const old = state.data;
-  if (state.countdown && (!old || old.game.round !== data.game.round || old.game.status !== data.game.status ||
-      old.game.ordinal !== data.game.ordinal || old.game.activeSlot !== data.game.activeSlot ||
-      JSON.stringify(old.player?.scores) !== JSON.stringify(data.player?.scores))) cancelPhysical(state);
   state.data = data;
   if (state.route.kind === 'play') {
     if (old?.game.round !== data.game.round || old?.game.status !== data.game.status ||
@@ -336,7 +340,6 @@ async function change(action, playerId, profileForm) {
         if (!window.confirm('Replace this player’s link? Their old link will stop working.')) return;
         break;
       case 'score': {
-        if (state.countdown) return;
         if (state.pendingScore) { await refresh(state, true); return; }
         body = scoreRequest(state.data, state.draft);
         const label = CATEGORIES[body.category].label;
@@ -460,7 +463,13 @@ function trackInput(event) {
   if (!current || current.gated || current.route.mode === 'online') return;
   const field = event.target;
   const state = current;
-  if (field.name === 'faces') cancelPhysical(state);
+  if (field.matches('[data-one-tap-scoring]')) {
+    if (event.type === 'change') {
+      setOneTapScoring(field.checked);
+      draw();
+    }
+    return;
+  }
   if (field.name === 'faces' && state.draft.faces !== field.value) {
     state.draft = { ...emptyDraft(), faces: field.value };
     draw();
@@ -520,24 +529,13 @@ app.addEventListener('click', event => {
     return;
   }
   if (action === 'assisted' && current.connection === 'Live' && !current.busy && !current.pendingScore) {
-    const state = current, previous = state.countdown?.category;
-    cancelPhysical(state);
-    if (previous === Number(id)) { draw(); return; }
     const {faces} = current.draft;
     if (!/^[1-6]{5}$/.test(faces)) return;
     const option = scoreOptions([...faces].map(Number),scoresForRound(current.data.game,current.data.player.scores))
       .find(entry=>entry.category === Number(id));
     if (!option) return;
     current.draft = {faces,category:id,value:String(option.value),extra:Boolean(option.extra)};
-    if (option.value > 0) {
-      state.countdown = startScoreCountdown(app,option.category,
-        () => isCurrent(state) && !state.busy && !state.denied && state.connection === 'Live' && state.draft.faces === faces,
-        () => { state.countdown = null; change('score'); },
-        () => { cancelPhysical(state); draw(); });
-      draw();
-      if (!event.detail) app.querySelector('[data-score-countdown]')?.focus({preventScroll:true});
-      return;
-    }
+    if (getOneTapScoring()) { change('score'); return; }
     draw();
     if (!event.detail) app.querySelector('.inline-confirm')?.focus({preventScroll:true});
   }
@@ -560,7 +558,7 @@ app.addEventListener('cancel', event => {
 
 function resume(event) {
   if (!current || current.gated || current.route.mode === 'online') return;
-  if (document.hidden) { cancelPhysical(current); draw(); current.provider.stopWatching(); return; }
+  if (document.hidden) { current.provider.stopWatching(); return; }
   if (!current.busy) refresh(current);
   else if (event) current.resumeRequested = true;
 }
