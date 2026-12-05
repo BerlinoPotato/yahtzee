@@ -1,8 +1,12 @@
 # Yahtzee Live status
 
+## Existing Online and Solo round celebrations, 0.9.2
+
+December 5, 23:55 Bangkok. Next checkpoint by 00:25. Reproduced a missing podium after automatic round advancement. Show the latest completed round from saved scores and automatically open its podium on a live round transition.
+
 ## Score confirmation, 0.9.1
 
-December 5 at 23:45 Bangkok. Next checkpoint by 00:15. Replace automatic scoring after three seconds with an explicit preview and confirmation. Offer one-tap scoring in Settings and remember the choice in this browser. Local verification passed 142 unit tests and isolated Chromium checks for Physical, Online, and Solo. A preview remained uncommitted beyond the old deadline; selecting another category and explicit confirmation, one-tap scoring after reload, cross-outs, and multi-session score propagation passed. This is a Pages-only release compatible with the existing 0.8.0 Online backend.
+December 5 at 23:45 Bangkok. Next checkpoint by 00:15. Replace automatic scoring after three seconds with an explicit preview and confirmation. Offer one-tap scoring in Settings and remember the choice in this browser. Local verification passed 142 unit tests and isolated Chromium checks for Physical, Online, and Solo. A preview remained uncommitted beyond the old deadline; selecting another category and explicit confirmation, one-tap scoring after reload, cross-outs, and multi-session score propagation passed. Pages deployed 143be52 (run 47544558308). Isolated Chromium verified both modes against published assets with sample scores at 390px and 1262px. The solo emulator full round passed. The broader Online suite stopped at its existing 48px die-target assertion; a diagnostic completed round one but the 0.8.0 local backend lacked intermission. This Pages-only scoring change works with that backend.
 
 ## Round podium, 0.9.0
 

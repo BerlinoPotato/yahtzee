@@ -231,3 +231,14 @@ test('the completed round podium credits only this round including bonuses and c
   assert.equal(onlineViews.onlineRoundPodium({...s,role:'player',slot:'0',game:{...game,solo:true}}).canContinue,true);
   assert.equal(onlineViews.onlineRoundPodium({...s,game:{...game,status:'playing'}}),null);
 });
+test('an automatically advanced solo table can replay the previous round without advancing again', () => {
+  const game = normalizeOnline({...raw,solo:true,status:'playing',round:3,ruleset:'column13',
+    players:[{id:'0',name:'Beee',scores:[{round:1,category:12,value:20},{round:2,category:12,value:25},{round:3,category:12,value:18}]},
+      {id:'1',name:'Monkie',robot:true,scores:[{round:2,category:12,value:17}]}]});
+  const state={game,role:'player',slot:'0',route:{kind:'play',solo:true},form:{},links:{},now:3000};
+  assert.match(renderOnline(state),/Round 2 results/);
+  assert.equal(onlineViews.onlineRoundPodium(state),null);
+  const replay=onlineViews.onlineRoundPodium({...state,replayRound:2});
+  assert.deepEqual(replay.players.map(p=>p.total),[25,17]);
+  assert.equal(replay.canContinue,false);
+});

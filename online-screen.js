@@ -4,7 +4,7 @@ import {deliverResult} from './result-export.js';
 import {getOneTapScoring, deliverLink} from './client-state.js';
 import { OnlineService } from './online-provider.js';
 import { revealScorecardColumn, scorecardColumn } from './views.js';
-import { normalizeOnline, onlineRoundPodium, onlineControls, clockDisplay, confirmationDice, recheckAccess, renderOnline, rollWindow } from './online-views.js';
+import { normalizeOnline, completedRound, onlineRoundPodium, onlineControls, clockDisplay, confirmationDice, recheckAccess, renderOnline, rollWindow } from './online-views.js';
 
 const uncertainty = error => !error.status || error.status >= 500;
 
@@ -316,6 +316,10 @@ export function mountOnline(root, route, endpoint) {
       });
     }
     capturedSeq = Math.max(capturedSeq,...game.events.map(event=>event.seq));
+    if (game.round !== old?.round || game.status !== old?.status) {
+      s.replayRound = old?.status === 'playing' && game.status === 'playing' && game.round > old.round
+        ? completedRound(game) : null;
+    }
     s.game = game;
     if (verify) { refresh(); return; }
     draw();
@@ -541,7 +545,7 @@ export function mountOnline(root, route, endpoint) {
       }
       return;
     }
-    if (action === 'round-results') { dismissedPodium = null; syncPodium(); return; }
+    if (action === 'round-results') { s.replayRound = completedRound(s.game); dismissedPodium = null; syncPodium(); return; }
     if (action === 'profiles') { openProfiles(); return; }
     if (action === 'tab') { s.tab = id; draw(); return; }
     if (action === 'select' && event.detail === 0) keyboardChoice = Number(id);

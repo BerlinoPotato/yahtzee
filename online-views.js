@@ -237,15 +237,20 @@ function history(s) {
     (player ? scorecard(game,player,{scope:'all',draft:{}}) : standings(game,game.players));
 }
 
-export function onlineRoundPodium({game, role, slot, route}) {
-  if (!game || !['intermission','finished'].includes(game.status)) return null;
-  const round = game.round;
+export function completedRound(game) {
+  if (game?.status === 'playing') return Math.max(0,game.round - 1);
+  return ['intermission','finished'].includes(game?.status) ? game.round : 0;
+}
+
+export function onlineRoundPodium({game, role, slot, route, replayRound}) {
+  const round = completedRound(game);
+  if (!round || (game.status === 'playing' && replayRound !== round)) return null;
   const players = game.players.map(player => {
     const through = n => gameTotals(game, player.scores.filter(entry => entry.round <= n)).grand;
     return {name:display(player), avatar:player.avatar, total:through(round) - through(round - 1)};
   });
   const finished = game.status === 'finished';
-  return {round,players,finished,canContinue:!finished && (
+  return {round,players,finished,canContinue:game.status === 'intermission' && (
     (role === 'admin' && route.kind === 'admin') ||
     (game.solo === true && role === 'player' && game.players.some(p => p.id === slot && !p.robot))
   )};
@@ -266,8 +271,9 @@ export function renderOnline(s) {
       (play ? '<form data-online-form="name">' + inputName('displayName','Display name',s.form.displayName ?? slotOf(game,s.slot)?.name) +
       submit('Save name',s.busy || !s.online) + '</form>' + (s.profiles ? button('Player profiles','profiles') : '') : linkActions(button,'main')) + '</section>');
   }
-  const summary = ['intermission','finished'].includes(game.status) ?
-    '<div class="controls">' + button('Round ' + game.round + ' results','round-results') + '</div>' : '';
+  const previous = completedRound(game);
+  const summary = previous ?
+    '<div class="controls">' + button('Round ' + previous + ' results','round-results') + '</div>' : '';
   return head + summary + (game.status === 'playing' && game.turn ? table(s) : '') +
     (game.status === 'finished' && s.hadTable ? '<div data-online-table></div>' : '') +
     (play && game.status === 'playing' ? '' : lastConfirmation(game) + recentScores(game)) + (admin ? management(s) : '') +
