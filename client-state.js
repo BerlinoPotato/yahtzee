@@ -114,3 +114,19 @@ export async function deliverLink(resolveUrl, title, copyOnly, stillCurrent) {
   try { await navigator.clipboard.writeText(url); return 'copied'; }
   catch { if (stillCurrent()) window.prompt('Copy this link',url); }
 }
+
+// The pending score belongs to this page. Only expiry can request a write.
+export function startScoreCountdown(root, category, valid, finish, dismiss) {
+  const deadline = performance.now() + 3000;
+  const timer = setInterval(() => {
+    if (document.hidden || !navigator.onLine || !valid()) { stop(); dismiss(); return; }
+    const left = Math.max(0, deadline - performance.now());
+    const button = root.querySelector('[data-score-countdown]');
+    if (!button) { stop(); dismiss(); return; }
+    button.querySelector('progress').value = left;
+    button.querySelector('[data-seconds]').textContent = Math.ceil(left / 1000);
+    if (!left) { stop(); finish(); }
+  }, 75);
+  function stop() { clearInterval(timer); }
+  return {category, stop};
+}

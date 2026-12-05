@@ -7,7 +7,7 @@ import { verifyDisposedWrite } from './disposed-write.mjs';
 
 const site = 'http://127.0.0.1:' + (process.env.SITE_PORT || '4173') + '/yahtzee/';
 const databaseSocket = /^ws:\/\/127\.0\.0\.1:9000\/\.ws(?:\?|$)/;
-const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
+const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
 const errors = [];
 const action = (page, name) => page.locator('[data-action="' + name + '"]');
 const submit = (page, name) => action(page, name).locator('button[type=submit]');
@@ -111,7 +111,7 @@ try {
   assert.equal(await a.locator('.category-table thead th').count(),8);
   assert.ok(await square.evaluate(el=>el.offsetWidth >= 48 && el.offsetWidth === el.offsetHeight));
   await square.click();
-  await choice.getByRole('button',{name:'Confirm score'}).click();
+  await a.locator('[data-choice="11"] [data-score-countdown]').waitFor();
   await b.locator('input[data-category="12"]').waitFor();
   const firstCard = (await readGame(columnId)).players[0].cards[1];
   assert.equal(firstCard[1].crossed,true);
@@ -161,7 +161,7 @@ try {
   await field(b, 'faces').fill('44444');
   await b.getByText('Yahtzee!', {exact:true}).waitFor();
   await b.locator('td [data-action="assisted"][data-id="11"]').click();
-  await submit(b, 'score').click();
+  await b.locator('[data-score-countdown]').waitFor();
   await main.getByText('50', {exact:true}).first().waitFor();
   assert.equal(await input.inputValue(), '0', 'zero draft survived another player’s live update and switching views');
 
@@ -188,7 +188,7 @@ try {
   assert.equal(await a.locator('input[data-category="0"]:enabled').count(), 0);
   assert.equal(await a.locator('input[data-category]:enabled').count(), 12);
   await verifyDisposedWrite(a, id, alice.slot);
-  await verifyPrivateLinks(admin, id, bob.slot, b);
+  await verifyPrivateLinks(admin, id, bob.slot, b, host);
   for (const [rounds, size] of [[6,2],[10,3],[13,4]]) {
     const fixture = await completedGame(rounds, size);
     await main.goto(site + '#main/' + fixture.game.id);

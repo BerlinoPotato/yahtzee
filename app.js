@@ -4,7 +4,7 @@ import { clearOnlineInvites, listOnlineGames, deleteOnlineGame } from './online-
 import {deliverResult} from './result-export.js';
 import { adminAccess, soloAccess, getAdminUser } from './admin-auth.js';
 import * as config from './config.js';
-import { deliverLink, gameLibrary, requiresAdmin, readRoute, reconcileScore, scoreRequest } from './client-state.js';
+import { startScoreCountdown, deliverLink, gameLibrary, requiresAdmin, readRoute, reconcileScore, scoreRequest } from './client-state.js';
 import { CATEGORIES, escape, gameCatalog, lineSignInHandoff, loginView, render, revealScorecardColumn, scorecardColumn } from './views.js';
 
 const app = document.querySelector('#app');
@@ -22,8 +22,15 @@ let composing = false;
 const emptyDraft = () => ({ category: '', value: '', extra: false });
 const isCurrent = state => current === state && state.hash === location.hash;
 
+function cancelPhysical(state) {
+  if (!state?.countdown) return;
+  state.countdown.stop();
+  state.countdown = null;
+  state.draft = {...emptyDraft(),faces:state.draft.faces};
+}
 function draw() {
   if (!current || current.gated || composing || current.route.mode === 'online') return;
+  if (current.connection !== 'Live' || current.denied) cancelPhysical(current);
   const html = render(current);
   if (html === lastHTML) return;
   const focused = document.activeElement;
@@ -98,6 +105,7 @@ function updateAccount(scope,next) {
 }
 
 function openRoute() {
+  cancelPhysical(current);
   const route = readRoute(location.hash);
   if (route.kind === 'admin' && route.secret) {
     const canonical = (route.mode === 'online' ? '#online/admin/' : '#admin/') + route.id;
@@ -169,6 +177,7 @@ function updateLinks(state) {
 
 function acceptData(state, data) {
   const old = state.data;
+  cancelPhysical(state);
   state.data = data;
   if (state.route.kind === 'play') {
     if (!old || state.form.displayName === old.player.name) state.form.displayName = data.player.name;
@@ -292,6 +301,7 @@ async function change(action, playerId) {
         if (!window.confirm('Replace this player’s link? Their old link will stop working.')) return;
         break;
       case 'score': {
+        if (state.countdown) return;
         if (state.pendingScore) { await refresh(state, true); return; }
         body = scoreRequest(state.data, state.draft);
         const label = CATEGORIES[body.category].label;
@@ -414,6 +424,7 @@ function trackInput(event) {
   if (!current || current.gated || current.route.mode === 'online') return;
   const field = event.target;
   const state = current;
+  if (field.name === 'faces') cancelPhysical(state);
   if (field.name === 'faces' && state.draft.faces !== field.value) {
     state.draft = { ...emptyDraft(), faces: field.value };
     draw();
@@ -460,13 +471,25 @@ app.addEventListener('click', event => {
     }
     return;
   }
-  if (action === 'assisted' && !current.busy && !current.pendingScore) {
+  if (action === 'assisted' && current.connection === 'Live' && !current.busy && !current.pendingScore) {
+    const state = current, previous = state.countdown?.category;
+    cancelPhysical(state);
+    if (previous === Number(id)) { draw(); return; }
     const {faces} = current.draft;
     if (!/^[1-6]{5}$/.test(faces)) return;
     const option = scoreOptions([...faces].map(Number),scoresForRound(current.data.game,current.data.player.scores))
       .find(entry=>entry.category === Number(id));
     if (!option) return;
     current.draft = {faces,category:id,value:String(option.value),extra:Boolean(option.extra)};
+    if (option.value > 0) {
+      state.countdown = startScoreCountdown(app,option.category,
+        () => isCurrent(state) && !state.busy && !state.denied && state.connection === 'Live' && state.draft.faces === faces,
+        () => { state.countdown = null; change('score'); },
+        () => { cancelPhysical(state); draw(); });
+      draw();
+      if (!event.detail) app.querySelector('[data-score-countdown]')?.focus({preventScroll:true});
+      return;
+    }
     draw();
     if (!event.detail) app.querySelector('.inline-confirm')?.focus({preventScroll:true});
   }
@@ -482,7 +505,7 @@ app.addEventListener('click', event => {
 
 function resume(event) {
   if (!current || current.gated || current.route.mode === 'online') return;
-  if (document.hidden) { current.provider.stopWatching(); return; }
+  if (document.hidden) { cancelPhysical(current); draw(); current.provider.stopWatching(); return; }
   if (!current.busy) refresh(current);
   else if (event) current.resumeRequested = true;
 }

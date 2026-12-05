@@ -1,5 +1,5 @@
 import {deliverResult} from './result-export.js';
-import {deliverLink} from './client-state.js';
+import {startScoreCountdown, deliverLink} from './client-state.js';
 import { OnlineService } from './online-provider.js';
 import { revealScorecardColumn, scorecardColumn } from './views.js';
 import { normalizeOnline, onlineControls, clockDisplay, confirmationDice, recheckAccess, renderOnline, rollWindow } from './online-views.js';
@@ -69,6 +69,10 @@ export function mountOnline(root, route, endpoint) {
   const formValues = form => Object.fromEntries(new FormData(form));
   const serverNow = () => Date.now() + s.offset;
 
+  function cancelScore() {
+    s.countdown?.stop();
+    s.countdown = null;
+  }
   function clearConfirmation() {
     clearTimeout(confirmationTimer);
     if (shownConfirmation) renderer?.showConfirmedDice([],0);
@@ -169,6 +173,7 @@ export function mountOnline(root, route, endpoint) {
 
   function draw() {
     if (!current() || composing && !s.denied) return;
+    if (!s.online || s.denied) cancelScore();
     s.now = serverNow();
     const html = renderOnline(s);
     if (html !== lastHTML) {
@@ -264,6 +269,7 @@ export function mountOnline(root, route, endpoint) {
       });
     }
     capturedSeq = Math.max(capturedSeq,...game.events.map(event=>event.seq));
+    if (old?.version !== game.version) cancelScore();
     s.game = game;
     if (verify) { refresh(); return; }
     draw();
@@ -351,6 +357,7 @@ export function mountOnline(root, route, endpoint) {
       if (action === 'settings') s.notice = 'Turn settings saved.';
       s.online = !initialLive || hadConnection; s.connection = s.online ? 'Live' : 'Reconnecting';
       accept(result.public);
+      return result.public;
     } catch (error) {
       if (!current()) return;
       if (uncertainty(error)) {
@@ -373,14 +380,32 @@ export function mountOnline(root, route, endpoint) {
       const command = await service.prepare(action,params,s.game);
       if (!current()) return;
       s.busy = false;
-      await send(command);
+      return await send(command);
     } catch (error) { if (current()) { s.busy = false; fail(error); } }
   }
   function play(action,id) {
     const controls = onlineControls(s.game,s,serverNow());
+    if (action === 'roll' || action === 'hold') cancelScore();
     if (action === 'roll' && controls.roll) act('roll');
     if (action === 'hold' && controls.hold) act('hold',{index:Number(id),held:!s.game.turn.held[id]});
-    if (action === 'select' && controls.score) act('select',{category:Number(id)});
+    if (action === 'select' && controls.score) {
+      const category = Number(id), previous = s.countdown?.category;
+      cancelScore();
+      if (previous === category) { draw(); return; }
+      const cell = root.querySelector('[data-choice="'+category+'"]');
+      if (cell?.dataset.rank === 'cross') { act('select',{category}); return; }
+      const game = s.game, hash = location.hash;
+      const valid = () => current() && hash === location.hash && game.version === s.game?.version &&
+        onlineControls(s.game,s,serverNow()).score;
+      s.countdown = startScoreCountdown(root,category,valid,async () => {
+        cancelScore();
+        const selected = await act('select',{category});
+        if (current() && hash === location.hash && !document.hidden && navigator.onLine && s.online &&
+            selected?.version === s.game?.version && s.game?.turn?.id === game.turn.id &&
+            s.game.turn.selection?.category === category) act('confirm');
+      },() => { cancelScore(); draw(); });
+      draw();
+    }
     if (action === 'confirm' && controls.score && s.game.turn.selection) act('confirm');
   }
   async function share(action, id, copyOnly = false) {
@@ -458,7 +483,7 @@ export function mountOnline(root, route, endpoint) {
     else play(action,id);
   });
   on(document,'visibilitychange',() => {
-    if (document.hidden) { service?.stopWatching(); s.online = false; silentSnapshot = true; clearConfirmation(); }
+    if (document.hidden) { cancelScore(); service?.stopWatching(); s.online = false; silentSnapshot = true; clearConfirmation(); }
     else refresh();
   });
   on(window,'online',() => {
@@ -471,7 +496,7 @@ export function mountOnline(root, route, endpoint) {
   refresh();
   const timer = setInterval(tick,250);
   return () => {
-    closed = true; clearInterval(timer); clearTimeout(retryHandle); clearConfirmation(); events.abort(); renderer?.destroy(); service?.close();
+    closed = true; cancelScore(); clearInterval(timer); clearTimeout(retryHandle); clearConfirmation(); events.abort(); renderer?.destroy(); service?.close();
     root.classList.remove('online-screen');
   };
 }

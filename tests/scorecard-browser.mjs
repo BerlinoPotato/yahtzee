@@ -40,11 +40,12 @@ for (const [i,p] of players.entries()) {
   paths['owners/'+physical+'/'+i] = p.id;
   paths['links/'+p.id] = {game:physical,slot:String(i)};
 }
-const seeded = await fetch(databaseOrigin+'/.json?ns=demo-yahtzee-default-rtdb',{method:'PATCH',
+const seeded = await fetch(databaseOrigin+'/.json?ns=demo-yahtzee-default-rtdb&print=silent',{method:'PATCH',
   headers:{Authorization:'Bearer owner','Content-Type':'application/json'},body:JSON.stringify(paths)});
-assert.equal(seeded.status,200,'local emulator fixture');
+await seeded.text();
+assert.equal(seeded.status,204,'local emulator fixture');
 
-const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || 'chrome'});
+const browser = await chromium.launch();
 try {
   const page = await browser.newPage({viewport:{width:360,height:780},hasTouch:true});
   for (const mode of ['online','physical']) {
@@ -54,7 +55,7 @@ try {
     const best = card.locator('td[data-choice="0"][data-rank="best"]');
     await best.locator('button:enabled').waitFor();
     if (mode === 'online') {
-      assert.equal(await page.locator('.online-turn + [data-score-review]').count(),1);
+      assert.equal(await page.locator('.online-turn ~ [data-score-review]').count(),1);
       assert.equal(await page.locator('.online-runners,.score-hero,.online-proposal').count(),0);
     }
     const sizes = await card.evaluate(el=>{
@@ -70,7 +71,7 @@ try {
     assert.match(await best.locator('button').getAttribute('aria-label'),/2 points \+ 35 upper bonus/);
     const alternate = card.locator('[data-choice="12"][data-rank="positive"] button');
     const cross = card.locator('[data-choice="11"][data-rank="cross"] button');
-    assert.equal(await cross.textContent(),'×');
+    assert.equal(await cross.textContent(),'\u00d7');
     assert.equal(await card.locator('[data-choice="1"]').count(),0,'locked current category');
     const colors = new Set();
     for (const button of [best.locator('button'),alternate,cross]) {
@@ -85,15 +86,39 @@ try {
       el.scrollLeft += current.getBoundingClientRect().right-el.getBoundingClientRect().right;
     });
     await alternate.click();
-    const proposed = card.locator('td[data-choice="12"] .inline-confirm:enabled');
-    await proposed.waitFor();
-    assert.ok(await proposed.evaluate(el=>el.getBoundingClientRect().right<=el.closest('.score-scroll').getBoundingClientRect().right+1),
-      mode+' inline confirm remains fully visible');
+    const countdown = card.locator('[data-score-countdown]');
+    await countdown.waitFor({timeout:2500});
+    assert.ok(await countdown.getByRole('progressbar').count());
+    await countdown.click();
+    await countdown.waitFor({state:'detached'});
+    await alternate.click();
+    await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
+    await countdown.waitFor({state:'detached'});
+    await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+    await page.locator('.connection').filter({hasText:'Live'}).waitFor();
+    await alternate.click();
+    await countdown.waitFor();
+    await page.evaluate(()=>{
+      Object.defineProperty(document,'hidden',{value:true,configurable:true});
+      document.dispatchEvent(new Event('visibilitychange'));
+      delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await countdown.waitFor({state:'detached'});
+    await page.locator('.connection').filter({hasText:'Live'}).waitFor();
+    await alternate.click();
     const chosen = mode === 'online' ? best.locator('.score-square') : cross;
-    await chosen.focus(); await chosen.press('Enter');
-    const confirm = card.locator('.inline-confirm:focus');
-    await confirm.waitFor();
-    await confirm.click();
+    await chosen.press('Enter');
+    if(mode === 'physical') {
+      const confirm=card.locator('.inline-confirm');
+      await confirm.waitFor();
+      await page.waitForTimeout(3100);
+      await confirm.click();
+    } else {
+      await card.locator('[data-choice="0"] [data-score-countdown]').waitFor();
+      await page.waitForTimeout(800);
+      assert.equal(await countdown.count(),1);
+    }
     await card.locator('.score-square').first().waitFor({state:'detached'});
     assert.equal(await card.locator('.category-table').count(),1);
     await card.locator('summary').click();
@@ -103,8 +128,8 @@ try {
   assert.equal(scored.at(-1).value,2);
   const crossed = await database('/games/'+physical+'/players/0/cards/6/6',{account:players[0]});
   assert.equal(crossed.crossed,true);
-  console.log('PASS 360px Online and Physical full card, visible R6, 48px ranked squares, +35 bonus ranking, alternate preview, keyboard inline confirmation, crossed box and waiting review.');
+  console.log('PASS 360px Online and Physical full card, visible R6, 48px ranked squares, +35 bonus ranking, timed scoring, cancellation, switching, background and offline interruption, explicit cross-out and waiting review.');
 } catch (error) {
-  console.error(String(error.message).replace(/[a-f0-9]{32}/gi,'[id]'));
+  console.error(String(error.stack).replace(/[a-f0-9]{32}/gi,'[id]'));
   process.exitCode=1;
 } finally { await browser.close(); }

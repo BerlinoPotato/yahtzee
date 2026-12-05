@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## Three-second scoring, 0.7.2
+
+December 5, 22:30 Bangkok checkpoint. Next checkpoint by 23:00. Local Playwright verified switching, tap-to-cancel, interruption on background or offline, and explicit cross-outs. Two isolated solo sessions observed one server-confirmed score. The countdown runs on the selecting device. Existing server turn and version checks enforce the lock. Pages deployment pending.
+
 ## Scorecard contrast, 0.7.1
 
 Locked scores have a gray background and a padlock. Available positive scores use white buttons with a blue outline. The highest scores retain their light-blue fill and star. Isolated Playwright checked the rendered styles and padlock at 360 and 1000 pixels.

@@ -110,23 +110,20 @@ try {
   await b.locator('.connection').filter({hasText:/Offline|Reconnecting/}).waitFor();
   const chance = a.locator('td [data-online="select"][data-id="12"]');
   await chance.click();
-  await a.locator('td:has([data-online="confirm"])').waitFor();
-  await main.locator('.online-proposal').filter({hasText:'Chance'}).waitFor();
+  await a.locator('[data-score-countdown]').waitFor();
   await b.context().setOffline(false);
   await b.locator('.connection').filter({hasText:'Live'}).waitFor();
-  assert.equal(await b.locator('.online-proposal').count(),0);
   await main.reload();
-  await watcher(main,'Alice').waitFor();
-  await main.locator('.online-proposal').filter({hasText:'Chance'}).waitFor();
-  await action(a,'confirm').click();
   await Promise.all([watcher(a,'Bo').waitFor(),active(b).waitFor(),watcher(main,'Bo').waitFor()]);
   stage = 'complete six rounds';
   for(let turn=1;turn<2*6*13;turn++) {
     const p = turn%2 ? b : a;
     await active(p).waitFor();
     await rollButton(p).click();
-    await p.locator('[data-online="select"]:enabled').first().click();
-    await action(p,'confirm').click();
+    const choice = p.locator('[data-online="select"]:enabled').first();
+    const cross = await choice.locator('..').getAttribute('data-rank') === 'cross';
+    await choice.click();
+    if (cross) await action(p,'confirm').click();
   }
   await main.getByRole('heading',{name:'Game complete'}).waitFor();
   const total = await main.locator('output[aria-label="Final score"]').first().textContent();

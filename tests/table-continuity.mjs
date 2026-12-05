@@ -48,14 +48,15 @@ try {
     }).observe(document.querySelector('#app'),{subtree:true,childList:true});
   });
   await phone.locator('[data-dice-action="roll"]').click();
-  const choice=phone.locator('[data-online="select"]:enabled').first();
+  const choice=phone.locator('[data-rank="best"] [data-online="select"]:enabled').first();
   await choice.waitFor();
   const first=phone.locator('[data-dice-index="0"]');
   await first.click();
   await desktop.locator('[data-dice-index="0"][data-dice-held="true"]').waitFor();
   assert.equal(await desktop.locator('[data-dice-index="0"]').getAttribute('data-dice-face'),await first.getAttribute('data-dice-face'));
   await choice.click();
-  await phone.locator('[data-online="confirm"]').waitFor();
+  await phone.locator('[data-score-countdown]').waitFor();
+  await phone.locator('[data-score-countdown]').click();
   if (process.env.TABLE_MOBILE_PREVIEW) {
     await phone.evaluate(()=>scrollTo(0,0));
     await phone.screenshot({path:process.env.TABLE_MOBILE_PREVIEW});

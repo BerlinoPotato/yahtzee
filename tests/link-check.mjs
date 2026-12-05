@@ -23,7 +23,7 @@ export async function capturePlayerLink(admin, id, slot) {
   return { url: original, secret: token, slot };
 }
 
-export async function verifyPrivateLinks(admin, id, slot, revokedPlayer) {
+export async function verifyPrivateLinks(admin, id, slot, revokedPlayer, host) {
   const sharePlayer = playerButton(admin, 'share-player', slot);
   const rotate = playerButton(admin, 'rotate', slot);
   const { url: original, secret: token } = await capturePlayerLink(admin, id, slot);

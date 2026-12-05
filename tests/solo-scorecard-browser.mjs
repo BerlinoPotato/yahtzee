@@ -32,8 +32,8 @@ while (record.public.round === 1) {
 humanAction('roll');
 const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || undefined});
 try {
-  const seeded = await fetch(gameUrl,{method:'PUT',headers,body:JSON.stringify(record)});
-  assert.equal(seeded.status,200);
+  const seeded = await fetch(gameUrl + '&print=silent',{method:'PUT',headers,body:JSON.stringify(record)});
+  assert.equal(seeded.status,204);
   async function open(width) {
     const page = await browser.newPage({viewport:{width,height:800},reducedMotion:'reduce'});
     await page.addInitScript(() => {
@@ -77,9 +77,9 @@ try {
   });
   assert.ok(left>0);
   await desktop.card.locator('[data-online="select"][data-id="12"]').click();
-  await mobile.card.locator('[data-online="confirm"]:enabled').waitFor({state:'attached'});
+  await desktop.card.locator('[data-score-countdown]').waitFor();
+  assert.equal(await mobile.card.locator('[data-score-countdown]').count(),0);
   assert.equal(await mobile.frame.evaluate(el=>el.scrollLeft),left);
-  await desktop.card.locator('[data-online="confirm"]:enabled').click();
   for (const {page,card} of [mobile,desktop]) {
     await card.locator('tr:has(.category:text-is("Chance")) td.locked').first().waitFor();
     assert.equal(await card.locator('[data-online="select"],[data-online="confirm"]').count(),0);

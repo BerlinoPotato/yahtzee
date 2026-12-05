@@ -182,13 +182,13 @@ function activeChoices(s, active, controls) {
   const {game} = s, turn = game.turn;
   const settled = turn.rolls && !s.rolling && s.now >= turn.settlesAt && turn.dice.length === 5;
   const scores = scoresForRound(game,active.scores);
-  return settled ? choiceCells(game,scores,scoreOptions(turn.dice,scores),turn.selection?.category,
-    {online:true,disabled:!controls.score}) : null;
+  return settled ? choiceCells(game,scores,scoreOptions(turn.dice,scores),s.countdown ? null : turn.selection?.category,
+    {online:true,disabled:!controls.score,countdown:s.countdown}) : null;
 }
 function activeCard(s, active, controls) {
   const {game} = s, turn = game.turn;
   const currentCell = activeChoices(s,active,controls);
-  const hint = turn.rolls ? 'Tap a score to preview it. Confirm in that cell to lock your score and pass the dice.' :
+  const hint = turn.rolls ? 'Tap a score to lock it in 3 seconds. Tap again to cancel, or choose another box. Confirm cross-outs separately.' :
     'Roll the dice to see your available scores.';
   return scorecard(game,active,{scope:'all',tableOnly:true,hint,draft:{},currentCell});
 }

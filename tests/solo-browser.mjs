@@ -67,8 +67,9 @@ async function lockScore(page, hold = false) {
     await choice.waitFor();
     assert.equal(await die.getAttribute('data-dice-face'), face);
   }
+  const cross = await choice.locator('..').getAttribute('data-rank') === 'cross';
   await choice.click();
-  await page.locator('[data-online="confirm"]:enabled').click();
+  if (cross) await page.locator('[data-online="confirm"]:enabled').click();
   await humanTurn(page).waitFor({state:'hidden'});
 }
 
