@@ -10,6 +10,6 @@
 | M6-01 | P1 | M3 clock, M4 events | Five clock lengths, four expiry policies, extension, recorded deadlines, local audio preferences and silent restore | Engine, simulated audio and local browser verified. Actual device audio pending |
 | M7-01 | P0 | M2–M6 | Security, simultaneous and repeated commands, full multiplayer game, mobile viewport, usable controls, no horizontal overflow | Local acceptance verified. Physical devices tracked separately |
 | M7-02 | P1 | M7-01 | Actual Android, iPhone and LINE share, reconnect, mute, dice selection and graphics recovery | Owner/device access needed |
-| M8-01 | P0 | M7-01 and hosting authorization | Publish rules and trusted service, verify settings, run production multiplayer acceptance and confirm rollback | Physical live. Online gated |
+| M8-01 | P0 | M7-01 and hosting authorization | Publish rules and trusted service, verify settings, run production multiplayer acceptance and confirm rollback | Physical 0.3.0 deployed and verified. Online awaiting host authorization |
 
 Keep all game records during rollout. Owner decisions concern billing/hosting and hardware access. The detailed functional contract is in [the master requirements](MASTER_REQUIREMENTS.md).

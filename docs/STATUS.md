@@ -1,10 +1,18 @@
-# Online expansion working record
+# Yahtzee Live status
 
-2026-12-05, Bangkok. Work resumed 18:21. Next owner checkpoint due by 18:51. Production evidence below applies to Physical v0.2.0. The approved two-mode expansion is in development. Public deployment of the trusted service requires a hosting decision.
+## Release 20261205.07, production acceptance record
+
+**Physical v0.3.0 is live. Online v0.3.0 is verified locally.** [Open the live game](https://berlinopotato.github.io/yahtzee/). [GitHub Pages workflow 47515962538](https://github.com/BerlinoPotato/yahtzee/actions/runs/47515962538) built and published application commit a0dbdd5. The released site uses the existing Firebase project on Spark. No production rules or billing settings changed.
+
+Four production Chrome sessions created a game, opened two private invitations and MAIN, confirmed an assisted score from five entered faces, confirmed manual scores, reloaded a locked card, and completed all six rounds tied at 21. The public homepage offered Physical creation only. A separate local four-context run completed a six-round Online game in the installed desktop Microsoft Edge browser. Both scans of the 57 staged source and documentation files passed before publication.
+
+**Remaining gates.** Public Online play requires an approved continuously available trusted HTTPS service. Deploy the Online read rules and run production acceptance when that host exists. Actual Android Chrome, iPhone Safari, LINE and physical-device audio/performance still need device/browser verification. GitHub reported a non-blocking action runtime deprecation notice during a successful release. The public site can be used now without any owner setup.
+
+Work resumed at 18:21 Bangkok on December 5 with a checkpoint due by 18:51. The local acceptance, architecture decision and prior production evidence follow.
 
 ## Release 20261205.06, application 0.3.0
 
-Release acceptance passed locally. Both browser bundles built. The release ran 71 unit and regression checks, five Firebase database-rule scenarios, two trusted-service emulator scenarios, separate Physical and Online four-context Chrome games, and dedicated renderer and recovery checks. The WebGL test verified actual top-face orientations, touch controls, background recovery, and context loss. The frontend allowlist contains 20 staged files including generated config. A GitHub variable-name check found only FIREBASE_WEB_CONFIG. Production Online stays disabled. Production Physical publication and live smoke evidence are recorded separately.
+Release acceptance passed locally. Both browser bundles built. The release ran 71 unit and regression checks, five Firebase database-rule scenarios, two trusted-service emulator scenarios, separate Physical and Online four-context Chrome games, and dedicated renderer and recovery checks. The WebGL test verified actual top-face orientations, touch controls, background recovery, and context loss. The frontend allowlist contains 20 staged files including generated config. A GitHub variable-name check found only FIREBASE_WEB_CONFIG. Production Online stays disabled. Production Physical acceptance is recorded above.
 
 ## Online candidate 0.3.0
 
@@ -18,9 +26,9 @@ The owner asked why Cloud Functions would be needed. The requirement is trusted 
 
 Local checks so far: five emulator rule scenarios passed. Four independent Physical Chrome sessions verified five-face Yahtzee assistance, manual zero, public realtime, history, rotation and recovery. All 7,776 possible ordered first rolls produced the expected category frequency counts. Final combined release acceptance remains pending.
 
-# Yahtzee Live status
+## Previous releases
 
-## Pages publication, release 20261205.04
+### Pages publication, release 20261205.04
 
 Live at https://berlinopotato.github.io/yahtzee/. [Pages run 47513670822](https://github.com/BerlinoPotato/yahtzee/actions/runs/47513670822) published commit 382a9c2. A production Chrome test opened separate host, spectator and two player sessions, used private invites, observed realtime scores on MAIN, reloaded a locked scorecard and finished all six rounds tied at 21. Physical LINE/iOS and LINE/Android checks remain pending.
 
