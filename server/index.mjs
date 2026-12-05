@@ -29,7 +29,8 @@ const auth = getAuth(app);
 const store = firebaseStore(getDatabase(app));
 const onError = () => console.error('A trusted Online game operation could not reach Firebase.');
 const allowedOrigins = new Set(YAHTZEE_ALLOWED_ORIGINS.split(',').map(origin => origin.trim()).filter(Boolean));
-const http = onlineServer({ store, allowedOrigins, onError, verifyIdToken: token => auth.verifyIdToken(token) });
+const http = onlineServer({ store, allowedOrigins, onError, retentionSecret:process.env.YAHTZEE_RETENTION_SECRET,
+  verifyIdToken: token => auth.verifyIdToken(token) });
 
 const stop = watchDeadlines(store, onError);
 http.on('close', stop);

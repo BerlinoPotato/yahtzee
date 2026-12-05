@@ -62,10 +62,6 @@ export function requiresAdmin(route) {
   return route.kind !== 'play';
 }
 
-export function canDeleteGame(game, now = Date.now()) {
-  return Number.isSafeInteger(game.createdAt) && game.createdAt > 0 && now - game.createdAt > 72 * 3600000;
-}
-
 export function gameLibrary(storage) {
   // Retire the previous public recent-games cache on the first visit after upgrade.
   try { storage?.removeItem('yahtzee.live.recent'); } catch { /* Storage may be disabled. */ }

@@ -67,6 +67,17 @@ function create(host, game) {
   });
 }
 
+test('Physical creation enforces integer game lengths from one to fifty', async () => {
+  const host = await admin();
+  for (const rounds of [1, 5, 13, 37, 50, 0, 51, 1.5, '5']) {
+    const game = gameFixture();
+    Object.assign(game.meta, {ruleset:'column13', max_rounds:rounds});
+    const result = await create(host, game);
+    if (Number.isInteger(rounds) && rounds >= 1 && rounds <= 50) allowed(result);
+    else denied(result);
+  }
+});
+
 function issue(host, game, slot, player, name) {
   const patch = {
     ['owners/' + game.id + '/' + slot]: player.uid,
@@ -184,17 +195,12 @@ test('legacy timestamps are server assigned and deletion atomically removes game
   await seedLegacyRoom(game.id, host.uid, game.meta);
   allowed(await issue(otherAdmin, game, '0', first, 'Player'));
   allowed(await issue(otherAdmin, game, '0', current));
-  const removal = { [game.path]: null, ['hosts/' + game.id]: null, ['owners/' + game.id]: null,
+  const removal = { ['retiredPhysical/' + game.id]: true, [game.path]: null, ['hosts/' + game.id]: null, ['owners/' + game.id]: null,
     ['links/' + first.uid]: null, ['links/' + current.uid]: null };
   const timestamp = game.path + '/createdAt';
-  denied(await database('', otherAdmin, 'PATCH', removal));
   denied(await database(timestamp, otherAdmin, 'PUT', Date.now() - 259200001));
   denied(await database(timestamp, current, 'PUT', serverStamp));
   allowed(await database(timestamp, otherAdmin, 'PUT', serverStamp));
-  denied(await database('', otherAdmin, 'PATCH', removal));
-  await setFixture(timestamp, Date.now() - 259000000);
-  denied(await database('', otherAdmin, 'PATCH', removal));
-  await setFixture(timestamp, Date.now() - 259300000);
   denied(await database('', stranger, 'PATCH', removal));
   denied(await database(game.path, otherAdmin, 'DELETE'));
   denied(await database('links/' + current.uid, otherAdmin, 'DELETE'));
@@ -202,6 +208,8 @@ test('legacy timestamps are server assigned and deletion atomically removes game
   delete incomplete['links/' + current.uid];
   denied(await database('', otherAdmin, 'PATCH', incomplete));
   allowed(await database('', otherAdmin, 'PATCH', removal));
+  game.meta.ruleset = 'column13';
+  denied(await create(host, game));
   assert.equal(allowed(await database(game.path, host)), null);
   denied(await database('links/' + current.uid, current));
   denied(await database('links/' + first.uid, first));

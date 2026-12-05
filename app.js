@@ -1,9 +1,10 @@
 import { scoreOptions, scoresForRound } from './js/dice-scoring.mjs';
 import { FirebaseGame, createFirebaseClient, clearPhysicalInvites, listPhysicalGames, deletePhysicalGame } from './firebase-provider.js';
 import { clearOnlineInvites, listOnlineGames, deleteOnlineGame } from './online-provider.js';
+import {deliverResult} from './result-export.js';
 import { observeAdmin, localAdminEmulator, signInAdmin, signOutAdmin, getAdminUser } from './admin-auth.js';
 import * as config from './config.js';
-import { deliverLink, gameLibrary, requiresAdmin, canDeleteGame, readRoute, reconcileScore, scoreRequest } from './client-state.js';
+import { deliverLink, gameLibrary, requiresAdmin, readRoute, reconcileScore, scoreRequest } from './client-state.js';
 import { CATEGORIES, escape, gameCatalog, loginView, render, revealScorecardColumn, scorecardColumn } from './views.js';
 
 const app = document.querySelector('#app');
@@ -12,7 +13,6 @@ const catalog = document.querySelector('#admin-catalog');
 let account = {status:'checking'};
 let authStarted = false;
 let catalogState;
-let ageTimer;
 let storage;
 try { storage = window.localStorage; } catch { /* Private browsing may disable storage. */ }
 const library = gameLibrary(storage);
@@ -51,17 +51,13 @@ function draw() {
 
 function drawCatalog(state) {
   if (catalogState !== state) return;
-  clearTimeout(ageTimer);
-  const now = Date.now();
   catalog.innerHTML = '<div class="panel"><div class="panel-head"><h2>All games</h2>' +
     '<button type="button" data-action="reload-games"' + (state.busy ? ' disabled' : '') + '>Refresh</button></div>' +
-    '<p class="note">Games can be deleted after 72 hours.</p>' +
+    '<p class="note">Administrators can delete a game at any time.</p>' +
     (state.message ? '<p role="status">' + escape(state.message) + '</p>' : '') +
-    (state.games.length ? gameCatalog(state.games, now, state.busy) :
+    (state.games.length ? gameCatalog(state.games, state.busy) :
       state.busy || state.message ? '' : '<p>No games yet.</p>') + '</div>';
-  const unlocks = state.games.map(game => game.createdAt + 72 * 3600000 + 1 - now)
-    .filter(delay => delay > 0 && delay <= 2147483647);
-  if (unlocks.length) ageTimer = setTimeout(() => drawCatalog(state),Math.min(...unlocks));
+
 }
 
 async function loadCatalog(state, message = '') {
@@ -118,7 +114,6 @@ function openRoute() {
   lastHTML = '';
   adminBar.hidden = !protectedRoute || gated;
   catalogState = null;
-  clearTimeout(ageTimer);
   catalog.hidden = true;
   catalog.replaceChildren();
   if (gated) {
@@ -440,11 +435,27 @@ app.addEventListener('submit', event => {
   change(event.target.dataset.action);
 });
 app.addEventListener('click', event => {
+  const preset = event.target.closest('button[data-round-preset]');
+  if (preset) {
+    const rounds = preset.form.elements.rounds;
+    rounds.value = preset.dataset.roundPreset;
+    rounds.dispatchEvent(new Event('input', {bubbles:true}));
+    return;
+  }
   if (!current || current.gated || current.route.mode === 'online') return;
   if (event.target.closest('[data-score-review] > summary')) requestAnimationFrame(()=>revealScorecardColumn(app));
   const button = event.target.closest('button[data-action]');
   if (!button || button.disabled) return;
   const { action, id } = button.dataset;
+  if (action === 'export-result' || action === 'share-result') {
+    const state = current;
+    if (state.route.kind === 'admin' && account.status === 'allowed' && !state.denied && state.data) {
+      deliverResult(action,state.data.game,state.data.players,'physical').catch(()=>'Could not save the result.').then(message=>{
+        if (message && isCurrent(state)) { state.notice = message; draw(); }
+      });
+    }
+    return;
+  }
   if (action === 'assisted' && !current.busy && !current.pendingScore) {
     const {faces} = current.draft;
     if (!/^[1-6]{5}$/.test(faces)) return;
@@ -503,7 +514,7 @@ catalog.addEventListener('click', async event => {
   if (button.dataset.action !== 'delete-game') return;
   const key = button.closest('[data-game]')?.dataset.game;
   const game = state.games.find(item => item.mode+'/'+item.id === key);
-  if (!game || !canDeleteGame(game)) return;
+  if (!game) return;
   const mode = game.mode === 'online' ? 'Online' : 'Physical';
   if (!window.confirm('Permanently delete "' + game.name + '" (' + mode + ' dice), including all players and scores?')) return;
   state.busy = true;

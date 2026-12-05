@@ -32,6 +32,15 @@ function legacyLobby(settings) {
   return record;
 }
 
+test('new online games accept integer lengths from one through fifty', () => {
+  for (const rounds of [1, 5, 6, 10, 13, 15, 37, 50]) {
+    assert.equal(lobby({rounds}).public.max_rounds, rounds);
+  }
+  for (const rounds of [0, 51, 2.5, '5', null]) {
+    assert.throws(() => lobby({rounds}), status(400));
+  }
+});
+
 function move(record, actor, action, fields, time = at()) {
   return transition(record, actor, command(record, action, fields), time, actor === host).record;
 }
@@ -177,7 +186,7 @@ for (const rounds of [6, 10, 13]) {
   });
 }
 
-for (const rounds of [6, 10, 13]) {
+for (const rounds of [1, 6, 10, 13, 50]) {
   test('new ' + rounds + '-column games finish after thirteen turns per player per column', () => {
     const ids = new Set();
     let record = move(lobby({ rounds, timerSeconds: 0 }), host, 'start');

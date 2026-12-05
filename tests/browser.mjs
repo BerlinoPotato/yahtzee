@@ -90,7 +90,7 @@ try {
   await admin.goto(site);
   await loginAdmin(admin);
   await field(admin, 'gameName').fill('Saturday dice');
-  await field(admin, 'rounds').selectOption('6');
+  await field(admin, 'rounds').fill('6');
   await submit(admin, 'create').click();
   await admin.waitForURL(/#admin\/[0-9a-f]{32}(?:\/[0-9a-f]{32})?$/);
   const [, columnId] = new URL(admin.url()).hash.split('/');

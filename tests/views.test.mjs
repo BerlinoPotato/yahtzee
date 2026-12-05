@@ -179,6 +179,16 @@ const card = [3,6,9,12,15,18,18,0,25,30,40,50,20].map((value,category)=>({
   ...score(category,value,1),ordinal:category+1,...(!value && {crossed:true})
 }));
 
+test('a fifty-round Physical scorecard includes every round and all fifty upper bonuses', () => {
+  const game = {...columnGame, round:50, max_rounds:50, status:'finished'};
+  const scores = Array.from({length:50}, (_, index) =>
+    card.map(entry => ({...entry, round:index+1}))).flat();
+  const html = render({data:{game, players:[{...alex, scores},sam]}, tab:alex.id});
+  assert.equal([...html.matchAll(/scope="col"[^>]*>R\d+<\/th>/g)].length, 50);
+  assert.match(html, />R50<\/th>/);
+  assert.match(html, /<output aria-label="Final score"[^>]*>14050<\/output>/);
+});
+
 test('column scorecards show repeated categories, crossed boxes, round bonuses and a cumulative game total', () => {
   const player = {...alex,scores:[...card,{...score(0,1,2),ordinal:1}]};
   const data = {game:columnGame,players:[player,sam]};

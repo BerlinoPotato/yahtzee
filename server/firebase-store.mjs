@@ -1,13 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { elapse, GameError, session, transition } from './turn-engine.mjs';
 
-const retentionMs = 72 * 60 * 60 * 1000;
-
-function creationTime(record) {
-  const game = record.public;
-  const created = Object.values(game.events ?? {}).find(event => event?.type === 'game-created');
-  return [game.createdAt, created?.at, record.firstObservedAt].find(value => Number.isSafeInteger(value) && value > 0);
-}
+import { creationTime, sweepRooms } from './retention.mjs';
 
 function summary(record) {
   return {id: record.public.id, name: record.public.name, createdAt: creationTime(record)};
@@ -39,6 +33,8 @@ export function firebaseStore(database) {
   }
 
   return {
+    sweepRooms: () => sweepRooms(database),
+
     async isAdmin(claims) {
       const email = claims.email;
       if (claims.firebase?.sign_in_provider !== 'google.com' || claims.email_verified !== true ||
@@ -65,10 +61,6 @@ export function firebaseStore(database) {
     delete(gameId) {
       return transact(gameId, current => {
         if (!current?.public) throw new GameError(404, 'Game not found.');
-        const createdAt = creationTime(current);
-        if (!createdAt || Date.now() - createdAt <= retentionMs) {
-          throw new GameError(409, 'Games can be deleted after 72 hours.');
-        }
         // Keep only the consumed ID so an old create retry cannot revive this room.
         return {record: {deleted:true}, response: {deleted:true}};
       });

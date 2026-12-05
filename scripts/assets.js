@@ -1,6 +1,6 @@
 // Only these browser assets may be served locally or published to Pages.
 export const assets = [
-  'index.html', 'style.css', 'app.js', 'views.js', 'client-state.js',
+  'index.html', 'style.css', 'app.js', 'views.js', 'result-export.js', 'client-state.js',
   'admin-auth.js', 'firebase-provider.js', 'firebase-model.js', 'firebase-sdk.js', 'js/dice-scoring.mjs',
   'online-provider.js', 'online-screen.js', 'online-views.js', 'online.css',
   'dice-table.js', 'dice-model.js', 'dice-audio.js', 'dice-bounce.mp3', 'dice-table.css', 'dice-scene.js', '.nojekyll'

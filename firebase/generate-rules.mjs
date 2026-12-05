@@ -71,11 +71,10 @@ const myLink = link('root', 'auth.uid');
 const mySlot = value(childLiteral(myLink, 'slot'));
 const joined = all(signedIn, value(childLiteral(myLink, 'game')) + ' === $gid',
   value(owner('root', '$gid', mySlot)) + ' === auth.uid');
-const ageEligible = id => all(admin, childLiteral(game('root', id), 'createdAt') + '.isNumber()',
-  value(childLiteral(game('root', id), 'createdAt')) + ' < now - 259200000');
+const retired = (root, id) => child(childLiteral(root, 'retiredPhysical'), id);
 const erased = (next, id = '$gid') => all('!' + exists(game(next, id)), '!' + exists(host(next, id)),
-  '!' + exists(child(childLiteral(next, 'owners'), id)));
-const deleteGame = all('!newData.exists()', ageEligible('$gid'), erased(nextRoot(2)));
+  '!' + exists(child(childLiteral(next, 'owners'), id)), value(retired(next, id)) + ' === true');
+const deleteGame = all('!newData.exists()', admin, exists(childLiteral(previousGame, 'meta')), erased(nextRoot(2)));
 const linksCleared = all(...slots.map(slot => {
   const priorOwner = owner('root', '$gid', "'" + slot + "'");
   return any('!' + exists(priorOwner), '!' + exists(link(nextRoot(2), value(priorOwner))));
@@ -104,7 +103,7 @@ const completeRound = all(...slots.map(slot => {
 }));
 
 const metaCreation = all(
-  admin, childLiteral(game(nextRoot(3)), 'createdAt') + '.val() === now',
+  admin, '!' + exists(retired('root', '$gid')), childLiteral(game(nextRoot(3)), 'createdAt') + '.val() === now',
   value(childLiteral('newData','ruleset')) + " === 'column13'",
   '!data.exists()',
   '!' + exists(host('root')),
@@ -209,12 +208,17 @@ const rules = {
   adminEmails: {
     '$key': { '.read': all(verifiedGoogle, '$key === ' + emailKey) }
   },
+  retiredPhysical: {
+    '$gid': { '.write': all(admin, idValid, '!data.exists()', 'newData.val() === true',
+      exists(childLiteral(previousGame, 'meta')), erased(nextRoot(2))) }
+  },
   onlineGames: {
-    '.indexOn': ['nextDeadlineAt', 'public/version'],
+    '.indexOn': ['nextDeadlineAt', 'public/version', 'public/createdAt'],
     '$gid': { public: { '.read': all(idValid, signedIn, any(admin, ...slots.map(slot =>
       value(childLiteral('data.parent()', 'owners/' + slot)) + ' === auth.uid'))) } }
   },
   games: {
+    '.indexOn': 'createdAt',
     '.read': admin,
     '$gid': {
       '.read': all(idValid, columnGame, joined),
@@ -230,7 +234,7 @@ const rules = {
         '.write': all(signedIn, idValid, 'newData.exists()', any(metaCreation, gameTransition)),
         '.validate': all(noPriority, required('name', 'max_rounds', 'round', 'status')),
         name: { '.validate': all(noPriority, boundedName('newData'), named('newData')) },
-        max_rounds: { '.validate': all(noPriority, any('newData.val() === 6', 'newData.val() === 10', 'newData.val() === 13')) },
+        max_rounds: { '.validate': all(noPriority, integer('newData'), 'newData.val() >= 1', 'newData.val() <= 50') },
         ruleset: { '.validate': all(noPriority, "newData.val() === 'column13'") },
         round: { '.validate': noPriority },
         status: { '.validate': noPriority },
@@ -308,11 +312,11 @@ const rules = {
         signedIn, '$uid === auth.uid', 'data.exists()',
         value(owner('root', oldLinkId, oldLinkSlot)) + ' === auth.uid'
       ),
-      '.write': any(all('data.exists()', '!newData.exists()', ageEligible(oldLinkId), erased(nextRoot(2), oldLinkId)), all(
+      '.write': any(all('data.exists()', '!newData.exists()', admin, erased(nextRoot(2), oldLinkId)), all(
         admin, matches('$uid', uidPattern), '!data.exists()', 'newData.exists()',
         childLiteral('newData', 'game') + '.isString()', matches(linkId, gameIdPattern),
         childLiteral('newData', 'slot') + '.isString()', matches(linkSlot, slotPattern),
-        exists(game('root', linkId)),
+        exists(childLiteral(game('root', linkId), 'meta')),
         value(owner(nextRoot(2), linkId, linkSlot)) + ' === $uid'
       )),
       '.validate': all(noPriority, required('game', 'slot')),

@@ -38,16 +38,10 @@ try {
   for (const room of rooms) {
     const row = rowFor(room);
     await row.waitFor();
-    assert.ok(await row.locator('[data-action=delete-game]').isDisabled());
+    assert.ok(await row.locator('[data-action=delete-game]').isEnabled());
     await row.getByRole('link',{name:'Open admin'}).click();
     await other.getByRole('heading',{name:room.name,exact:true}).waitFor();
     await other.goto(site);
-    // Age only the isolated synthetic game created by this test.
-    const seeded = await fetch(databaseOrigin+room.path+'/createdAt.json?ns=demo-yahtzee-default-rtdb',{
-      method:'PUT',headers:{Authorization:'Bearer owner','Content-Type':'application/json'},
-      body:JSON.stringify(Date.now()-73*3600000)
-    });
-    assert.equal(seeded.status,200);
   }
   await other.reload();
   for (const room of rooms) {
@@ -67,5 +61,5 @@ try {
     });
     assert.equal(await result.json(),null);
   }
-  console.log('PASS two admins, protected legacy routes, strict young-game controls, cancellation and confirmed deletion in both modes.');
+  console.log('PASS two admins, protected legacy routes, immediate young-game deletion controls, cancellation and confirmed deletion in both modes.');
 } finally { await browser.close(); }

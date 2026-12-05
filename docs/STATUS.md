@@ -1,5 +1,17 @@
 # Yahtzee Live status
 
+## Game length, retention and result files
+
+Work started December 5 at 20:56 Bangkok. Next checkpoint by 21:26. Delivery criteria for both modes are an editable integer from 1 to 50 with square 5, 10 and 15 presets, immediate admin deletion with named confirmation, automatic cleanup after 72 hours measured from trusted creation time, and a standalone HTML result that admins can download or share. Validation will use synthetic rooms locally. Production activation of expiry must account for existing rooms and Render Free sleeping.
+
+Version 0.5.0 passed the local mobile browser flow for both modes. A signed-in admin created games at the range boundaries, downloaded HTML, and immediately deleted each named fixture. A second browser test covered separate admins, signed-out denial, cancellation, and confirmed deletion. The local suite passed 110 tests and the generated Firebase rules passed 10 emulator tests. A two-player Online simulation completed 1,300 turns across 50 rounds. Chrome opened the exported 50-round file offline with scripts disabled. Native mobile sharing was simulated. The dedicated cleanup tests covered authorization and removal of due rooms in an isolated emulator namespace.
+
+Production requires the updated Firebase rules, the matching Pages and Render releases, then private scheduler configuration. Automatic removal also covers active rooms, is batched, and can occur later than 72 hours. No production room was used for destructive testing.
+
+## Online service on Render
+
+On December 5 the production Online server deployed on Render Free in Singapore. Its health endpoint returned HTTP 200. The Pages origin passed the browser preflight, a signed-out catalog request returned 401, and an unrelated origin was denied. [Pages deployment 47527062521](https://github.com/BerlinoPotato/yahtzee/actions/runs/47527062521) succeeded and the published configuration points to the Render service. The signed-in production browser displayed the enabled Create online game button. A two-player production test, including rolls, held dice, scoring and expired-turn recovery, remains unverified. The automatic approval review declined creating a persistent production test game without specific approval. Free-instance idle sleep can delay the first request and unattended timeouts.
+
 ## Production release 0.4.0
 
 GitHub Pages [deployed the admin release](https://github.com/BerlinoPotato/yahtzee/actions/runs/47524484528) from commit `14b1fd4` on December 5. The project owner confirmed Google provider activation and publication of the rules and showed the private allowlist entry. Firebase's public configuration confirmed the Pages domain is authorized. Production rejected anonymous reads of a Physical room path, an Online room snapshot path, and the administrator list with HTTP 401.

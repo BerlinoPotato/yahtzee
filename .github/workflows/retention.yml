@@ -1,0 +1,28 @@
+name: Clean up expired Yahtzee games
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: game-retention
+  cancel-in-progress: false
+jobs:
+  sweep:
+    if: github.ref == 'refs/heads/main' && vars.YAHTZEE_RETENTION_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run scheduled retention
+        env:
+          ONLINE_ENDPOINT: ${{ vars.ONLINE_ENDPOINT }}
+          SWEEP_SECRET: ${{ secrets.YAHTZEE_RETENTION_SECRET }}
+        shell: bash
+        run: |
+          set -eu
+          [[ "$ONLINE_ENDPOINT" =~ ^https://[a-z0-9-]+\.onrender\.com/?$ ]]
+          [[ ${#SWEEP_SECRET} -ge 32 ]]
+          curl --silent --show-error --fail-with-body --retry 2 --retry-delay 10 \
+            --connect-timeout 10 --max-time 75 --proto '=https' \
+            --header "Authorization: Bearer $SWEEP_SECRET" --request POST \
+            "${ONLINE_ENDPOINT%/}/maintenance/retention"

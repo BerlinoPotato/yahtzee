@@ -74,3 +74,17 @@ For local play, install the root and server lockfiles with `npm ci` and `npm ci 
 | NODE_ENV | Use production to reject emulator settings |
 
 The process obtains Firebase Admin access via Application Default Credentials. Grant only the dedicated project's required database permissions. Restrict host access and avoid logging authorization headers or URL fragments. Set the public service base URL as the Pages Actions variable `ONLINE_ENDPOINT` only after testing HTTPS, origin restrictions, role checks, deadline recovery and realtime delivery. Keep the variable empty to leave Online disabled. Billing-plan approval alone does not provision a trusted server.
+
+## Scheduled game deletion
+
+The Render service accepts a trusted `POST /maintenance/retention` when its scoped secret is configured. Its clock determines eligibility. Each run processes up to 25 expired games per mode at or beyond 72 hours from creation, including active games. A Physical game with more than 100 invitations may take multiple runs to clear. If a run stops partway through, the next run resumes cleanup. Rooms retain only a consumed ID after deletion so old requests cannot recreate them. A legacy Online room can use its recorded creation event. An undated room otherwise receives its first trusted observation time.
+
+Deploy the generated Firebase rules and indexes and the matching Render build first. Confirm the service version with `GET /health`. Exercise the cleanup on isolated fixtures with `node --test server/retention.test.mjs` while the local RTDB emulator is running on port 9000.
+
+Activation permanently deletes qualifying existing games. Obtain owner approval for the existing-room cutover before provisioning the secret or enabling the schedule.
+
+1. Generate a unique random 32-byte secret encoded as hex. Save the same value as `YAHTZEE_RETENTION_SECRET` in Render's private service environment and GitHub Actions repository secrets.
+2. Confirm the existing GitHub repository variable `ONLINE_ENDPOINT` is the intended Render HTTPS origin. Set the repository variable `YAHTZEE_RETENTION_ENABLED` to `true`.
+3. The workflow on the default branch runs hourly at minute 23 UTC. An authorized operator can also run **Clean up expired Yahtzee games** manually from Actions. The run reports counts by mode. Scheduling delay, a sleeping service, failures or queued batches can extend the time until physical removal. The hourly interval allows a free instance to sleep between runs.
+
+To suspend scheduled requests, clear the enable variable. Removing the Render secret disables the endpoint itself. Rotate the secret in both locations before enabling the schedule again.

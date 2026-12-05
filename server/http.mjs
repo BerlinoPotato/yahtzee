@@ -1,5 +1,7 @@
 import { createServer } from 'node:http';
+import { timingSafeEqual } from 'node:crypto';
 import { GameError, validGameId } from './turn-engine.mjs';
+import manifest from './package.json' with { type:'json' };
 
 const maxBody = 8192;
 const minute = 60000;
@@ -38,8 +40,10 @@ async function readJson(request) {
   throw new GameError(400, 'Expected a JSON object.');
 }
 
-export function onlineServer({ store, verifyIdToken, allowedOrigins, onError = () => {} }) {
+export function onlineServer({ store, verifyIdToken, allowedOrigins, retentionSecret, onError = () => {} }) {
   const consume = userLimit();
+  const sweepKey = retentionSecret?.length >= 32 ? Buffer.from('Bearer ' + retentionSecret) : null;
+  let sweeping = false;
 
   return createServer({ requestTimeout: 15000, headersTimeout: 10000 }, async (request, response) => {
     response.setHeader('Cache-Control', 'no-store');
@@ -59,7 +63,17 @@ export function onlineServer({ store, verifyIdToken, allowedOrigins, onError = (
       response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     }
     const route = request.url;
-    if (request.method === 'GET' && route === '/health') return send(200, { ok: true });
+    if (request.method === 'GET' && route === '/health') return send(200, { ok: true, version:manifest.version });
+    if (route === '/maintenance/retention' && sweepKey) {
+      if (request.method !== 'POST') return send(405, { error:'POST required.' });
+      const supplied = Buffer.from(request.headers.authorization ?? '');
+      if (supplied.length !== sweepKey.length || !timingSafeEqual(supplied, sweepKey)) return send(403, { error:'Forbidden.' });
+      if (sweeping) return send(409, { error:'Cleanup already running.' });
+      sweeping = true;
+      try { return send(200, await store.sweepRooms()); }
+      catch { onError(); return send(503, { error:'Cleanup incomplete. Retry the sweep.' }); }
+      finally { sweeping = false; }
+    }
     if (!['/online/session','/online/actions','/online/list','/online/delete'].includes(route)) return send(404, { error: 'Not found.' });
     if (request.method === 'OPTIONS') return send(204);
     if (request.method !== 'POST') {

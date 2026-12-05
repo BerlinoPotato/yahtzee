@@ -20,4 +20,4 @@ Exercise each timer length and policy, including expiry without a roll. Test sta
 
 ## Google admin and game retention
 
-Verify all protected routes signed out, approved and unapproved accounts, current private player invitations, cross-admin management, and account revocation across tabs. Check deletion before, at and after 72 hours; cancel and confirm deletion of isolated eligible fixtures. A deletion removes the game and invalidates all associated player invitations. Verify the same rules at the database or trusted API as in the browser.
+Verify all protected routes signed out, approved and unapproved accounts, current private player invitations, cross-admin management, and account revocation across tabs. Cancel and confirm manual deletion of newly created games. Verify automatic cleanup preserves games just under 72 hours old and removes eligible games at and beyond 72 hours. Verify both modes accept 1 to 50 whole rounds, offer square 5/10/15 presets, and produce a shareable offline HTML result. A deletion removes the game and invalidates all associated player invitations. Verify the same rules at the database or trusted API as in the browser.

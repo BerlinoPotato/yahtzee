@@ -1,4 +1,3 @@
-import {canDeleteGame} from './client-state.js';
 import {scoreOptions, scoreTotals as totals, scoresForRound, gameTotals} from './js/dice-scoring.mjs';
 
 export const CATEGORIES = [
@@ -115,7 +114,7 @@ export function modeMenu(online, enabled) {
       '<button type="button" disabled title="Online play is unavailable on this site">Online dice</button>') + '</nav>';
 }
 
-export function gameCatalog(games, now = Date.now(), busy = false) {
+export function gameCatalog(games, busy = false) {
   if (!games.length) return '<p>No games yet.</p>';
   const rows = games.map(game => {
     const online = game.mode === 'online';
@@ -127,7 +126,7 @@ export function gameCatalog(games, now = Date.now(), busy = false) {
       escape(game.name) + '</strong><p class="note">' + (online ? 'Online' : 'Physical') + ' dice. Age counted from ' +
       escape(created) + '</p></div><div class="controls"><a class="button" href="' + prefix+'admin/'+escape(id) +
       '">Open admin</a><a class="button" href="' + prefix+'main/'+escape(id) + '">View MAIN</a>' +
-      '<button type="button" data-action="delete-game"' + (busy || !canDeleteGame(game,now) ? ' disabled' : '') +
+      '<button type="button" data-action="delete-game"' + (busy ? ' disabled' : '') +
       '>Delete game</button></div></li>';
   });
   return '<ul class="game-list">'+rows.join('')+'</ul>';
@@ -146,16 +145,25 @@ export function loginView(status, message, local = false) {
     '</div></section>';
 }
 
+export function gameLengthField(value) {
+  const presets = [5, 10, 15].map(count =>
+    '<button type="button" data-round-preset="' + count + '" aria-label="Set ' + count + ' rounds">' + count + '</button>');
+  return '<div><label for="game-length">Game length</label><div class="round-picker">' +
+    '<input id="game-length" name="rounds" type="number" inputmode="numeric" min="1" max="50" step="1" required value="' +
+    escape(value) + '">' + presets.join('') + '</div></div>';
+}
+
 function home(model) {
-  const lengths = [[13, '169 turns per player'], [10, '130 turns per player'], [6, '78 turns per player']];
-  const choices = lengths.map(([count, label]) => '<option value="' + count + '"' +
-    (Number(model.form.rounds) === count ? ' selected' : '') + '>' + count + ' rounds · ' + label + '</option>').join('');
   return masthead('Yahtzee Live') + feedback(model) +
     '<section class="panel"><h2>Create a game</h2>' + modeMenu(false,model.onlineEnabled) + '<form data-action="create"><div class="form-grid">' +
     '<label>Game name<input name="gameName" maxlength="60" required value="' + escape(model.form.gameName) + '"></label>' +
-    '<label>Game length<select name="rounds">' + choices + '</select></label></div>' +
-    '<p class="note">Each round has a fresh scorecard. Take turns rolling up to three times, then score or cross out one category. Fill all 13 to finish the round.</p>' +
+    gameLengthField(model.form.rounds) + '</div>' +
     '<button class="primary" type="submit"' + (model.busy ? ' disabled' : '') + '>Create game</button></form></section>';
+}
+
+export function resultActions(renderButton) {
+  return '<section class="panel"><h2>Game results</h2><div class="controls">'+
+    renderButton('Export HTML','export-result')+renderButton('Share result','share-result')+'</div></section>';
 }
 
 function showAdmin(model, game, players) {
@@ -192,7 +200,7 @@ function showAdmin(model, game, players) {
       '<button class="primary" type="submit"' + (model.busy ? ' disabled' : '') + '>Add player</button></form>' : '') +
     '</section><section class="panel"><h2>Game links</h2><p class="note">Admin and MAIN links require an approved Google account.</p><div class="controls">' +
     '<a class="button" href="' + mainLink(game.id) + '">View MAIN</a>' +
-    linkActions(button, 'main') + linkActions(button, 'admin') + '</div></section>';
+    linkActions(button, 'main') + linkActions(button, 'admin') + '</div></section>' + resultActions(button);
 }
 
 export function optionLabel(game,scores,option) {

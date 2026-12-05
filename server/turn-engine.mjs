@@ -322,7 +322,8 @@ function applyPlayer(record, slot, request, context) {
 
 function createGame(uid, request, context) {
   requireThat(request.action === 'create', 404, 'Game not found.');
-  requireThat([6, 10, 13].includes(request.rounds), 400, 'Choose 6, 10 or 13 rounds.');
+  requireThat(Number.isInteger(request.rounds) && request.rounds >= 1 && request.rounds <= 50,
+    400, 'Choose a whole number of rounds from 1 to 50.');
   const game = {
     id: request.gameId, mode: 'online', ruleset: columnRuleset, name: readName(request.name), max_rounds: request.rounds, round: 1,
     status: 'setup', version: 1, createdAt: context.now, updatedAt: context.now,

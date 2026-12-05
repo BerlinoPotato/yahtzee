@@ -1,4 +1,5 @@
-import { CATEGORIES, choiceCells, escape as e, linkActions, masthead, modeMenu, optionLabel, personalReview, scorecard, standings } from './views.js';
+import { CATEGORIES, choiceCells, escape as e, gameLengthField, linkActions, masthead, modeMenu, optionLabel, personalReview, scorecard, standings } from './views.js';
+import {resultActions} from './views.js';
 import { scoreOptions, scoresForRound, gameTotals } from './js/dice-scoring.mjs';
 
 const list = value => Object.values(value || {}).filter(item => item != null);
@@ -96,8 +97,7 @@ function create(s) {
   const form = s.form;
   return masthead('Yahtzee Live') + (s.notice ? feedback(s) : '') + '<section class="panel"><h2>Create a game</h2>' + modeMenu(true,true) +
     '<form data-online-form="create"><div class="form-grid">' + inputName('gameName','Game name',form.gameName) +
-    select('rounds','Game length',{13:'13 rounds · 169 turns per player',10:'10 rounds · 130 turns per player',6:'6 rounds · 78 turns per player'},form.rounds) + '</div>' +
-    timerFields(form) + '<p class="note">Each round starts a fresh scorecard. Players alternate up to three rolls per turn, then score or cross out one category. Fill all 13 to finish the round.</p>' +
+    gameLengthField(form.rounds) + '</div>' + timerFields(form) +
     submit('Create online game',s.busy || s.pending) + '</form></section>';
 }
 function management(s) {
@@ -117,7 +117,7 @@ function management(s) {
       inputName('playerName','Player name (optional)',s.form.playerName,false) + submit('Add player',blocked || game.players.length >= 20) + '</form>' : '') +
     '<p class="note">Share player invitations privately. Admin and MAIN links require an approved Google account. Replacing a player invitation revokes the old link.</p>' +
     '<div class="controls"><a class="button" href="#online/main/' + e(game.id) + '">View MAIN</a>' + linkActions(button,'main') +
-    linkActions(button,'admin') + '</div></section>' +
+    linkActions(button,'admin') + '</div></section>' + (s.role === 'admin' ? resultActions(button) : '') +
     (setup ? '<section class="panel"><h2>Turn settings</h2><form data-online-form="settings">' +
       timerFields(s.form) + submit('Save settings',blocked) + '</form></section><div class="online-start">' +
       button('Start game','start',{primary:true,disabled:blocked || game.players.length < 2 || game.players.some(p=>!p.name)}) + '</div>' :

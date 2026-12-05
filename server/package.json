@@ -1,6 +1,6 @@
 {
   "name": "yahtzee-live-online",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,7 +10,7 @@
     "start": "node index.mjs",
     "local": "node local.mjs",
     "test": "node --test turn-engine.test.mjs",
-    "test:emulator": "node --test emulator.test.mjs"
+    "test:emulator": "node --test emulator.test.mjs retention.test.mjs"
   },
   "dependencies": {
     "firebase-admin": "14.5.1"

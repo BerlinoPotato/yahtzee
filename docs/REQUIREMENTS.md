@@ -2,7 +2,7 @@
 
 ## Shared administration
 
-The start page, MAIN, game catalog and both modes' admin pages require a verified, allowlisted Google account. Approved admins may manage any game. Existing private player invitations continue to work with no login prompt. The admin catalog permits manual deletion after 72 hours from trusted creation time, with a named confirmation. An undated existing game starts a conservative retention clock on its first admin observation.
+The start page, MAIN, game catalog and both modes' admin pages require a verified, allowlisted Google account. Approved admins may manage any game. Existing private player invitations continue to work with no login prompt. Admins can delete any game immediately with a named confirmation. Games expire after 72 hours from trusted creation time, including active games. Both modes accept 1 to 50 whole rounds with 5, 10 and 15 presets. Admins can export and share results as standalone HTML. An undated existing game starts a conservative retention clock on its first admin observation.
 
 ## Original release requirements (legacy round format)
 - Admin creates a named game, chooses 6, 10 or 13 rounds, adds players, generates and shares individual private links via LINE. Classic = 13 rounds; 6 and 10 are house variants. Players may enter/confirm their own display name before start (admin may prefill); freeze roster/names when game starts.

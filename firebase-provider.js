@@ -94,7 +94,7 @@ export function deletePhysicalGame(user, id) {
   if (!/^[a-f0-9]{32}$/.test(id)) throw problem('Invalid game ID.', 400);
   return isolated(user, async ({ db }) => {
     const links = await get(query(ref(db, 'links'), orderByChild('game'), equalTo(id)));
-    const changes = { ['games/' + id]: null, ['hosts/' + id]: null, ['owners/' + id]: null };
+    const changes = { ['retiredPhysical/' + id]: true, ['games/' + id]: null, ['hosts/' + id]: null, ['owners/' + id]: null };
     links.forEach(link => { changes['links/' + link.key] = null; });
     await update(ref(db), changes);
   }, true);

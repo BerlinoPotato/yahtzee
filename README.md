@@ -10,7 +10,7 @@ Run `npm test` for focused checks, `npm run test:rules` for database authorizati
 
 ## Play and host in version 0.4
 
-The shared admin catalog also permits manual deletion after a game is more than 72 hours old. Deleting a room removes its saved scores and invalidates invitations. The production rollout and account setup are tracked in [deployment](docs/DEPLOYMENT.md).
+Admins can create games of 1 to 50 rounds, export or share a standalone HTML scorecard, and delete a game immediately after confirmation. Once scheduled cleanup is enabled, games become eligible for automatic deletion 72 hours after creation. Deleting a room removes its saved scores and invalidates invitations. The production rollout and account setup are tracked in [deployment](docs/DEPLOYMENT.md).
 
 1. Sign in with an approved Google account on the start page and create a game. Add players and share each private player link directly with its owner. Players can choose a name before the game starts.
 2. Approved admins can open MAIN or administer any game from All games. Players open their individual invitations without signing in.

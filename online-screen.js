@@ -1,3 +1,4 @@
+import {deliverResult} from './result-export.js';
 import {deliverLink} from './client-state.js';
 import { OnlineService } from './online-provider.js';
 import { revealScorecardColumn, scorecardColumn } from './views.js';
@@ -342,6 +343,14 @@ export function mountOnline(root, route, endpoint) {
     const button = event.target.closest('button[data-online]');
     if (!button || button.disabled) return;
     const {online:action,id} = button.dataset;
+    if (action === 'export-result' || action === 'share-result') {
+      if (route.kind === 'admin' && s.role === 'admin' && s.game && !s.denied) {
+        deliverResult(action,s.game,s.game.players,'online').catch(()=>'Could not save the result.').then(message=>{
+          if (message && current()) { s.notice=message; draw(); }
+        });
+      }
+      return;
+    }
     if (action === 'tab') { s.tab = id; draw(); return; }
     if (action === 'select' && event.detail === 0) keyboardChoice = Number(id);
     if (action === 'retry' && s.pending) { send(s.pending); return; }

@@ -86,7 +86,7 @@ try {
   await loginAdmin(host);
   await host.getByRole('link',{name:'Online dice'}).click();
   await form(host,'create').locator('[name=gameName]').fill('Friday online table');
-  await form(host,'create').locator('[name=rounds]').selectOption('6');
+  await form(host,'create').locator('[name=rounds]').fill('6');
   assert.equal(await form(host,'create').locator('[name=rollDurationMs]').inputValue(),'5000');
   await form(host,'create').locator('[name=rollDurationMs]').selectOption('900');
   await submit(host,'create').click();

@@ -50,7 +50,6 @@ test('trusted HTTP requests enforce Firebase roles and settle concurrent receipt
   assert.equal((await post('actions', first, create)).status,403);
   let state = success(await post('actions', host, create)).public;
   assert.ok(state.createdAt > 0);
-  assert.equal((await post('delete',host,{gameId})).status,409);
   const admin2 = await adminIdentity();
   assert.equal(success(await post('session',admin2,{gameId})).role,'admin');
   assert.ok(success(await post('list',admin2,{})).some(row => row.id === gameId && row.createdAt === state.createdAt));
@@ -155,7 +154,7 @@ test('persisted overdue turn resolves autonomously without a session or an actio
 });
 
 
-test('only current allowlisted administrators delete games after their trusted retention period', async t => {
+test('only current allowlisted administrators delete games at any age', async t => {
   process.env.FIREBASE_DATABASE_EMULATOR_HOST = '127.0.0.1:9000';
   const app = initializeApp({projectId:project,databaseURL:'https://' + namespace + '.firebaseio.com'},id());
   t.after(() => deleteApp(app));
@@ -180,8 +179,6 @@ test('only current allowlisted administrators delete games after their trusted r
   const observed = Date.now();
   row = success(await post('list',admin,{})).find(entry => entry.id === gameId);
   assert.ok(row.createdAt >= observed);
-  assert.equal((await post('delete',admin,{gameId,createdAt:now})).status,409);
-  await game.child('firstObservedAt').set(now);
   const allow = db.ref('adminEmails/' + admin.email.replaceAll('.',','));
   await allow.remove();
   assert.equal((await post('delete',admin,{gameId})).status,403);
@@ -201,7 +198,6 @@ test('replaying creation after deletion cannot reopen an Online game or its invi
   const create = {gameId, requestId:id(), action:'create', name:'Delayed receipt fixture', rounds:6};
   const {version} = success(await post('actions',admin,create)).public;
   success(await post('actions',admin,{gameId,requestId:id(),version,action:'add',name:'Player',playerUid:player.uid}));
-  await game.child('public/createdAt').set(Date.now() - 73 * 3600000);
   success(await post('delete',admin,{gameId}));
   assert.equal((await post('actions',admin,create)).status,404);
   assert.equal((await post('session',player,{gameId})).status,404);
