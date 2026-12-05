@@ -193,26 +193,91 @@ button.dice-tap[aria-pressed="true"]:hover { background: transparent; }
 }
 .dice-yahtzee .dice-tap { border-color: #efd682a8; }
 
-.dice-toolbar, .dice-audio {
-  display: flex;
-  flex-wrap: wrap;
+.dice-table { container-type: inline-size; }
+.dice-play-area {
+  display: grid;
+  grid-template: "tray tray tray" auto "left count right" auto / auto minmax(0,1fr) auto;
   align-items: center;
-  gap: .55rem .75rem;
-  margin-top: .8rem;
+  gap: .4rem;
 }
-.dice-throw { min-height: 52px; flex: 1 1 10rem; font-size: 1.15rem; }
-.dice-roll-count { color: var(--muted, #546b60); font-size: .87rem; }
-.dice-audio { justify-content: space-between; }
-.dice-audio button, .dice-audio input, .dice-audio select { min-height: 48px; }
-.dice-audio label { flex: 1 1 5.5rem; min-width: 0; font-size: .79rem; }
+.dice-tray { grid-area: tray; }
+.dice-throw-left { grid-area: left; }
+.dice-throw-right { grid-area: right; }
+.dice-throw {
+  display: grid;
+  place-content: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  line-height: 1;
+}
+.dice-throw span { font-size: 1.45rem; }
+.dice-roll-count { grid-area: count; text-align: center; color: var(--muted, #546b60); font-size: .87rem; }
+@container (min-width: 600px) {
+  .dice-play-area { grid-template: "left tray right" auto ". count ." auto / auto minmax(0,1fr) auto; }
+}
+.dice-settings { margin-top: .25rem; }
+.dice-settings summary {
+  display: flex;
+  width: fit-content;
+  min-height: 44px;
+  margin-inline-start: auto;
+  align-items: center;
+  gap: .35rem;
+  padding-inline: .55rem;
+  cursor: pointer;
+  border-radius: .45rem;
+  color: var(--muted, #546b60);
+  font-size: .86rem;
+  font-weight: 650;
+}
+.dice-settings summary::-webkit-details-marker { display: none; }
+.dice-settings summary span { font-size: 1.15rem; }
+.dice-settings[open] summary { background: #e7f2e6; color: #174a33; }
+.dice-size-group > span { margin-inline-end: .3rem; font-size: .79rem; font-weight: 650; }
+.dice-audio, .dice-size-group, .dice-volume-group, .dice-audio label {
+  display: flex;
+  align-items: center;
+}
+.dice-audio { flex-wrap: wrap; gap: .2rem .6rem; margin-top: .35rem; justify-content: center; }
+.dice-size-group, .dice-volume-group { gap: 2px; }
+.dice-size-group button, .dice-sound { min-height: 44px; min-width: 38px; padding: .2rem; }
+.dice-size-group button { border-radius: .4rem; }
+.dice-size-group button[aria-pressed="true"] { background: #215b40; color: white; }
+.dice-sound { display: grid; place-items: center; background: transparent; }
+.dice-sound svg { width: 23px; height: 23px; }
+.dice-sound[aria-pressed="false"] .sound-on,
+.dice-sound[aria-pressed="true"] .sound-off { display: none; }
 .dice-audio input[type="range"] {
+  width: 62px;
+  min-height: 44px;
   margin: 0;
   padding: 0;
   border: 0;
   background: transparent;
   accent-color: var(--green, #21744f);
 }
-.dice-audio select { margin: 0; padding-inline: .35rem; }
+.dice-audio label { gap: .3rem; margin: 0; font-size: .79rem; }
+.dice-audio select { min-height: 44px; width: auto; margin: 0; padding: .25rem; }
+.dice-confirmed {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 38% 18%, #2c6a4a, var(--tray-felt) 67%);
+}
+.dice-confirmed[hidden] { display: none; }
+.dice-tray .dice-confirmed .dice-fallback-face {
+  display: grid;
+  width: min(15%, var(--face-size, 38px));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dice-confirmed .dice-fallback-face { animation: dice-shake .16s ease-in-out infinite alternate; }
+  .dice-confirmed .dice-fallback-face:nth-child(even) { animation-direction: alternate-reverse; }
+}
 
 @keyframes dice-shake {
   from { transform: translateY(-8px) rotate(-15deg); }

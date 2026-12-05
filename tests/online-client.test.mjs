@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readRoute } from '../client-state.js';
+import * as onlineViews from '../online-views.js';
 import { normalizeOnline, onlineControls, timerText, clockDisplay, recheckAccess, renderOnline, rollWindow } from '../online-views.js';
 
 const id = '12'.repeat(16), secret = '34'.repeat(16);
@@ -184,4 +185,38 @@ test('after automatic progression the new turn still shows the previous locked s
   assert.match(html,/locked Sixes · 18 points/);
   assert.match(html,/\+35 upper bonus/);
   assert.match(html,/data-score-review/);
+});
+
+test('all seats see the latest robot cross below the table and on the final result', () => {
+  for (const finished of [false,true]) {
+    const game = normalizeOnline({...raw,status:finished ? 'finished' : 'playing',turn:finished ? null : raw.turn,
+      events:[{seq:5,type:'score-confirmed',turnId:'1:1',slot:'1',score:{category:8,value:0,crossed:true}}]});
+    const html = renderOnline({game,route:{kind:'play'},role:'player',slot:'0',online:true,now:3000,form:{},links:{},hadTable:true});
+    assert.match(html,/Bo crossed out Full house/i);
+    assert.ok(html.indexOf('Bo crossed out') > html.indexOf('data-online-table'));
+    assert.equal((html.match(/class="online-last"/g) || []).length,1);
+  }
+});
+
+test('confirmation dice use the confirmed turn and expire on the server clock', () => {
+  const faces = [2,5,4,1,6], event = {id:'ok',type:'score-confirmed',seq:32,at:1500,turnId:'previous'};
+  const events = [{type:'roll',seq:31,turnId:'previous',dice:faces},event,
+    {type:'roll',seq:34,turnId:'next',dice:[1,1,1,1,1]}];
+  assert.deepEqual(onlineViews.confirmationDice(event,events,1800),{faces,until:3500});
+  assert.deepEqual(onlineViews.confirmationDice({...event,dice:{...faces}},[],3499),{faces,until:3500});
+  assert.equal(onlineViews.confirmationDice(event,events,3500),null);
+  assert.equal(onlineViews.confirmationDice(event,events.slice(1),1600),null);
+});
+
+test('recent solo scores retain the last locked category for every scoring seat after event history expires', () => {
+  const game = normalizeOnline({...raw,solo:true,events:[],players:[
+    {...raw.players[0],scores:[{category:0,value:4,round:1},{category:12,value:17,round:2}]},
+    {...raw.players[1],robot:true,scores:[{category:8,value:0,round:1,crossed:true}]}
+  ]});
+  const html = renderOnline({game,route:{kind:'play'},...player,now:3000,form:{},links:{}});
+  const recent = html.match(/<details[^>]*><summary>Recent scores<\/summary>(.*?)<\/details>/)?.[1];
+  assert.ok(recent);
+  assert.match(recent,/&lt;img src=x&gt; locked Chance · 17 points/);
+  assert.match(recent,/Bo crossed out Full house · 0 points/i);
+  assert.doesNotMatch(recent,/Ones/);
 });

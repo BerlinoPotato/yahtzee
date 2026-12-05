@@ -43,7 +43,12 @@ async function create(page, robots, invitation = false) {
   await setup.locator('[type=submit]').click();
   await page.waitForURL(url => (invitation ? /^#online\/admin\/[a-f0-9]{32}$/ : /^#solo\/[a-f0-9]{32}$/).test(url.hash));
   if (invitation) await page.getByRole('heading', {name:'Player links'}).waitFor();
-  else await humanTurn(page).waitFor();
+  else {
+    await humanTurn(page).waitFor();
+    const card = page.locator('.solo-score-table');
+    assert.equal(await card.locator('thead th small').filter({hasText:'Robot'}).count(),robots);
+    assert.equal(await card.locator('tbody td:not(:nth-child(2)) button').count(),0);
+  }
   assert.equal(await runners(page).filter({ hasText: 'Robot' }).count(), robots);
   return page.url();
 }
@@ -93,9 +98,22 @@ try {
   const second = await create(player, 3);
   roomIds.add(second.slice(-32));
   assert.notEqual(original, second);
+  await player.evaluate(() => {
+    window.observedConfirmations = [];
+    const overlay = document.querySelector('.dice-confirmed');
+    new MutationObserver(() => {
+      if (!overlay.hidden) window.observedConfirmations.push({
+        text:document.querySelector('.online-last')?.textContent,
+        faces:overlay.getAttribute('aria-label')
+      });
+    }).observe(overlay,{attributes:true,attributeFilter:['hidden']});
+  });
   await lockScore(player);
   await humanTurn(player).waitFor({timeout:60000});
   assert.equal(await runners(player).filter({ hasText: '1/13 categories' }).count(), 4);
+  const confirmations = await player.evaluate(() => window.observedConfirmations);
+  assert.deepEqual(confirmations.map(event => event.text?.split(' ')[0]),['Sam','Pip','Dot','Ace']);
+  for (const event of confirmations) assert.match(event.faces,/^Confirmed dice: [1-6](, [1-6]){4}$/);
   stage = 'live revocation and restoration';
   await approveSolo(null);
   await denied.waitFor();

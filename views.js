@@ -132,7 +132,14 @@ export function gameCatalog(games, busy = false) {
   return '<ul class="game-list">'+rows.join('')+'</ul>';
 }
 
-export function loginView(status, message, local = false, solo = false, onlineEnabled = false) {
+export function lineSignInHandoff(userAgent, href) {
+  if (!/\bLine\//i.test(userAgent)) return null;
+  const url = new URL(href);
+  url.searchParams.set('openExternalBrowser','1');
+  return url.href;
+}
+
+export function loginView(status, message, local = false, solo = false, onlineEnabled = false, externalUrl = null) {
   const access = solo ? 'solo' : 'admin';
   const detail = message || (status === 'checking' ? 'Checking ' + access + ' access...' :
     status === 'denied' ? 'This Google account does not have ' + access + ' access.' :
@@ -142,6 +149,8 @@ export function loginView(status, message, local = false, solo = false, onlineEn
     escape(detail) + '</p>' + (local && ['signed-out','denied'].includes(status) ?
     '<label>Local test account<input type="email" name="emulatorEmail" maxlength="254" required></label>' : '') +
     '<div class="controls">' + (['checking','unavailable'].includes(status) ? '' :
+    externalUrl ? '<a class="button primary" href="' + escape(externalUrl) + '">Open in browser</a>' +
+      '<p class="note">Start Google sign-in in your default browser. If LINE stays open, choose Open in browser from its menu.</p>' :
     '<button type="button" class="primary" data-auth="login">' + (local ? 'Sign in locally' : 'Sign in with Google') + '</button>') +
     (status === 'denied' ? '<button type="button" data-auth="logout">Sign out</button>' : '') +
     (onlineEnabled && !solo ? '<a class="button" href="#solo">Play alone</a>' : '') + '</div></section>';
@@ -276,6 +285,35 @@ function scoringCell(entry, category, round, game, draft, busy, currentCell) {
     rules.label + ' score" value="' + escape(value) + '"' + (busy ? ' disabled' : '') + '></td>';
 }
 
+function categoryHeading(rules) {
+  return '<th scope="row"><span class="category">' + rules.label + '</span>' + dice(rules.dice) +
+    '<span class="rule">' + rules.rule + '</span></th>';
+}
+
+export function soloScorecard(game, human, round, navigation, currentCell) {
+  const players = [human, ...game.players.filter(player => player.id !== human.id)];
+  const columns = players.map(player => {
+    const entries = player.scores.filter(score => score.round === round);
+    return {player, entries, total:totals(entries),
+      running:gameTotals(game,player.scores.filter(score => score.round <= round)).grand};
+  });
+  const headings = columns.map(({player}) => '<th scope="col">' + escape(playerName(player)) +
+    '<small>' + (player.id === human.id ? 'You' : 'Robot') + '</small></th>').join('');
+  const rows = CATEGORIES.map((rules,category) => '<tr>' + categoryHeading(rules) +
+    columns.map(({player,entries}) => scoringCell(entries.find(entry => entry.category === category),
+      category,round,game,null,false,player.id === human.id && currentCell)).join('') + '</tr>');
+  const sum = (label,value,style = '') => '<tr class="sum ' + style + '"><th scope="row">' + label +
+    '</th>' + columns.map(column => '<td>' + value(column) + '</td>').join('') + '</tr>';
+  const table = '<thead><tr><th scope="col">Category / dice</th>' + headings + '</tr></thead><tbody>' +
+    rows.slice(0,6).join('') + sum('Upper subtotal',c => c.total.upper) + sum('Upper bonus +35',c => c.total.upperBonus) +
+    rows.slice(6).join('') + sum('Lower subtotal',c => c.total.lower) + sum('Yahtzee bonus',c => c.total.extra) +
+    sum('Round total',c => c.total.grand) + sum('Running total',c => c.running,'grand-total') + '</tbody>';
+  return '<section class="panel card-panel solo-scorecards"><h2>Table scorecards</h2><div class="controls">' +
+    '<strong>Round ' + round + ' of ' + game.max_rounds + '</strong>' + navigation + '</div>' +
+    (currentCell ? '<p class="choice-key">Choose a score in your column, then confirm. <b>★</b> Highest score including bonuses.</p>' : '') +
+    scrollTable('Table scorecards, round ' + round,table,'solo-score-table') + '</section>';
+}
+
 function scorecard(game, player, model, editable = false) {
   const faces = model.draft?.faces || '';
   const scope = model.scope === 'current' && !(editable && faces) ? 'current' : 'all';
@@ -305,8 +343,7 @@ function scorecard(game, player, model, editable = false) {
     '<td colspan="' + (rounds.length + 1) + '"></td></tr>';
   const rows = CATEGORIES.map((rules, category) => {
     const entries = player.scores.filter(score => score.category === category);
-    return '<tr><th scope="row"><span class="category">' + rules.label + '</span>' + dice(rules.dice) +
-      '<span class="rule">' + rules.rule + '</span></th>' +
+    return '<tr>' + categoryHeading(rules) +
       rounds.map(round => scoringCell(column ? entries.find(entry=>entry.round === round) : entries[0], category, round, game,
         open && !faces ? model.draft : null, model.busy, !atRound && currentCell)).join('') +
       (entries.length ? '<td>' + entries.reduce((sum,entry)=>sum+Number(entry.value),0) + '</td>' : emptyCell) + '</tr>';

@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const browser = await chromium.launch({
-  channel: process.env.BROWSER_CHANNEL || 'chrome',
+  channel: process.env.BROWSER_CHANNEL || undefined,
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
 const site = createServer(async (request, response) => {
@@ -71,16 +71,27 @@ const startLandingTrace = page => page.evaluate(() => {
 });
 const stopLandingTrace = page => page.evaluate(() => { window.trace.disconnect(); return window.landings; });
 
+async function openSettings(page) {
+  const panel = page.locator('.dice-settings');
+  assert.equal(await panel.count(), 1);
+  assert.ok(!await panel.evaluate(details => details.open));
+  assert.ok(!await page.getByRole('slider', { name: 'Volume' }).isVisible());
+  await panel.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  assert.ok(await panel.evaluate(details => details.open));
+}
+
 try {
   for (const flat of [true, false]) {
     const page = await open(360, 'reduce', flat);
     await display(page, base);
     await page.locator('[data-dice-scene="' + (flat ? 'flat' : 'webgl') + '"]').waitFor();
-    const picker = page.getByLabel('Dice size', {exact:true});
-    assert.equal(await picker.inputValue({timeout:3000}), 'M');
+    await openSettings(page);
+    const picker = page.getByRole('group', {name:'Dice size'});
+    assert.equal(await picker.getByRole('button',{name:'M',exact:true}).getAttribute('aria-pressed',{timeout:3000}), 'true');
     let previous = 0;
     for (const size of ['M','L','XL']) {
-      await picker.selectOption(size);
+      await picker.getByRole('button',{name:size,exact:true}).click();
       const target = dice(page).nth(2);
       const width = flat ? (await target.locator('.dice-fallback-face').boundingBox()).width :
         Number(await target.getAttribute('data-dice-rendered-scale'));
@@ -92,7 +103,56 @@ try {
     }
     await page.reload();
     await page.evaluate(async () => (await import('./dice-table.js')).mountDiceTable(document.querySelector('#desk')));
-    assert.equal(await picker.inputValue(),'XL');
+    await openSettings(page);
+    assert.equal(await picker.getByRole('button',{name:'XL'}).getAttribute('aria-pressed'),'true');
+    await page.close();
+  }
+  for (const width of [360, 1000]) {
+    const page = await open(width, 'no-preference', true);
+    await display(page, base);
+    const tray = await page.locator('.dice-tray').boundingBox();
+    const buttons = page.locator('.dice-throw');
+    assert.equal(await buttons.count(), 2);
+    const left = await buttons.first().boundingBox();
+    const right = await buttons.last().boundingBox();
+    assert.equal(left.width, left.height);
+    assert.equal(right.width, right.height);
+    if (width < 600) assert.ok(left.y >= tray.y + tray.height && right.y >= tray.y + tray.height);
+    else assert.ok(left.x + left.width <= tray.x && right.x >= tray.x + tray.width);
+    await openSettings(page);
+    const volume = page.getByRole('slider', { name: 'Volume' });
+    await volume.focus();
+    await page.keyboard.press('End');
+    await page.getByLabel('Timer sound').selectOption('throughout');
+    await display(page, { ...base, version: 3, rollId: 'settings-roll' });
+    await page.locator('[data-dice-rolling="false"]').waitFor();
+    await display(page, { ...base, version: 4, rollId: 'settings-roll', held: [true,true,false,false,false] });
+    assert.ok(await page.locator('.dice-settings').evaluate(details => details.open));
+    assert.deepEqual(await page.locator('.dice-tray').boundingBox(), tray);
+    await page.evaluate(() => { window.actions.length = 0; });
+    await buttons.first().tap();
+    await buttons.last().tap();
+    assert.deepEqual(await page.evaluate(() => window.actions), ['roll','roll']);
+    await page.evaluate(() => window.widget.showConfirmedDice([1,2,3,4,5], 2000));
+    await display(page, {...unrolled, turnId:'next'});
+    const overlay = page.getByRole('img', {name:'Confirmed dice: 1, 2, 3, 4, 5'});
+    await overlay.waitFor();
+    await page.waitForTimeout(1100);
+    assert.ok(await overlay.isVisible());
+    await overlay.waitFor({state:'hidden',timeout:3500});
+    await page.getByRole('button', {name:'Enable sound'}).tap();
+    await page.reload();
+    await page.evaluate(async () => {
+      const Native = window.AudioContext;
+      window.AudioContext = class extends Native { constructor() { super(); window.restoredAudio = this; } };
+      window.widget = (await import('./dice-table.js')).mountDiceTable(document.querySelector('#desk'));
+    });
+    await openSettings(page);
+    assert.equal(await volume.inputValue(), '100');
+    assert.equal(await page.getByLabel('Timer sound').inputValue(), 'throughout');
+    assert.equal(await page.getByRole('button',{name:'Mute sound'}).getAttribute('aria-pressed'), 'true');
+    await page.getByRole('button',{name:'L',exact:true}).tap();
+    await page.waitForFunction(() => window.restoredAudio?.state === 'running');
     await page.close();
   }
   const spacing = await browser.newPage();
@@ -281,6 +341,7 @@ try {
   await three.locator('[data-dice-rolling="true"]').waitFor();
   await three.locator('[data-dice-rolling="false"]').waitFor();
   assert.ok(await three.evaluate(time => Date.now() >= time, catchup), 'WebGL catch-up keeps the authoritative deadline');
+  await openSettings(three);
   await three.getByRole('button', { name: 'Enable sound' }).tap();
   await three.getByRole('button', { name: 'Mute sound' }).waitFor();
   await three.getByRole('button', { name: 'Mute sound' }).tap();

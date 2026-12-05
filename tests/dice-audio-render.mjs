@@ -9,7 +9,7 @@ let browser;
 let page;
 
 before(async () => {
-  browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
+  browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
   page = await browser.newPage();
   await page.route(origin + '/**', route => route.request().url().endsWith('/dice-audio.js') ?
     route.fulfill({ contentType: 'text/javascript', body: moduleText }) :

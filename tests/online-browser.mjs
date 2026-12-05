@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
 const site = 'http://127.0.0.1:' + (process.env.SITE_PORT || '4173') + '/yahtzee/';
-const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || 'chrome',
+const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || undefined,
   args: process.env.TEST_WEBGL ? ['--use-angle=swiftshader','--enable-unsafe-swiftshader'] : []});
 const errors = [];
 const action = (p,a) => p.locator('[data-online="'+a+'"]');

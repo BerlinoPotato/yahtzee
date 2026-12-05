@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeOnline, renderOnline} from '../online-views.js';
+
+const players = [
+  {id:'0', name:'Sam', scores:[{round:1, category:11, value:50}]},
+  {id:'1', name:'Pip', robot:true, scores:[{round:2,category:0,value:0,crossed:true}]},
+  {id:'2', name:'<Ada>', robot:true, scores:[{round:2,category:0,value:3}]},
+  {id:'3', name:'Rex', robot:true, scores:[]}
+];
+function render(overrides = {}, state = {}) {
+  const game = normalizeOnline({solo:true, ruleset:'column13', round:2, max_rounds:3,
+    status:'playing', players, settings:{}, turn:{slot:'0',rolls:1,ordinal:1,
+      dice:[1,2,3,4,5],settlesAt:1000,selection:{category:12,value:15}}, ...overrides});
+  return renderOnline({route:{kind:'play'}, role:'player', slot:'0',game,now:2000,online:true,...state});
+}
+function grid(html) {
+  const table = html.match(/aria-label="Table scorecards[^"]*"><table[^>]*>([\s\S]*?)<\/table>/);
+  assert.ok(table, 'a shared scorecard table is available');
+  return table[1];
+}
+
+test('solo round compares all players and limits dice choices to the current human column', () => {
+  const table = grid(render());
+  const headers = table.slice(0,table.indexOf('</thead>'));
+  assert.match(headers,/Sam.*Pip.*&lt;Ada&gt;.*Rex/);
+  assert.equal((table.match(/class="category"/g) || []).length,13);
+  const ones = table.match(/class="category">Ones<.*?<\/tr>/)[0];
+  const cells = ones.match(/<td\b.*?<\/td>/g);
+  assert.equal(cells.length,4);
+  assert.match(cells[0],/data-online="select"/);
+  assert.match(cells[1],/aria-label="Crossed"/);
+  assert.match(cells[2],/>3<\/td>/);
+  assert.match(cells[3],/class="empty"/);
+  assert.equal((table.match(/data-online="confirm"/g) || []).length,1);
+  assert.match(table,/Upper bonus.*Yahtzee bonus.*Round total.*Running total/);
+});
+
+test('past rounds and robot turns stay read-only and multiplayer keeps personal review', () => {
+  const past = grid(render({}, {tab:'round-1'}));
+  assert.match(past,/title="Confirmed score">50<\/td>/);
+  assert.doesNotMatch(past,/data-online="(?:select|confirm)"/);
+  assert.doesNotMatch(grid(render({turn:{slot:'1',rolls:0}})),/data-online="(?:select|confirm)"/);
+  const ordinary = render({solo:false});
+  assert.match(ordinary,/My scorecard/);
+  assert.doesNotMatch(ordinary,/aria-label="Table scorecards/);
+});

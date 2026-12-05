@@ -2,9 +2,50 @@ import {deliverResult} from './result-export.js';
 import {deliverLink} from './client-state.js';
 import { OnlineService } from './online-provider.js';
 import { revealScorecardColumn, scorecardColumn } from './views.js';
-import { normalizeOnline, onlineControls, clockDisplay, recheckAccess, renderOnline, rollWindow } from './online-views.js';
+import { normalizeOnline, onlineControls, clockDisplay, confirmationDice, recheckAccess, renderOnline, rollWindow } from './online-views.js';
 
 const uncertainty = error => !error.status || error.status >= 500;
+
+// Match the board by identity even when optional notices appear ahead of it.
+function nodeKind(node) {
+  if (node.nodeType === 1) {
+    if (node.hasAttribute('data-online-table')) return 'dice-table';
+    if (node.classList.contains('online-turn')) return 'turn-panel';
+  }
+  return node.nodeName;
+}
+
+function patchGameChildren(parent, template) {
+  let node = parent.firstChild;
+  for (const next of Array.from(template.childNodes)) {
+    const kind = nodeKind(next);
+    if (!node || nodeKind(node) !== kind) {
+      let match = node;
+      while (match && nodeKind(match) !== kind) {
+        const existing = nodeKind(match);
+        if (existing === 'turn-panel' || existing === 'dice-table') { match = null; break; }
+        match = match.nextSibling;
+      }
+      if (!match) { parent.insertBefore(next,node); continue; }
+      while (node !== match) { const after = node.nextSibling; node.remove(); node = after; }
+    }
+    if (node.nodeType === 3) {
+      if (node.data !== next.data) node.data = next.data;
+    } else if (node.nodeType === 1 && kind !== 'dice-table') {
+      // A details panel's open state belongs to the person viewing it.
+      const managed = attr => !(attr.name === 'open' && node.tagName === 'DETAILS');
+      for (const attr of Array.from(node.attributes)) {
+        if (managed(attr) && !next.hasAttribute(attr.name)) node.removeAttribute(attr.name);
+      }
+      for (const attr of next.attributes) {
+        if (managed(attr) && node.getAttribute(attr.name) !== attr.value) node.setAttribute(attr.name,attr.value);
+      }
+      patchGameChildren(node,next);
+    }
+    node = node.nextSibling;
+  }
+  while (node) { const after = node.nextSibling; node.remove(); node = after; }
+}
 
 export function mountOnline(root, route, endpoint) {
   const events = new AbortController();
@@ -17,14 +58,24 @@ export function mountOnline(root, route, endpoint) {
   };
   let closed = false, authEpoch = 0, shareEpoch = 0, refreshing = false, capturedSeq = 0;
   let tableNode, renderer, renderPromise, silentSnapshot = true, cues = [], lastDice, nextPolicyCheck = '';
+  let lastFallback = '';
   let lastHTML = '', hadConnection = false, initialLive = false;
   let latestWhileChecking, retryHandle, retryDelay = 1500, composing = false;
   let pulseRoll, keyboardChoice;
+  let confirmation, shownConfirmation, confirmationTimer;
   root.classList.add('online-screen');
   const current = () => !closed;
   const on = (target,name,handler) => target.addEventListener(name,handler,{signal:events.signal});
   const formValues = form => Object.fromEntries(new FormData(form));
   const serverNow = () => Date.now() + s.offset;
+
+  function clearConfirmation() {
+    clearTimeout(confirmationTimer);
+    if (shownConfirmation) renderer?.showConfirmedDice([],0);
+    confirmation = null;
+    shownConfirmation = null;
+    tableNode?.querySelector('.fallback-confirmed-dice')?.remove();
+  }
 
   function tableState() {
     const game = s.game;
@@ -45,7 +96,15 @@ export function mountOnline(root, route, endpoint) {
     const state = tableState();
     if (!tableNode || !state) return;
     if (renderer) {
-      try { renderer.render(state); silentSnapshot = false; return; }
+      try {
+        renderer.render(state);
+        silentSnapshot = false;
+        if (confirmation && shownConfirmation !== confirmation && confirmation.until > serverNow()) {
+          renderer.showConfirmedDice(confirmation.faces,Math.min(2000,confirmation.until-serverNow()));
+          shownConfirmation = confirmation;
+        }
+        return;
+      }
       catch {
         try { renderer.destroy(); } catch { /* Retain working controls after a graphics failure. */ }
         renderer = null; s.rolling = false;
@@ -60,10 +119,16 @@ export function mountOnline(root, route, endpoint) {
       return '<button type="button" data-online="hold" data-id="' + index + '" aria-pressed="' + held + '" aria-label="' +
         label + '"' + (state.canHold ? '' : ' disabled') + '>' + (moving ? '…' : String.fromCodePoint(0x267f+Number(value))) + '</button>';
     }).join('');
-    const markup = '<div class="online-fallback"><div>' + dice + '</div><button type="button" data-online="roll" class="primary"' +
+    const feedback = confirmation && confirmation.until > serverNow()
+      ? '<span class="fallback-confirmed-dice" aria-label="Confirmed dice: ' + confirmation.faces.join(', ') + '">' +
+        confirmation.faces.map(face => '<b>' + String.fromCodePoint(0x267f+face) + '</b>').join('') + '</span>' : '';
+    const markup = '<div class="online-fallback">' + feedback + '<div>' + dice + '</div><button type="button" data-online="roll" class="primary"' +
       (state.canRoll ? '' : ' disabled') + '>Roll dice</button><span>' + state.rollsRemaining +
       (state.rollsRemaining === 1 ? ' roll left' : ' rolls left') + '</span></div>';
-    if (tableNode.innerHTML !== markup) tableNode.innerHTML = markup;
+    if (markup !== lastFallback || !tableNode.firstElementChild?.classList.contains('online-fallback')) {
+      tableNode.innerHTML = markup;
+      lastFallback = markup;
+    }
   }
 
   function startRenderer() {
@@ -116,11 +181,17 @@ export function mountOnline(root, route, endpoint) {
       const review = root.querySelector('[data-score-review]')?.open;
       const previousColumn = scorecardColumn(root);
       const scroll = [...root.querySelectorAll('.score-scroll,.view-tabs')].map(el=>el.scrollLeft);
-      root.innerHTML = html;
+      if (tableNode && s.game?.status === 'playing' && !s.denied && root.querySelector('.online-turn')) {
+        const template = document.createElement('template');
+        template.innerHTML = html;
+        patchGameChildren(root,template.content);
+      } else {
+        root.innerHTML = html;
+      }
       lastHTML = html;
       const target = root.querySelector('[data-online-table]');
       if (target) {
-        if (tableNode) target.replaceWith(tableNode);
+        if (tableNode && target !== tableNode) target.replaceWith(tableNode);
         else tableNode = target;
         s.hadTable = true;
       } else if (tableNode) {
@@ -130,7 +201,9 @@ export function mountOnline(root, route, endpoint) {
       if (newReview && review !== undefined) newReview.open = review;
       root.querySelectorAll('.score-scroll,.view-tabs').forEach((el,i) => { el.scrollLeft = scroll[i] || 0; });
       if (scorecardColumn(root) !== previousColumn) revealScorecardColumn(root);
-      if (tableFocus?.isConnected && !tableFocus.disabled) tableFocus.focus({preventScroll:true});
+      if (tableFocus?.isConnected && !tableFocus.disabled) {
+        if (document.activeElement !== tableFocus) tableFocus.focus({preventScroll:true});
+      }
       else if (name) {
         const field = [...root.querySelectorAll('input,select')].find(el=>el.name === name);
         field?.focus({preventScroll:true});
@@ -170,8 +243,18 @@ export function mountOnline(root, route, endpoint) {
     const incoming = game.events.filter(event=>event.seq > capturedSeq);
     const verify = !silent && route.kind === 'play' && old && game.version > old.version &&
       recheckAccess(incoming,capturedSeq,s.slot);
-    if (silent || !old) { silentSnapshot = true; cues = []; pulseRoll = null; }
+    if (silent || !old || verify || !s.online || document.hidden) {
+      silentSnapshot = true; cues = []; pulseRoll = null; clearConfirmation();
+    }
     else if (incoming.length) {
+      const confirmed = incoming.findLast(event => event.type === 'score-confirmed');
+      if (confirmed) {
+        clearConfirmation();
+        confirmation = confirmationDice(confirmed,game.events,serverNow());
+        if (confirmation) {
+          confirmationTimer = setTimeout(clearConfirmation,Math.min(2000,confirmation.until-serverNow()));
+        }
+      }
       const roll = [...incoming].reverse().find(event=>event.type === 'roll' && event.turnId === game.turn?.id);
       if (roll) pulseRoll = roll.turnId+'/'+roll.rolls;
       cues = incoming.filter(event=>serverNow()-event.at < 4000).flatMap(event => {
@@ -189,9 +272,11 @@ export function mountOnline(root, route, endpoint) {
   function fail(error, identity = false) {
     if (!current()) return;
     if (identity && [401,403,404].includes(error.status)) {
+      clearConfirmation();
       s.denied = true; s.game = null; s.online = false; s.connection = 'Access denied'; s.copyLink = null;
       service.stopWatching(); s.pending = null;
     } else if (uncertainty(error)) {
+      clearConfirmation();
       s.online = false; s.connection = navigator.onLine ? 'Reconnecting' : 'Offline';
     }
     s.notice = error.message;
@@ -221,6 +306,7 @@ export function mountOnline(root, route, endpoint) {
           const resumed = !hadConnection && connected && !s.online;
           hadConnection = Boolean(connected);
           s.online = hadConnection && navigator.onLine;
+          if (!s.online) clearConfirmation();
           s.connection = s.online ? 'Live' : 'Reconnecting';
           if (resumed && !refreshing) refresh(); else draw();
         },offset => { s.offset = offset; },error => fail(error,true));
@@ -372,20 +458,20 @@ export function mountOnline(root, route, endpoint) {
     else play(action,id);
   });
   on(document,'visibilitychange',() => {
-    if (document.hidden) { service?.stopWatching(); s.online = false; silentSnapshot = true; }
+    if (document.hidden) { service?.stopWatching(); s.online = false; silentSnapshot = true; clearConfirmation(); }
     else refresh();
   });
   on(window,'online',() => {
     if (route.kind === 'home' && s.pending && !s.busy) send(s.pending);
     else refresh();
   });
-  on(window,'offline',() => { s.online = false; s.connection = 'Offline'; draw(); });
+  on(window,'offline',() => { s.online = false; s.connection = 'Offline'; clearConfirmation(); draw(); });
   on(window,'pageshow',event => { if (event.persisted) refresh(); });
   draw();
   refresh();
   const timer = setInterval(tick,250);
   return () => {
-    closed = true; clearInterval(timer); clearTimeout(retryHandle); events.abort(); renderer?.destroy(); service?.close();
+    closed = true; clearInterval(timer); clearTimeout(retryHandle); clearConfirmation(); events.abort(); renderer?.destroy(); service?.close();
     root.classList.remove('online-screen');
   };
 }

@@ -1,5 +1,5 @@
 import { CATEGORIES, choiceCells, escape as e, gameLengthField, linkActions, masthead, modeMenu, optionLabel, personalReview, scorecard, standings } from './views.js';
-import {resultActions} from './views.js';
+import {resultActions, soloScorecard} from './views.js';
 import { scoreOptions, scoresForRound, gameTotals } from './js/dice-scoring.mjs';
 
 const list = value => Object.values(value || {}).filter(item => item != null);
@@ -143,15 +143,33 @@ function compactScores(game) {
     '<li' + (p.id === game.turn?.slot ? ' class="at-table"' : '') + '><span>' + e(display(p)) + (p.robot ? ' &middot; Robot' : '') + '</span><strong>' + gameTotals(game,p.scores).grand +
     '</strong><small>' + progress(p) + '</small></li>').join('') + '</ul>';
 }
-function lastConfirmation(game, playerSlot) {
+export function confirmationDice(event, events, now) {
+  const until = event.at + 2000;
+  if (!Number.isFinite(until) || now >= until || event.at > now + 1500) return null;
+  const previousRoll = !event.dice && [...events].reverse().find(item => item.type === 'roll' &&
+    item.turnId === event.turnId && item.seq < event.seq);
+  const faces = list(event.dice || previousRoll?.dice);
+  return faces.length === 5 && faces.every(face => Number.isInteger(face) && face >= 1 && face <= 6)
+    ? {faces,until} : null;
+}
+function lockedScore(player, score) {
+  return e(display(player)) + (score.crossed ? ' crossed out ' : ' locked ') + e(CATEGORIES[score.category].label) +
+    ' · ' + Number(score.value) + (score.value === 1 ? ' point' : ' points');
+}
+function recentScores(game) {
+  if (!game.solo) return '';
+  const rows = game.players.filter(player => player.scores.length).map(player => {
+    const score = player.scores.at(-1);
+    return '<li>' + lockedScore(player,score) + ' · R' + Number(score.round) + '</li>';
+  });
+  return rows.length ? '<details class="recent-scores"><summary>Recent scores</summary><ul>' + rows.join('') + '</ul></details>' : '';
+}
+function lastConfirmation(game) {
   const event = [...game.events].reverse().find(item=>item.type === 'score-confirmed');
-  if (!event || (playerSlot != null && String(event.slot) !== String(playerSlot))) return '';
-  const {category,value} = event.score;
+  if (!event) return '';
   const bonuses = game.events.filter(item=>item.type === 'bonus-awarded' && item.turnId === event.turnId)
     .map(item=>' · +' + Number(item.bonus) + (item.bonusType === 'upper' ? ' upper bonus' : ' Yahtzee bonus')).join('');
-  return '<p class="online-last" role="status">' + e(display(slotOf(game,event.slot))) +
-    (event.score.crossed ? ' crossed out ' : ' locked ') + e(CATEGORIES[category].label) +
-    (event.score.crossed ? '' : ' · ' + Number(value) + (value === 1 ? ' point' : ' points')) + bonuses +
+  return '<p class="online-last" role="status">' + lockedScore(slotOf(game,event.slot),event.score) + bonuses +
     (event.timedOut ? ' · Timeout' : '') + '</p>';
 }
 function proposed(game, turn) {
@@ -160,12 +178,16 @@ function proposed(game, turn) {
   return '<p class="online-proposal" aria-live="polite"><strong>Proposed</strong> ' + e(CATEGORIES[category].label) +
     ' · ' + optionLabel(game,scoresForRound(game,slotOf(game,turn.slot).scores),{category,value,extra}) + '</p>';
 }
-function activeCard(s, active, controls) {
+function activeChoices(s, active, controls) {
   const {game} = s, turn = game.turn;
   const settled = turn.rolls && !s.rolling && s.now >= turn.settlesAt && turn.dice.length === 5;
   const scores = scoresForRound(game,active.scores);
-  const currentCell = settled ? choiceCells(game,scores,scoreOptions(turn.dice,scores),turn.selection?.category,
+  return settled ? choiceCells(game,scores,scoreOptions(turn.dice,scores),turn.selection?.category,
     {online:true,disabled:!controls.score}) : null;
+}
+function activeCard(s, active, controls) {
+  const {game} = s, turn = game.turn;
+  const currentCell = activeChoices(s,active,controls);
   const hint = turn.rolls ? 'Tap a score to preview it. Confirm in that cell to lock your score and pass the dice.' :
     'Roll the dice to see your available scores.';
   return scorecard(game,active,{scope:'all',tableOnly:true,hint,draft:{},currentCell});
@@ -178,9 +200,9 @@ function table(s) {
     (game.ruleset === 'column13' ? ' · Turn ' + Number(turn.ordinal) + ' of 13' : '') + '</p><h2>' +
     e(label) + '</h2><p>' + (controls.active ? e(display(active)) + ' · ' : '') + (next ? 'Next · ' + e(display(next)) : 'Final turn') +
     '</p></div><div class="online-clock"><time data-online-clock>' + timerText(turn.deadlineAt,s.now) + '</time>' +
-    '<small data-clock-label>Turn time</small></div></div><progress data-clock-progress max="1" value="1" aria-label="Time remaining"></progress>' +
+    '<small data-clock-label>Turn time</small></div></div><progress data-clock-progress' + (turn.deadlineAt ? '' : ' hidden') + ' max="1" value="1" aria-label="Time remaining"></progress>' +
     '<div data-online-table></div></section>' + (s.route.kind === 'play' && !game.solo ? '' :
-      compactScores(game) + lastConfirmation(game) + proposed(game,turn));
+      compactScores(game) + proposed(game,turn));
 }
 function history(s) {
   const {game} = s;
@@ -188,9 +210,19 @@ function history(s) {
     const player = slotOf(game,s.slot);
     const controls = onlineControls(game,s,s.now);
     if (!player) return '';
+    if (game.solo) {
+      const selected = Number(/^round-(\d+)$/.exec(s.tab)?.[1]);
+      const round = selected >= 1 && selected < game.round ? selected : game.round;
+      const navigation = (round > 1 ? button('Previous round','tab',{id:'round-' + (round - 1)}) : '') +
+        (round < game.round - 1 ? button('Next round','tab',{id:'round-' + (round + 1)}) : '') +
+        (round < game.round ? button('Current round','tab',{id:'main'}) : '');
+      const currentCell = round === game.round && controls.active ? activeChoices(s,player,controls) : null;
+      return (game.status === 'finished' ? standings(game,game.players) : '') +
+        soloScorecard(game,player,round,navigation,currentCell);
+    }
     const card = controls.active ? activeCard(s,player,controls) : scorecard(game,player,{scope:'all',tableOnly:true,draft:{}});
-    const finished = game.status === 'finished' ? (game.solo ? standings(game,game.players) : '<p>Game finished</p>') : '';
-    return finished + personalReview(game,player,card) + (game.solo && game.turn ? '' : lastConfirmation(game,player.id));
+    const finished = game.status === 'finished' ? '<p>Game finished</p>' : '';
+    return finished + personalReview(game,player,card);
   }
   const player = slotOf(game,s.tab);
   return '<nav class="view-tabs" aria-label="Scoreboard views">' + button('MAIN','tab',{id:'main',pressed:!player}) +
@@ -213,8 +245,9 @@ export function renderOnline(s) {
       (play ? '<form data-online-form="name">' + inputName('displayName','Display name',s.form.displayName ?? slotOf(game,s.slot)?.name) +
       submit('Save name',s.busy || !s.online) + '</form>' : linkActions(button,'main')) + '</section>');
   }
-  return head + (game.status === 'playing' && game.turn ? table(s) : '') + (admin ? management(s) : '') +
+  return head + (game.status === 'playing' && game.turn ? table(s) : '') +
+    (game.status === 'finished' && s.hadTable ? '<div data-online-table></div>' : '') +
+    lastConfirmation(game) + recentScores(game) + (admin ? management(s) : '') +
     (!admin && !play ? '<div class="controls online-share">' + linkActions(button,'main') + '</div>' : '') + history(s) +
-    (s.route.solo ? '<a class="button" href="#solo">Start another game</a>' : '') +
-    (game.status === 'finished' && s.hadTable ? '<div data-online-table></div>' : '');
+    (s.route.solo ? '<a class="button" href="#solo">Start another game</a>' : '');
 }

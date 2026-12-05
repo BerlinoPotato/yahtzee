@@ -120,7 +120,7 @@ function confirm(record, option, context, timedOut) {
     if (score.value === 0) score.crossed = true;
   }
   player.scores.push(score);
-  mark(game, context, 'score-confirmed', { slot, score, timedOut });
+  mark(game, context, 'score-confirmed', { slot, score, timedOut, dice: [...game.turn.dice] });
   const upperBonus = scoreTotals(scoresForRound(game, player.scores)).upperBonus - previousUpperBonus;
   if (upperBonus) mark(game, context, 'bonus-awarded', { slot, round: score.round, bonus: upperBonus, bonusType: 'upper' });
   if (score.extra) mark(game, context, 'bonus-awarded', { slot, round: score.round, bonus: 100, bonusType: 'yahtzee' });

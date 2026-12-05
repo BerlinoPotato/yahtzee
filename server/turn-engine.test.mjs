@@ -302,6 +302,7 @@ test('auto timeout creates exactly one valid score even without a prior roll', (
   const started = move(legacyLobby({ timerSeconds: 30, timeoutPolicy: 'auto' }), host, 'start');
   assert.equal(elapse(started, at(30999)), started);
   const elapsed = elapse(started, at(31000, [6, 6, 6, 6, 6]));
+  assert.deepEqual(elapsed.public.events.find(event => event.type === 'score-confirmed').dice,[6,6,6,6,6]);
   assert.equal(elapsed.public.turn.slot, '1');
   assert.deepEqual(elapsed.public.players[0].scores, [{ round: 1, category: 11, value: 50, extra: 0 }]);
   assert.equal(elapse(elapsed, at(31000)), elapsed);

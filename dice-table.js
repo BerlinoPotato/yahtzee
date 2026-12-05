@@ -14,37 +14,54 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
   root.className = 'dice-table';
   root.setAttribute('aria-label', 'Dice table');
   root.dataset.diceRolling = 'false';
-  root.innerHTML = '<div class="dice-tray" data-dice-scene="flat">' +
+  const sizes = { M: 1, L: 1.22, XL: 1.45 };
+  const rollButton = (side, action, label) =>
+    '<button class="primary dice-throw dice-throw-' + side + '" type="button" data-dice-action="' +
+    action + '" aria-label="' + label + '"><span aria-hidden="true">&#x2684;</span>Roll</button>';
+  root.innerHTML = '<div class="dice-play-area">' + rollButton('left', 'roll-left', 'Roll dice (left)') +
+    '<div class="dice-tray" data-dice-scene="flat">' +
     '<span class="dice-held-label">Held dice</span><div class="dice-divider" aria-hidden="true"></div>' +
-    '<div class="dice-roll-status" role="status" hidden>Rolling dice…</div>' +
-    '<div class="dice-celebration" role="status" hidden>Yahtzee!</div></div>' +
-    '<div class="dice-toolbar"><button class="primary dice-throw" type="button" data-dice-action="roll">Roll dice</button>' +
+    '<div class="dice-roll-status" role="status" hidden>Rolling dice&hellip;</div>' +
+    '<div class="dice-celebration" role="status" hidden>Yahtzee!</div>' +
+    '<div class="dice-confirmed" role="img" hidden></div></div>' + rollButton('right', 'roll', 'Roll dice') +
     '<span class="dice-roll-count" aria-live="polite"></span></div>' +
-    '<div class="dice-audio"><button class="dice-sound" type="button" data-dice-action="sound">Enable sound</button>' +
-    '<label>Dice size <select name="dice-size" aria-label="Dice size"><option>M</option><option>L</option><option>XL</option></select></label>' +
-    '<label>Volume <input name="dice-volume" type="range" min="0" max="100" step="5"></label>' +
+    '<details class="dice-settings"><summary><span aria-hidden="true">&#9881;</span> Settings</summary>' +
+    '<div class="dice-audio"><div class="dice-size-group" role="group" aria-label="Dice size"><span aria-hidden="true">Dice size</span>' +
+    Object.keys(sizes).map(size => '<button type="button" data-size="' + size + '">' + size + '</button>').join('') +
+    '</div><div class="dice-volume-group"><button class="dice-sound" type="button" data-dice-action="sound">' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>' +
+    '<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">' +
+    '<path class="sound-on" d="M15 9q3 3 0 6m3-9q6 6 0 12"/><path class="sound-off" d="m16 9 6 6m0-6-6 6"/></g></svg></button>' +
+    '<input name="dice-volume" aria-label="Volume" type="range" min="0" max="100" step="5"></div>' +
     '<label>Timer sound <select name="dice-timer-sound"><option value="final">Last 10s</option>' +
-    '<option value="throughout">Always</option><option value="off">Off</option></select></label></div>';
+    '<option value="throughout">Always</option><option value="off">Off</option></select></label></div></details>';
   container.replaceChildren(root);
   const stage = root.querySelector('.dice-tray');
   const celebration = root.querySelector('.dice-celebration');
+  const confirmed = root.querySelector('.dice-confirmed');
+  let confirmationTimer;
   const rollingNotice = root.querySelector('.dice-roll-status');
-  const rollButton = root.querySelector('.dice-throw');
+  const rollButtons = root.querySelectorAll('.dice-throw');
   const rollCount = root.querySelector('.dice-roll-count');
   const soundButton = root.querySelector('.dice-sound');
   const volume = root.querySelector('[name=dice-volume]');
   const ticks = root.querySelector('[name=dice-timer-sound]');
-  const sizePicker = root.querySelector('[name=dice-size]');
-  const sizes = { M: 1, L: 1.22, XL: 1.45 };
+  const sizeButtons = root.querySelectorAll('[data-size]');
+  let size = 'M';
   try {
     const saved = storage?.getItem('yahtzee.diceSize');
-    if (Object.hasOwn(sizes, saved)) sizePicker.value = saved;
+    if (Object.hasOwn(sizes, saved)) size = saved;
   } catch { /* Storage may be unavailable. */ }
-  root.dataset.diceSize = sizePicker.value;
-  sizePicker.addEventListener('change', () => {
-    root.dataset.diceSize = sizePicker.value;
-    scene?.setScale(sizes[sizePicker.value]);
-    try { storage?.setItem('yahtzee.diceSize', sizePicker.value); } catch { /* Session only. */ }
+  function syncSize() {
+    root.dataset.diceSize = size;
+    for (const button of sizeButtons) button.setAttribute('aria-pressed', String(button.dataset.size === size));
+  }
+  syncSize();
+  for (const button of sizeButtons) button.addEventListener('click', () => {
+    size = button.dataset.size;
+    syncSize();
+    scene?.setScale(sizes[size]);
+    try { storage?.setItem('yahtzee.diceSize', size); } catch { /* Session only. */ }
   });
   const targets = [];
   let scene;
@@ -81,8 +98,10 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
 
   function syncSound() {
     const preferences = sound.preferences;
-    soundButton.textContent = !preferences.enabled ? 'Enable sound' : sound.ready ? 'Mute sound' : 'Enable sound';
-    soundButton.setAttribute('aria-pressed', String(preferences.enabled && sound.ready));
+    const label = preferences.enabled ? 'Mute sound' : 'Enable sound';
+    soundButton.title = label;
+    soundButton.setAttribute('aria-label', label);
+    soundButton.setAttribute('aria-pressed', String(preferences.enabled));
     volume.value = preferences.volume * 100;
     ticks.value = preferences.ticks;
   }
@@ -90,7 +109,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
   function updateControls() {
     const { canHold, canRoll, rollsRemaining } = state || {};
     const count = model?.dice.length ? model.held.filter(value => !value).length : 5;
-    rollButton.disabled = rolling || !canRoll || count === 0 || rollsRemaining === 0;
+    for (const button of rollButtons) button.disabled = rolling || !canRoll || count === 0 || rollsRemaining === 0;
     const summary = Number.isInteger(rollsRemaining)
       ? count + (model?.dice.length ? ' to reroll' : ' dice') + ' · ' + rollsRemaining +
         (rollsRemaining === 1 ? ' roll left' : ' rolls left') : '';
@@ -172,7 +191,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
       if (!point) continue;
       const target = targets[index];
       target.style.transform = 'translate3d(' + point.x.toFixed(2) + 'px,' + point.y.toFixed(2) + 'px,0) translate(-50%,-50%)';
-      if (sizePicker.value !== 'M') target.style.setProperty('--hit-size', Math.ceil(point.hitSize) + 'px');
+      if (size !== 'M') target.style.setProperty('--hit-size', Math.ceil(point.hitSize) + 'px');
       else target.style.removeProperty('--hit-size');
       target.dataset.diceRenderedScale = point.scale;
       target.dataset.diceRenderedFace = point.face;
@@ -258,18 +277,27 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
     paint(!rolling);
   }
 
-  rollButton.addEventListener('click', () => {
-    if (sound.preferences.enabled && !sound.ready) sound.unlock().then(syncSound);
-    if (!rollButton.disabled) onThrow?.();
+  for (const button of rollButtons) button.addEventListener('click', () => {
+    if (!button.disabled) onThrow?.();
   });
+  function restoreAudio(event) {
+    if (!event.isTrusted || doc.hidden || !sound.preferences.enabled || sound.ready) return;
+    sound.unlock().then(ready => {
+      if (ready && !disposed && sound.preferences.enabled && activeRoll?.audible) {
+        sound.startRoll(activeRoll.endsAt - Date.now(), activeRoll.duration);
+      }
+    });
+  }
+  doc.addEventListener('click', restoreAudio, true);
+  doc.addEventListener('keydown', restoreAudio, true);
   soundButton.addEventListener('click', async () => {
-    const enabled = !sound.ready || !sound.preferences.enabled;
+    const enabled = !sound.preferences.enabled;
     sound.set({ enabled });
+    syncSound();
     if (enabled && await sound.unlock() && activeRoll) {
       activeRoll.audible = true;
       sound.startRoll(activeRoll.endsAt - Date.now(), activeRoll.duration);
     } else if (!enabled) sound.stopRoll();
-    syncSound();
   });
   volume.addEventListener('input', () => sound.set({ volume: Number(volume.value) / 100 }));
   ticks.addEventListener('change', () => sound.set({ ticks: ticks.value }));
@@ -294,7 +322,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
 
   import('./dice-scene.js').then(({ createDiceScene }) => {
     if (disposed) return;
-    scene = createDiceScene(stage, { scale:sizes[sizePicker.value], onFrame: markFrame,
+    scene = createDiceScene(stage, { scale:sizes[size], onFrame: markFrame,
       onUnavailable: flat });
     stage.dataset.diceScene = 'webgl';
     if (activeRoll) animateActiveRoll();
@@ -303,9 +331,29 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
 
   return {
     render,
+    showConfirmedDice(faces, remainingMs = 2000) {
+      window.clearTimeout(confirmationTimer);
+      confirmed.hidden = true;
+      confirmed.replaceChildren();
+      if (disposed || remainingMs <= 0 || faces?.length !== 5 ||
+          !faces.every(face => Number.isInteger(face) && face >= 1 && face <= 6)) return;
+      for (const value of faces) {
+        const tile = targets[0].firstElementChild.cloneNode(true);
+        for (const [index, pip] of Array.from(tile.children).entries()) {
+          pip.classList.toggle('is-pip', FACE_PIPS[value].includes(index));
+        }
+        confirmed.append(tile);
+      }
+      confirmed.setAttribute('aria-label', 'Confirmed dice: ' + faces.join(', '));
+      confirmed.hidden = false;
+      confirmationTimer = window.setTimeout(() => { confirmed.hidden = true; }, remainingMs);
+    },
     destroy() {
       disposed = true;
       window.clearTimeout(fallbackTimer);
+      window.clearTimeout(confirmationTimer);
+      doc.removeEventListener('click', restoreAudio, true);
+      doc.removeEventListener('keydown', restoreAudio, true);
       sound.dispose();
       scene?.destroy();
       doc.removeEventListener('visibilitychange', visibility);

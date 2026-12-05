@@ -96,3 +96,7 @@ After deploying the solo release and its Firebase rules, open Firebase Console, 
 Existing admins can select **Play alone** from their signed-in dashboard using their admin approval.
 
 Send the player the site's `#solo` link. They sign in with the approved Google account and choose one to three robots. They can create as many games as they want. For a single invitation, an admin opens Online dice and selects **Create a solo invitation**, then shares the private player link for that room.
+
+### Google sign-in from LINE
+
+Use the external-browser link (site URL followed by `?openExternalBrowser=1#solo`) when sharing solo sign-in in LINE. A signed-out LINE user can open the same route in their default browser before starting Google authentication. If the link stays inside LINE, use its menu to open the game in the browser. Private game invitations continue to work inside LINE. An approved account can sign in independently on multiple devices and open its same solo room. Sound, dice size and browser sign-in sessions are local to each device.

@@ -5,7 +5,7 @@ import {deliverResult} from './result-export.js';
 import { adminAccess, soloAccess, getAdminUser } from './admin-auth.js';
 import * as config from './config.js';
 import { deliverLink, gameLibrary, requiresAdmin, readRoute, reconcileScore, scoreRequest } from './client-state.js';
-import { CATEGORIES, escape, gameCatalog, loginView, render, revealScorecardColumn, scorecardColumn } from './views.js';
+import { CATEGORIES, escape, gameCatalog, lineSignInHandoff, loginView, render, revealScorecardColumn, scorecardColumn } from './views.js';
 
 const app = document.querySelector('#app');
 const adminBar = document.querySelector('#admin-bar');
@@ -122,7 +122,7 @@ function openRoute() {
   catalog.replaceChildren();
   if (gated) {
     current = {hash:location.hash, route, gated:true};
-    app.innerHTML = loginView(account.status,account.message,access.localEmulator(),route.solo,Boolean(config.ONLINE_ENDPOINT));
+    app.innerHTML = loginView(account.status,account.message,access.localEmulator(),route.solo,Boolean(config.ONLINE_ENDPOINT),lineSignInHandoff(navigator.userAgent,location.href));
     if (!observed.has(scope)) {
       observed.add(scope);
       try { access.observe(next => updateAccount(scope,next),createFirebaseClient); }
@@ -509,7 +509,7 @@ document.addEventListener('click', async event => {
       await access.signIn(field?.value);
     }
   } catch (error) {
-    if (current?.gated) app.innerHTML = loginView(account.status,error.message,access.localEmulator(),route.solo,Boolean(config.ONLINE_ENDPOINT));
+    if (current?.gated) app.innerHTML = loginView(account.status,error.message,access.localEmulator(),route.solo,Boolean(config.ONLINE_ENDPOINT),lineSignInHandoff(navigator.userAgent,location.href));
   } finally { button.disabled = false; }
 });
 
