@@ -17,7 +17,7 @@ try {
   assert.equal(await embedded.locator('[data-auth="login"]').count(),0);
   await embedded.close();
   const phone = await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
-  const desktop = await browser.newPage({viewport:{width:1200,height:850}});
+  const desktop = await browser.newPage({viewport:{width:1262,height:1023}});
   await phone.goto(start.href);
   await loginAdmin(phone,account);
   const setup=phone.locator('[data-online-form="create-solo"]');
@@ -31,6 +31,14 @@ try {
   await desktop.goto(phone.url());
   await loginAdmin(desktop,account);
   await desktop.getByRole('heading',{name:'Your turn',exact:true}).waitFor();
+  const desktopTurn=desktop.locator('[data-player-rail]');
+  await desktopTurn.locator('.dice-tray').waitFor();
+  assert.equal(await desktopTurn.locator('.dice-throw-left').isVisible(),false,'desktop uses one Roll button');
+  assert.ok((await desktopTurn.boundingBox()).height<200,'desktop board leaves room for scoring');
+  await desktopTurn.locator('.rail-scores summary').click();
+  await desktopTurn.locator('.online-runners').waitFor();
+  await desktopTurn.locator('.rail-scores summary').click();
+  if (process.env.DESKTOP_TABLE_PREVIEW) await desktop.screenshot({path:process.env.DESKTOP_TABLE_PREVIEW});
   const tray=phone.locator('.dice-tray');
   await tray.waitFor();
   const rail=phone.locator('.dice-throw-right');

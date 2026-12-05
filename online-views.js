@@ -197,9 +197,8 @@ function table(s) {
   const active = slotOf(game, turn.slot), next = slotOf(game,turn.nextSlot), controls = onlineControls(game,s,s.now);
   const label = controls.active ? 'Your turn' : 'Watching ' + display(active);
   const playerView = s.route.kind === 'play';
-  const rail = playerView && s.mobileRail;
   const own = slotOf(game,s.slot);
-  const railScores = rail ? '<details class="rail-scores"><summary>Scores</summary><div>' +
+  const railScores = playerView ? '<details class="rail-scores"><summary>Scores</summary><div>' +
     (game.solo ? compactScores(game) : '<p>Your score &middot; ' + gameTotals(game,own?.scores || []).grand + '</p>') +
     (next ? '<p>Next &middot; ' + e(display(next)) + '</p>' : '') + lastConfirmation(game) + recentScores(game) + '</div></details>' : '';
   return '<section class="online-turn"' + (playerView ? ' data-player-rail' : '') + '><div class="online-hud"><div><p>Round ' + game.round + ' of ' + game.max_rounds +
@@ -207,7 +206,7 @@ function table(s) {
     e(label) + '</h2><p>' + (controls.active ? e(display(active)) + ' · ' : '') + (next ? 'Next · ' + e(display(next)) : 'Final turn') +
     '</p></div><div class="online-clock"><time data-online-clock>' + timerText(turn.deadlineAt,s.now) + '</time>' +
     '<small data-clock-label>Turn time</small></div>' + railScores + '</div><progress data-clock-progress' + (turn.deadlineAt ? '' : ' hidden') + ' max="1" value="1" aria-label="Time remaining"></progress>' +
-    '<div data-online-table></div></section>' + (rail || (playerView && !game.solo) ? '' :
+    '<div data-online-table></div></section>' + (playerView ? '' :
       compactScores(game) + proposed(game,turn));
 }
 function history(s) {
@@ -253,7 +252,7 @@ export function renderOnline(s) {
   }
   return head + (game.status === 'playing' && game.turn ? table(s) : '') +
     (game.status === 'finished' && s.hadTable ? '<div data-online-table></div>' : '') +
-    (play && s.mobileRail && game.status === 'playing' ? '' : lastConfirmation(game) + recentScores(game)) + (admin ? management(s) : '') +
+    (play && game.status === 'playing' ? '' : lastConfirmation(game) + recentScores(game)) + (admin ? management(s) : '') +
     (!admin && !play ? '<div class="controls online-share">' + linkActions(button,'main') + '</div>' : '') + history(s) +
     (s.route.solo ? '<a class="button" href="#solo">Start another game</a>' : '');
 }

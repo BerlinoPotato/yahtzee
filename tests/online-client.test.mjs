@@ -187,13 +187,14 @@ test('after automatic progression the new turn still shows the previous locked s
   assert.match(html,/data-score-review/);
 });
 
-test('all seats see the latest robot cross below the table and on the final result', () => {
+test('player can review the latest robot cross in Scores during play and on the final result', () => {
   for (const finished of [false,true]) {
     const game = normalizeOnline({...raw,status:finished ? 'finished' : 'playing',turn:finished ? null : raw.turn,
       events:[{seq:5,type:'score-confirmed',turnId:'1:1',slot:'1',score:{category:8,value:0,crossed:true}}]});
     const html = renderOnline({game,route:{kind:'play'},role:'player',slot:'0',online:true,now:3000,form:{},links:{},hadTable:true});
     assert.match(html,/Bo crossed out Full house/i);
-    assert.ok(html.indexOf('Bo crossed out') > html.indexOf('data-online-table'));
+    if (finished) assert.ok(html.indexOf('Bo crossed out') > html.indexOf('data-online-table'));
+    else assert.match(html,/<details class="rail-scores">[^]*?Bo crossed out[^]*?<\/details>/);
     assert.equal((html.match(/class="online-last"/g) || []).length,1);
   }
 });

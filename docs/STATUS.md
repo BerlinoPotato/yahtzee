@@ -1,8 +1,12 @@
 # Yahtzee Live status
 
+## Desktop right rail, 0.7.4
+
+The previous layout stopped at 720px. Active Online and Solo player tables now use the sticky right rail at desktop widths as well. Playwright verified a signed-in emulator game at 1262 x 1023, including the compact tray, one Roll button, concealed score badges, and holding across separate mobile and desktop sessions. A rendered table check passed at 320, 390 and 1262 pixels. All 18 affected view tests passed.
+
 ## Mobile right rail, 0.7.3
 
-The selected Right rail layout applies to active Online and Solo player tables at widths up to 720px. Five dice stay in one row with Roll beside them. The sticky turn bar contains Scores and Settings. Playwright verified phone and desktop geometry, scorecard access while pinned, held-die continuity between independent sessions, size selection, and timed scoring. The local unit suite passed 126 tests. Production rollout tracked separately.
+The selected Right rail layout applies to active Online and Solo player tables at widths up to 720px. Five dice stay in one row with Roll beside them. The sticky turn bar contains Scores and Settings. Playwright verified phone and desktop geometry, scorecard access while pinned, held-die continuity between independent sessions, size selection, and timed scoring. The local unit suite passed 126 tests. GitHub Pages published commit 9e11acc (workflow 47538690843). Isolated Playwright verified the deployed table assets at 320, 390 and 1100 pixels using a sample hand without writing a production game.
 
 ## Mobile table previews
 

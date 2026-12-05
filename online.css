@@ -81,32 +81,37 @@
 .solo-score-table .grand-total td { font-size:1.2rem; }
 
 .rail-scores, .rail-rolls { display:none; }
-@media (max-width:720px) {
-  #app:has([data-player-rail]) { position:relative; padding-top:0; padding-inline:max(.25rem,env(safe-area-inset-left)); }
-  #app:has([data-player-rail]) .masthead { margin:0; padding:.15rem 3rem .15rem .4rem; }
-  #app:has([data-player-rail]) .masthead > div { display:flex; gap:.55rem; align-items:baseline; }
-  #app:has([data-player-rail]) .masthead h1 { font-size:1rem; }
-  #app:has([data-player-rail]) .masthead .view-label,
-  #app:has([data-player-rail]) .masthead > :last-child:not(:first-child) { display:none; }
-  #app:has([data-player-rail]) .feedback:has(.live):not(:has(.notice,button)) { position:absolute; top:.75rem; right:.5rem; margin:0; }
-  .online-turn[data-player-rail] { position:sticky; top:0; z-index:6; margin:0; background:#193e31; color:white; }
-  [data-player-rail] .online-hud { padding:2px 49px 2px 6px; border-radius:0; gap:.35rem; min-height:42px; }
-  [data-player-rail] .online-hud > :first-child { flex:1; }
-  [data-player-rail] .online-hud h2 { font-size:.92rem; line-height:1.12; }
-  [data-player-rail] .online-hud p { font-size:.69rem; }
-  [data-player-rail] .online-hud h2 + p { display:none; }
-  [data-player-rail] .online-clock time { font-size:.84rem; }
-  [data-player-rail] .online-clock small { font-size:.62rem; }
-  [data-player-rail] .rail-scores { display:block; }
-  .rail-scores summary { list-style:none; cursor:pointer; padding:.6rem .3rem; font-size:.82rem; }
-  .rail-scores summary::-webkit-details-marker { display:none; }
-  .rail-scores > div { position:absolute; top:40px; right:4px; z-index:9; background:#fffdf6; color:#193e31; border:1px solid #abc2b4; padding:.5rem; border-radius:.5rem; box-shadow:0 4px 16px #193e3133; max-width:95%; }
-  .rail-scores .online-runners { margin:0; }
-  [data-player-rail] ~ :is(.online-runners,.online-last,.recent-scores,.online-proposal) { display:none; }
-  [data-player-rail] ~ :is(.solo-scorecards,.personal-card) { margin-block-start:0; }
-  [data-player-rail] .online-fallback { display:grid; grid-template-columns:minmax(0,1fr) 60px; padding:4px; gap:3px; }
-  [data-player-rail] .online-fallback > div { flex-wrap:nowrap; gap:1px; }
-  [data-player-rail] .online-fallback > div button { flex:1; min-width:0; padding:0; }
-  [data-player-rail] .online-fallback > button { grid-area:1/2/3/3; }
-  #app:has([data-player-rail]) .score-square { scroll-margin-top:155px; }
+#app:has([data-player-rail]) { position:relative; padding-top:0; padding-inline:max(.25rem,env(safe-area-inset-left)); }
+#app:has([data-player-rail]) .masthead { margin:0; padding:.15rem 3rem .15rem .4rem; }
+#app:has([data-player-rail]) .masthead > div { display:flex; gap:.55rem; align-items:baseline; }
+#app:has([data-player-rail]) .masthead h1 { font-size:1rem; }
+#app:has([data-player-rail]) .masthead .view-label,
+#app:has([data-player-rail]) .masthead > :last-child:not(:first-child) { display:none; }
+#app:has([data-player-rail]) .feedback:has(.live):not(:has(.notice,button)) { position:absolute; top:.75rem; right:.5rem; margin:0; }
+.online-turn[data-player-rail] { position:sticky; top:0; z-index:6; margin:0; background:#193e31; color:white; }
+[data-player-rail] .online-hud { padding:2px 49px 2px 6px; border-radius:0; gap:.35rem; min-height:42px; }
+[data-player-rail] .online-hud > :first-child { flex:1; }
+[data-player-rail] .online-hud h2 { font-size:.92rem; line-height:1.12; }
+[data-player-rail] .online-hud p { font-size:.69rem; }
+[data-player-rail] .online-hud h2 + p { display:none; }
+[data-player-rail] .online-clock time { font-size:.84rem; }
+[data-player-rail] .online-clock small { font-size:.62rem; }
+[data-player-rail] .rail-scores { display:block; }
+.rail-scores summary { list-style:none; cursor:pointer; padding:.6rem .3rem; font-size:.82rem; }
+.rail-scores summary::-webkit-details-marker { display:none; }
+.rail-scores > div { position:absolute; top:40px; right:4px; z-index:9; background:#fffdf6; color:#193e31; border:1px solid #abc2b4; padding:.5rem; border-radius:.5rem; box-shadow:0 4px 16px #193e3133; max-width:95%; }
+.rail-scores .online-runners { margin:0; }
+[data-player-rail] ~ :is(.online-runners,.online-last,.recent-scores,.online-proposal) { display:none; }
+[data-player-rail] ~ :is(.solo-scorecards,.personal-card) { margin-block-start:0; }
+[data-player-rail] .online-fallback { display:grid; grid-template-columns:minmax(0,1fr) 60px; padding:4px; gap:3px; }
+[data-player-rail] .online-fallback > div { flex-wrap:nowrap; gap:1px; }
+[data-player-rail] .online-fallback > div button { flex:1; min-width:0; padding:0; }
+[data-player-rail] .online-fallback > button { grid-area:1/2/3/3; }
+#app:has([data-player-rail]) .score-square { scroll-margin-top:155px; }
+
+@media (min-width:721px) {
+  #app:has([data-player-rail]) { max-width:62rem; padding-inline:1rem; }
+  [data-player-rail] .online-hud { min-height:48px; padding-left:14px; border-radius:.65rem .65rem 0 0; }
+  [data-player-rail] .online-hud h2 { font-size:1.05rem; }
+  [data-player-rail] .online-hud p { font-size:.78rem; }
 }
