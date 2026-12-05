@@ -1,0 +1,11 @@
+PRAGMA foreign_keys=ON;
+CREATE TABLE IF NOT EXISTS games(id TEXT PRIMARY KEY, admin_hash TEXT NOT NULL, name TEXT NOT NULL, max_rounds INTEGER NOT NULL CHECK(max_rounds IN(6,10,13)), round INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'setup' CHECK(status IN('setup','playing','finished')), created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY, game_id TEXT NOT NULL REFERENCES games(id), name TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE);
+CREATE TABLE IF NOT EXISTS scores(player_id TEXT NOT NULL REFERENCES players(id), round INTEGER NOT NULL, category INTEGER NOT NULL CHECK(category BETWEEN 0 AND 12), value INTEGER NOT NULL CHECK(value BETWEEN 0 AND 50), extra INTEGER NOT NULL DEFAULT 0 CHECK(extra IN(0,1)), created_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(player_id,round), UNIQUE(player_id,category));
+CREATE TRIGGER IF NOT EXISTS scores_no_update BEFORE UPDATE ON scores BEGIN SELECT RAISE(ABORT,'Confirmed score is locked'); END;
+CREATE TRIGGER IF NOT EXISTS scores_no_delete BEFORE DELETE ON scores BEGIN SELECT RAISE(ABORT,'Confirmed score is locked'); END;
+CREATE TRIGGER IF NOT EXISTS scores_validate BEFORE INSERT ON scores BEGIN
+SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM players p JOIN games g ON g.id=p.game_id WHERE p.id=NEW.player_id AND g.status='playing' AND g.round=NEW.round) THEN RAISE(ABORT,'Round closed') END;
+SELECT CASE WHEN NEW.extra=1 AND NOT EXISTS(SELECT 1 FROM scores WHERE player_id=NEW.player_id AND category=11 AND value=50 AND round<NEW.round) THEN RAISE(ABORT,'First Yahtzee must score 50') END;
+SELECT CASE WHEN NEW.category<6 AND (NEW.value%(NEW.category+1)!=0 OR NEW.value>5*(NEW.category+1)) THEN RAISE(ABORT,'Invalid upper score') WHEN NEW.category IN(6,7,12) AND NEW.value NOT IN(0) AND NEW.value NOT BETWEEN 5 AND 30 THEN RAISE(ABORT,'Invalid dice sum') WHEN NEW.category=8 AND NEW.value NOT IN(0,25) THEN RAISE(ABORT,'Invalid full house') WHEN NEW.category=9 AND NEW.value NOT IN(0,30) THEN RAISE(ABORT,'Invalid small straight') WHEN NEW.category=10 AND NEW.value NOT IN(0,40) THEN RAISE(ABORT,'Invalid large straight') WHEN NEW.category=11 AND NEW.value NOT IN(0,50) THEN RAISE(ABORT,'Invalid Yahtzee') END;
+END;

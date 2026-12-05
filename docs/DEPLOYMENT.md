@@ -1,0 +1,6 @@
+# Deployment
+GitHub repository public, default main, was empty at last verified read. Integration writes failed 403. Use user's local Git authentication instead. Cloudflare dashboard account created; D1/Worker creation not confirmed. Never commit account credentials.
+1. Clone https://github.com/BerlinoPotato/yahtzee.git; copy handover files into repo, inspect git status. Open in VS Code. Install Node.js if necessary. Use npx wrangler login (browser consent).
+2. From backend: npx wrangler d1 create yahtzee (or list/use existing; avoid duplicate). Set real database_id in wrangler.toml. Create schema locally: npx wrangler d1 execute yahtzee --local --file=schema.sql. Run npx wrangler dev and test. Configure frontend API base and CORS for local and production. No hardcoded secrets.
+3. After local acceptance: npx wrangler d1 execute yahtzee --remote --file=schema.sql; npx wrangler deploy. Verify Worker URL and endpoint. Set frontend API base to actual HTTPS Worker URL.
+4. Commit and push frontend root index.html + assets and source/docs. GitHub Settings > Pages > Deploy from a branch > main / (root) > Save. Check actual Pages URL and deploy status. If choosing docs folder instead, align configuration explicitly. Test https://berlinopotato.github.io/yahtzee/ and actual LINE clients.
