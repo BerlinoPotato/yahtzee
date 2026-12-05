@@ -2,6 +2,8 @@
 
 ## Pages publication, release 20261205.04
 
+Live at https://berlinopotato.github.io/yahtzee/. [Pages run 47513670822](https://github.com/BerlinoPotato/yahtzee/actions/runs/47513670822) published commit 382a9c2. A production Chrome test opened separate host, spectator and two player sessions, used private invites, observed realtime scores on MAIN, reloaded a locked scorecard and finished all six rounds tied at 21. Physical LINE/iOS and LINE/Android checks remain pending.
+
 Production Firebase now permits reading an individual game by ID and denies directory listing. GitHub validated the public app settings. The first Pages deployment built the site but reported zero artifacts during deployment. The workflow now deploys after a completed upload job.
 
 ## Firebase migration, 5 December 2026
