@@ -1,6 +1,6 @@
 import { createFirebaseClient, authenticateSeed, firebaseError } from './firebase-provider.js';
 import { newSecret, problem } from './firebase-model.js';
-import { getAdminUser } from './admin-auth.js';
+import { getAdminUser, soloAccess } from './admin-auth.js';
 import { ONLINE_ENDPOINT } from './config.js';
 import { ref, get, onValue, updateCurrentUser } from './firebase-sdk.js';
 
@@ -11,6 +11,7 @@ const inviteKey = (id, slot) => id + '/' + slot;
 export class OnlineService {
   constructor(route, endpoint) {
     this.route = route;
+    this.accessScope = route.kind && route.kind !== 'play' && !route.solo ? 'admin' : undefined;
     this.endpoint = endpoint.replace(/\/+$/, '');
     this.listeners = [];
   }
@@ -22,8 +23,8 @@ export class OnlineService {
   }
 
   async login() {
-    if (this.route.kind !== 'play') {
-      const user = await getAdminUser();
+    if (this.route.solo || this.route.kind !== 'play') {
+      const user = await (this.route.solo ? soloAccess.getUser() : getAdminUser());
       const auth = this.connection().auth;
       if (auth.currentUser?.uid !== user.uid) await updateCurrentUser(auth, user);
       return user;
@@ -66,7 +67,7 @@ export class OnlineService {
         return {role:'main',public:snapshot.val()};
       } catch (error) { throw firebaseError(error); }
     }
-    const result = await this.post('session',{gameId:this.route.id},user);
+    const result = await this.post('session',{gameId:this.route.id,accessScope:this.accessScope},user);
     if (this.route.kind === 'main' && result.role === 'admin') return {public:result.public,role:'main'};
     if (result.role !== (this.route.kind === 'play' ? 'player' : 'admin')) throw problem('This private invitation is unavailable.',403);
     return result;
@@ -105,18 +106,18 @@ export class OnlineService {
   }
 
   async prepare(action, params, game) {
-    const gameId = action === 'create' ? newSecret() : this.route.id;
-    const body = {action,gameId,requestId:newSecret(),...params};
+    const gameId = ['create','create-solo'].includes(action) ? newSecret() : this.route.id;
+    const body = {action,gameId,requestId:newSecret(),...params,accessScope:this.accessScope};
     if (game) body.version = game.version;
     if (['roll','hold','select','confirm','extend','resolve-timeout'].includes(action)) body.turnId = game.turn.id;
     const command = {body, user:await this.login()};
-    if (action === 'add' || action === 'rotate') {
+    if (action === 'add' || action === 'rotate' || (action === 'create-solo' && this.route.inviteSolo)) {
       const player = createFirebaseClient();
       command.seed = newSecret();
       try { body.playerUid = (await authenticateSeed(player.auth,command.seed,true)).uid; }
       catch (error) { throw firebaseError(error); }
       finally { await player.close(); }
-      command.previousSlots = game.players.map(p => p.id);
+      if (action === 'add') command.previousSlots = game.players.map(p => p.id);
     }
     return command;
   }
@@ -124,7 +125,7 @@ export class OnlineService {
   async send(command) {
     const result = await this.post('actions',command.body,command.user);
     const {action,gameId} = command.body;
-    if (!this.closed && (action === 'add' || action === 'rotate')) {
+    if (!this.closed && command.seed) {
       const slot = action === 'rotate' ? command.body.slot : result.slot ??
         Object.values(result.public.players).find(p => !command.previousSlots.includes(String(p.id)))?.id;
       if (slot != null) invites.set(inviteKey(gameId,slot),command.seed);

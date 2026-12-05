@@ -1,6 +1,6 @@
 {
   "name": "yahtzee-live",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,7 @@
     "build:dice": "node scripts/build-dice-scene.js",
     "emulators": "firebase emulators:start --only auth,database --project demo-yahtzee",
     "site:local": "node scripts/serve.js",
-    "test": "node --test tests/*.test.js tests/*.test.mjs server/turn-engine.test.mjs",
+    "test": "node --test tests/*.test.js tests/*.test.mjs server/turn-engine.test.mjs server/solo-engine.test.mjs",
     "test:rules": "node firebase/generate-rules.mjs --check && node --test tests/firebase-rules.mjs",
     "test:browser": "node tests/browser.mjs",
     "test:dice": "node tests/dice-renderer.mjs",

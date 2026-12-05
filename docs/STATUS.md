@@ -1,8 +1,18 @@
 # Yahtzee Live status
 
+## Publishing solo games for approved admins and players
+
+December 5, 21:34 Bangkok. Next checkpoint by 22:04. Admin approval now grants self-service solo play, and the same signed-in Google session opens both routes. Removing both approvals revokes solo access. A private invitation continues to grant one seat in one room. The live Render health check reported version 0.5.0 before rollout. The focused emulator service suite passed seven tests. The unit suite passed 120 tests. Playwright passed in three isolated headless Chromium sessions at mobile width: admin-only approval and two bots from the signed-in dashboard, completion of a full round, three-bot rotation, reconnect, revocation and a one-room invitation. Pages publication follows these local checks.
+
+## Live rollout and solo play
+
+December 5, 21:09 Bangkok. Next checkpoint by 21:39. Owner confirmed publication of the 0.5.0 Firebase rules. Pages release 0.5.0 succeeded (workflow 47529044880), and the live export module returned HTTP 200. Render served the previous health response without a version. Owner was asked to deploy the latest main commit. Solo play requires a separate owner-managed Firebase allowlist, unlimited repeat games and 1 to 3 robot opponents. The owner approved server-run bots, repeated self-service games for Firebase-approved users, and admin invitations scoped to one room.
+
+The owner confirmed publishing the solo rules on December 5. For version 0.6.0, the local unit suite passed 119 tests. The subsequent dual-role correction passed 38 engine and authorization checks. The final independent service/emulator run passed seven tests and the rules suite passed ten. Separate admin and player roles remain enforced when one account holds both approvals. A private invitation grants access to its own room. Deployment and a live signed-in game are separate acceptance steps.
+
 ## Dice sizes 0.5.1
 
-The Online dice table offers M, L and XL in 3D and fallback rendering. Size is a local preference shared across rooms on the same browser. The existing M size is the default. Mobile Chrome tests cover increasing sizes, hold interactions, persistence after reload, XL lane separation and unchanged face values.
+GitHub Pages deployed commit d6f63be on December 5. Workflow 47530077703 succeeded, and a read of the production JavaScript verified the selector. The Online dice table offers M, L and XL in 3D and fallback rendering. Size is a local preference shared across rooms on the same browser. The existing M size is the default. Mobile Chrome tests cover increasing sizes, hold interactions, persistence after reload, XL lane separation and unchanged face values.
 
 ## Game length, retention and result files
 

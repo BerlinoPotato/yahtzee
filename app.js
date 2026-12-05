@@ -2,7 +2,7 @@ import { scoreOptions, scoresForRound } from './js/dice-scoring.mjs';
 import { FirebaseGame, createFirebaseClient, clearPhysicalInvites, listPhysicalGames, deletePhysicalGame } from './firebase-provider.js';
 import { clearOnlineInvites, listOnlineGames, deleteOnlineGame } from './online-provider.js';
 import {deliverResult} from './result-export.js';
-import { observeAdmin, localAdminEmulator, signInAdmin, signOutAdmin, getAdminUser } from './admin-auth.js';
+import { adminAccess, soloAccess, getAdminUser } from './admin-auth.js';
 import * as config from './config.js';
 import { deliverLink, gameLibrary, requiresAdmin, readRoute, reconcileScore, scoreRequest } from './client-state.js';
 import { CATEGORIES, escape, gameCatalog, loginView, render, revealScorecardColumn, scorecardColumn } from './views.js';
@@ -10,8 +10,8 @@ import { CATEGORIES, escape, gameCatalog, loginView, render, revealScorecardColu
 const app = document.querySelector('#app');
 const adminBar = document.querySelector('#admin-bar');
 const catalog = document.querySelector('#admin-catalog');
-let account = {status:'checking'};
-let authStarted = false;
+const accounts = {admin:{status:'checking'},solo:{status:'checking'}};
+const observed = new Set();
 let catalogState;
 let storage;
 try { storage = window.localStorage; } catch { /* Private browsing may disable storage. */ }
@@ -85,15 +85,16 @@ async function loadCatalog(state, message = '') {
   }
 }
 
-function updateAccount(next) {
-  const previous = account;
-  account = next;
-  if (previous.status === 'allowed' && (next.status !== 'allowed' || previous.user.uid !== next.user?.uid)) {
+function updateAccount(scope,next) {
+  const previous = accounts[scope];
+  accounts[scope] = next;
+  if (scope === 'admin' && previous.status === 'allowed' && (next.status !== 'allowed' || previous.user.uid !== next.user?.uid)) {
     library.clear();
     clearPhysicalInvites();
     clearOnlineInvites();
   }
-  if (requiresAdmin(readRoute(location.hash))) openRoute();
+  const route = readRoute(location.hash);
+  if (scope === 'solo' ? route.solo : requiresAdmin(route)) openRoute();
 }
 
 function openRoute() {
@@ -103,7 +104,10 @@ function openRoute() {
     history.replaceState(history.state, '', location.pathname + location.search + canonical);
     delete route.secret;
   }
-  const protectedRoute = requiresAdmin(route);
+  const scope = route.solo ? 'solo' : 'admin';
+  const access = route.solo ? soloAccess : adminAccess;
+  const account = accounts[scope];
+  const protectedRoute = requiresAdmin(route) || route.solo;
   const gated = protectedRoute && account.status !== 'allowed';
   const uid = protectedRoute && !gated ? account.user.uid : null;
   if (current?.hash === location.hash && !gated && !current.gated && current.uid === uid) return;
@@ -112,21 +116,21 @@ function openRoute() {
   composing = false;
   app.replaceChildren();
   lastHTML = '';
-  adminBar.hidden = !protectedRoute || gated;
+  adminBar.hidden = !requiresAdmin(route) || gated;
   catalogState = null;
   catalog.hidden = true;
   catalog.replaceChildren();
   if (gated) {
     current = {hash:location.hash, route, gated:true};
-    app.innerHTML = loginView(account.status,account.message,localAdminEmulator());
-    if (!authStarted) {
-      authStarted = true;
-      try { observeAdmin(updateAccount,createFirebaseClient); }
-      catch { updateAccount({status:'unavailable',message:'Admin sign-in could not start. Reload to retry.'}); }
+    app.innerHTML = loginView(account.status,account.message,access.localEmulator(),route.solo,Boolean(config.ONLINE_ENDPOINT));
+    if (!observed.has(scope)) {
+      observed.add(scope);
+      try { access.observe(next => updateAccount(scope,next),createFirebaseClient); }
+      catch { updateAccount(scope,{status:'unavailable',message:'Google sign-in could not start. Reload to retry.'}); }
     }
     return;
   }
-  if (route.kind === 'home') {
+  if (route.kind === 'home' && !route.solo && !route.inviteSolo) {
     catalog.hidden = false;
     catalogState = {games:[],busy:false,message:''};
     loadCatalog(catalogState);
@@ -449,7 +453,7 @@ app.addEventListener('click', event => {
   const { action, id } = button.dataset;
   if (action === 'export-result' || action === 'share-result') {
     const state = current;
-    if (state.route.kind === 'admin' && account.status === 'allowed' && !state.denied && state.data) {
+    if (state.route.kind === 'admin' && accounts.admin.status === 'allowed' && !state.denied && state.data) {
       deliverResult(action,state.data.game,state.data.players,'physical').catch(()=>'Could not save the result.').then(message=>{
         if (message && isCurrent(state)) { state.notice = message; draw(); }
       });
@@ -494,15 +498,18 @@ document.addEventListener('click', async event => {
   const button = event.target.closest('button[data-auth]');
   if (!button || button.disabled) return;
   button.disabled = true;
+  const route = readRoute(location.hash);
+  const access = route.solo ? soloAccess : adminAccess;
+  const account = accounts[route.solo ? 'solo' : 'admin'];
   try {
-    if (button.dataset.auth === 'logout') await signOutAdmin();
+    if (button.dataset.auth === 'logout') await access.logout();
     else {
       const field = app.querySelector('[name="emulatorEmail"]');
       if (field && !field.reportValidity()) return;
-      await signInAdmin(field?.value);
+      await access.signIn(field?.value);
     }
   } catch (error) {
-    if (current?.gated) app.innerHTML = loginView(account.status,error.message,localAdminEmulator());
+    if (current?.gated) app.innerHTML = loginView(account.status,error.message,access.localEmulator(),route.solo,Boolean(config.ONLINE_ENDPOINT));
   } finally { button.disabled = false; }
 });
 

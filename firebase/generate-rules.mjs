@@ -67,6 +67,9 @@ const verifiedGoogle = all(signedIn, "auth.token.firebase.sign_in_provider === '
   ...[',', '#', '$', '[', ']', '/'].map(character => "!auth.token.email.contains('" + character + "')"));
 const emailKey = "auth.token.email.toLowerCase().replace('.', ',')";
 const admin = all(verifiedGoogle, value(child(childLiteral('root', 'adminEmails'), emailKey)) + ' === true');
+const approvedSolo = all(verifiedGoogle, value(child(childLiteral('root', 'soloPlayerEmails'), emailKey)) + ' === true');
+const soloOwner = childLiteral('data.parent()', 'soloOwnerUid');
+const rosterMember = any(...slots.map(slot => value(childLiteral('data.parent()', 'owners/' + slot)) + ' === auth.uid'));
 const myLink = link('root', 'auth.uid');
 const mySlot = value(childLiteral(myLink, 'slot'));
 const joined = all(signedIn, value(childLiteral(myLink, 'game')) + ' === $gid',
@@ -208,14 +211,18 @@ const rules = {
   adminEmails: {
     '$key': { '.read': all(verifiedGoogle, '$key === ' + emailKey) }
   },
+  soloPlayerEmails: {
+    '$key': { '.read': all(verifiedGoogle, '$key === ' + emailKey) }
+  },
   retiredPhysical: {
     '$gid': { '.write': all(admin, idValid, '!data.exists()', 'newData.val() === true',
       exists(childLiteral(previousGame, 'meta')), erased(nextRoot(2))) }
   },
   onlineGames: {
     '.indexOn': ['nextDeadlineAt', 'public/version', 'public/createdAt'],
-    '$gid': { public: { '.read': all(idValid, signedIn, any(admin, ...slots.map(slot =>
-      value(childLiteral('data.parent()', 'owners/' + slot)) + ' === auth.uid'))) } }
+    '$gid': { public: { '.read': all(idValid, signedIn, any(admin,
+      all('!' + exists(soloOwner), rosterMember),
+      all(value(soloOwner) + ' === auth.uid', approvedSolo))) } }
   },
   games: {
     '.indexOn': 'createdAt',

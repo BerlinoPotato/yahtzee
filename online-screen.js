@@ -254,8 +254,8 @@ export function mountOnline(root, route, endpoint) {
       const result = await service.send(command);
       retryDelay = 1500; clearTimeout(retryHandle);
       const {action,gameId} = command.body;
-      if (action === 'create') {
-        if (current()) location.hash = '#online/admin/' + gameId;
+      if (action === 'create' || action === 'create-solo') {
+        if (current()) location.hash = (route.solo ? '#solo/' : '#online/admin/') + gameId;
         return;
       }
       if (!current()) return;
@@ -323,6 +323,8 @@ export function mountOnline(root, route, endpoint) {
     event.preventDefault();
     const form = formValues(event.target);
     const settings = {timerSeconds:Number(form.timerSeconds),timeoutPolicy:form.timeoutPolicy,rollDurationMs:Number(form.rollDurationMs)};
+    if (action === 'create-solo') act(action,{name:form.gameName.trim(),playerName:form.playerName.trim(),
+      robotCount:Number(form.robotCount),rounds:Number(form.rounds),rollDurationMs:Number(form.rollDurationMs)});
     if (action === 'create') act(action,{name:form.gameName.trim(),rounds:Number(form.rounds),...settings});
     if (action === 'add') act(action,{name:form.playerName.trim()});
     if (action === 'name') act(action,{name:form.displayName.trim()});

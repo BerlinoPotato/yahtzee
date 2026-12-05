@@ -35,12 +35,17 @@ export function firebaseStore(database) {
   return {
     sweepRooms: () => sweepRooms(database),
 
-    async isAdmin(claims) {
+    async access(claims) {
       const email = claims.email;
       if (claims.firebase?.sign_in_provider !== 'google.com' || claims.email_verified !== true ||
-          typeof email !== 'string' || !email.length || /[,#$\[\]\/\u0000-\u001f\u007f]/u.test(email)) return false;
+          typeof email !== 'string' || !email.length || /[,#$\[\]\/\u0000-\u001f\u007f]/u.test(email)) {
+        return {admin:false, solo:false};
+      }
       const key = email.toLowerCase().replaceAll('.', ',');
-      return (await database.ref('adminEmails').child(key).get()).val() === true;
+      const [admin, solo] = await Promise.all(['adminEmails','soloPlayerEmails'].map(
+        list => database.ref(list).child(key).get()
+      ));
+      return {admin:admin.val() === true, solo:solo.val() === true};
     },
 
     async list() {
@@ -66,15 +71,15 @@ export function firebaseStore(database) {
       });
     },
 
-    async session(gameId, uid, admin) {
+    async session(gameId, uid, admin, solo, accessScope) {
       const snapshot = await games.child(gameId).get();
-      return session(snapshot.val(), uid, admin);
+      return session(snapshot.val(), uid, admin, solo, accessScope);
     },
 
-    action(uid, command, admin) {
+    action(uid, command, admin, solo) {
       // Retries of this transaction evaluate with the same dice and clock.
       const attempt = context();
-      return transact(command.gameId, current => transition(current, uid, command, attempt, admin));
+      return transact(command.gameId, current => transition(current, uid, command, attempt, admin, solo));
     },
 
     expire(gameId) {

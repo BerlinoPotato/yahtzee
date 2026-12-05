@@ -92,15 +92,15 @@ export function onlineServer({ store, verifyIdToken, allowedOrigins, retentionSe
       }
       consume(claims.uid);
       const body = await readJson(request);
-      const admin = await store.isAdmin(claims);
+      const {admin, solo} = await store.access(claims);
       if (route === '/online/list' || route === '/online/delete') {
         if (!admin) throw new GameError(403, 'Administrator access is required.');
         if (route === '/online/list') return send(200, await store.list());
       }
       if (!validGameId(body.gameId)) throw new GameError(400, 'Invalid game ID.');
       if (route === '/online/delete') return send(200, await store.delete(body.gameId));
-      const result = route === '/online/session' ? await store.session(body.gameId, claims.uid, admin) :
-        await store.action(claims.uid, body, admin);
+      const result = route === '/online/session' ? await store.session(body.gameId, claims.uid, admin, solo, body.accessScope) :
+        await store.action(claims.uid, body, admin, solo);
       return send(200, result);
     } catch (error) {
       if (error instanceof GameError) return send(error.status, { error: error.message });

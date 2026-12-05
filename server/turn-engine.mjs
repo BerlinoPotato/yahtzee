@@ -12,6 +12,8 @@ const turnsPerColumn = 13;
 const maxPlayers = 20;
 const retainedEvents = 48;
 const retainedReceipts = 256;
+const robotNames = ['Pip', 'Dot', 'Ace'];
+const robotPauseMs = 650;
 
 export class GameError extends Error {
   constructor(status, message) {
@@ -62,8 +64,16 @@ function publicView(raw) {
   return game;
 }
 
-export function session(record, uid, isAdmin = false) {
+export function session(record, uid, isAdmin = false, isSoloApproved = false, accessScope) {
   requireThat(record?.public, 404, 'Game not found.');
+  if (accessScope === 'admin') {
+    requireThat(isAdmin, 403, 'Administrator access is required.');
+    return { role: 'admin', public: publicView(record.public) };
+  }
+  if (record.soloOwnerUid === uid) {
+    requireThat(isAdmin || isSoloApproved, 403, 'Solo player approval is required.');
+    return { role: 'player', slot: '0', public: publicView(record.public) };
+  }
   if (isAdmin) return { role: 'admin', public: publicView(record.public) };
   const slot = Object.keys(record.owners ?? {}).find(key => record.owners[key] === uid);
   requireThat(slot !== undefined, 403, 'This private game link is unavailable.');
@@ -94,7 +104,7 @@ function beginTurn(record, slot, context, ordinal = 1) {
     ...(column ? { ordinal } : {}), slot, nextSlot, rolls: 0, dice: [], held: [false, false, false, false, false],
     startedAt: context.now, deadlineAt, settlesAt: 0, timedOut: false, yahtzee: false
   };
-  record.nextDeadlineAt = deadlineAt;
+  record.nextDeadlineAt = game.players[Number(slot)].robot ? context.now + robotPauseMs : deadlineAt;
   mark(game, context, 'turn-started', { slot, nextSlot, deadlineAt, ...(column ? { round: game.round, ordinal } : {}) });
 }
 
@@ -157,14 +167,31 @@ function eligible(game) {
   return scoreOptions(game.turn.dice, scoresForRound(game, game.players[Number(game.turn.slot)].scores));
 }
 
-function timeoutScore(record, context) {
-  const game = record.public;
-  if (!game.turn.rolls) recordRoll(game, { ...context, animationMs: 0 });
+function bestOption(game) {
   const scores = scoresForRound(game, game.players[Number(game.turn.slot)].scores);
   const [best] = eligible(game).map(option => ({ option, total: scoreTotals([...scores, option]).grand }))
     .sort((a, b) => b.total - a.total || a.option.category - b.option.category);
-  const { option } = best;
-  confirm(record, option, context, true);
+  return best.option;
+}
+
+function timeoutScore(record, context) {
+  const game = record.public;
+  if (!game.turn.rolls) recordRoll(game, { ...context, animationMs: 0 });
+  confirm(record, bestOption(game), context, true);
+}
+
+function robotAction(game) {
+  const { turn } = game;
+  if (turn.selection) return { action: 'confirm' };
+  if (!turn.rolls) return { action: 'roll' };
+  const best = bestOption(game);
+  if (turn.rolls === 3 || best.value >= 25 || turn.yahtzee) return { action: 'select', category: best.category };
+  // Build a set of matching dice, preferring higher faces on ties.
+  const counts = Array(7).fill(0);
+  for (const face of turn.dice) counts[face]++;
+  const target = counts.lastIndexOf(Math.max(...counts));
+  const index = turn.dice.findIndex((face, i) => turn.held[i] !== (face === target));
+  return index === -1 ? { action: 'roll' } : { action: 'hold', index, held: turn.dice[index] === target };
 }
 
 function updateVersion(game, now) {
@@ -185,6 +212,12 @@ export function elapse(record, context) {
   const next = normalizedRecord(record);
   const game = next.public;
   const { turn } = game;
+  if (game.players[Number(turn.slot)].robot) {
+    updateVersion(game, context.now);
+    applyPlayer(next, turn.slot, { ...robotAction(game), turnId: turn.id }, context);
+    if (game.turn === turn) next.nextDeadlineAt = Math.max(context.now, turn.settlesAt) + robotPauseMs;
+    return next;
+  }
   if (game.settings.timeoutPolicy === 'auto' && turn.settlesAt > context.now) {
     next.nextDeadlineAt = turn.settlesAt;
     return next;
@@ -226,6 +259,7 @@ function applyAdmin(record, request, context) {
     case 'rotate': {
       const { slot } = request;
       requireThat(typeof slot === 'string' && players.some(player => player.id === slot), 404, 'Player not found.');
+      requireThat(!players[Number(slot)].robot && !record.soloOwnerUid, 403, 'This seat has no invitation.');
       bindSlot(record, slot, request.playerUid);
       mark(game, context, 'link-rotated', { slot });
       return slot;
@@ -321,23 +355,47 @@ function applyPlayer(record, slot, request, context) {
 }
 
 function createGame(uid, request, context) {
-  requireThat(request.action === 'create', 404, 'Game not found.');
+  const solo = request.action === 'create-solo';
+  requireThat(request.action === 'create' || solo, 404, 'Game not found.');
   requireThat(Number.isInteger(request.rounds) && request.rounds >= 1 && request.rounds <= 50,
     400, 'Choose a whole number of rounds from 1 to 50.');
   const game = {
     id: request.gameId, mode: 'online', ruleset: columnRuleset, name: readName(request.name), max_rounds: request.rounds, round: 1,
     status: 'setup', version: 1, createdAt: context.now, updatedAt: context.now,
-    settings: readSettings(request, { timerSeconds: 60, timeoutPolicy: 'warning', rollDurationMs: defaultRollDuration }),
+    settings: readSettings(solo ? { rollDurationMs: request.rollDurationMs } : request,
+      { timerSeconds: solo ? 0 : 60, timeoutPolicy: 'warning', rollDurationMs: defaultRollDuration }),
     players: [], turnOrder: [], events: []
   };
   mark(game, context, 'game-created');
-  return { hostUid: uid, nextDeadlineAt: 0, public: game };
+  const record = { hostUid: uid, nextDeadlineAt: 0, public: game };
+  if (solo) {
+    requireThat(Number.isInteger(request.robotCount) && request.robotCount >= 1 && request.robotCount <= robotNames.length,
+      400, 'Choose one, two or three robots.');
+    game.solo = true;
+    game.players.push({ id: '0', name: readName(request.playerName), scores: [] });
+    if (request.playerUid !== undefined) {
+      bindSlot(record, '0', request.playerUid);
+      game.soloInvitation = true;
+    } else {
+      record.soloOwnerUid = uid;
+      record.owners = { '0': uid };
+    }
+    robotNames.slice(0, request.robotCount).forEach((name, i) =>
+      game.players.push({ id: String(i + 1), name, scores: [], robot: true }));
+    game.turnOrder = game.players.map(player => player.id);
+    applyAdmin(record, { action: 'start' }, context);
+  }
+  return record;
 }
 
-export function transition(record, uid, request, context, isAdmin = false) {
+export function transition(record, uid, request, context, isAdmin = false, isSoloApproved = false) {
   requireThat(validGameId(request.gameId) && validGameId(request.requestId) && typeof request.action === 'string',
     400, 'Invalid game request.');
   if (request.action === 'create') requireThat(isAdmin, 403, 'Administrator access is required.');
+  if (request.action === 'create-solo') {
+    requireThat(isAdmin || (request.playerUid === undefined && isSoloApproved), 403,
+      request.playerUid !== undefined ? 'Administrator access is required.' : 'Solo player approval is required.');
+  }
   const key = 'u_' + uid + '_' + request.requestId;
   const fingerprint = createHash('sha256')
     .update(JSON.stringify(Object.fromEntries(Object.entries(request).sort(([a], [b]) => a.localeCompare(b)))))
@@ -345,8 +403,9 @@ export function transition(record, uid, request, context, isAdmin = false) {
   let next, slot;
   if (!record) {
     next = createGame(uid, request, context);
+    if (request.action === 'create-solo' && request.playerUid !== undefined) slot = '0';
   } else {
-    const access = session(record, uid, isAdmin);
+    const access = session(record, uid, isAdmin, isSoloApproved, request.accessScope);
     const receipt = record.receipts?.[key];
     if (receipt) {
       requireThat(receipt.fingerprint === fingerprint, 409, 'This request ID was already used.');
@@ -366,7 +425,7 @@ export function transition(record, uid, request, context, isAdmin = false) {
     keys.sort((a, b) => next.receipts[a].version - next.receipts[b].version)
       .slice(0, keys.length - retainedReceipts).forEach(keyToRemove => delete next.receipts[keyToRemove]);
   }
-  const response = session(next, uid, isAdmin);
+  const response = session(next, uid, isAdmin, isSoloApproved, request.accessScope);
   if (slot !== undefined) response.slot = slot;
   return { record: next, response, replayed: false };
 }

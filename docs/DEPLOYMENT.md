@@ -88,3 +88,11 @@ Activation permanently deletes qualifying existing games. Obtain owner approval 
 3. The workflow on the default branch runs hourly at minute 23 UTC. An authorized operator can also run **Clean up expired Yahtzee games** manually from Actions. The run reports counts by mode. Scheduling delay, a sleeping service, failures or queued batches can extend the time until physical removal. The hourly interval allows a free instance to sleep between runs.
 
 To suspend scheduled requests, clear the enable variable. Removing the Render secret disables the endpoint itself. Rotate the secret in both locations before enabling the schedule again.
+
+## Approving solo players
+
+After deploying the solo release and its Firebase rules, open Firebase Console, Realtime Database, Data. Under the database root create a child named `soloPlayerEmails`. Add a Boolean child for each approved Google email, using lowercase and replacing every period with a comma. For example, `player@example,org` with Boolean value `true` approves `player@example.org`. Removing the entry revokes solo access for a player whose account has no independent admin approval. Keep real addresses in Firebase.
+
+Existing admins can select **Play alone** from their signed-in dashboard using their admin approval.
+
+Send the player the site's `#solo` link. They sign in with the approved Google account and choose one to three robots. They can create as many games as they want. For a single invitation, an admin opens Online dice and selects **Create a solo invitation**, then shares the private player link for that room.

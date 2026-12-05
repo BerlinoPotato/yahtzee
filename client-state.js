@@ -6,6 +6,12 @@ export function readRoute(hash) {
   const path = hash.replace(/^#/, '');
   if (!path) return { kind: 'home' };
   const parts = path.split('/');
+  if (parts[0] === 'solo') {
+    if (parts.length === 1) return {kind:'home',mode:'online',solo:true};
+    if (parts.length === 2 && capability.test(parts[1])) return {kind:'play',mode:'online',solo:true,id:parts[1]};
+    return {kind:'invalid'};
+  }
+  if (path === 'online/solo-invite') return {kind:'home',mode:'online',inviteSolo:true};
   if (parts[0] === 'online') {
     const [, kind, id, secret] = parts;
     if (parts.length === 1) return {kind:'home', mode:'online'};
@@ -59,7 +65,7 @@ export function reconcileScore({ player }, request) {
 }
 
 export function requiresAdmin(route) {
-  return route.kind !== 'play';
+  return !route.solo && route.kind !== 'play';
 }
 
 export function gameLibrary(storage) {

@@ -33,3 +33,7 @@ Every available player invitation has separate Share and Copy buttons. Host and 
 Each audible roll plays the supplied final-bounce recording once at its natural speed, timed to finish at settlement. The host controls the visual roll duration independently. Official faces must already be visible before the first hold or scoring input is enabled. Rerolling other dice preserves a held die's face, position and orientation throughout.
 
 The private Online player view places the personal scorecard immediately below the dice table and controls. The scorecard includes personal totals. Shared standings and other players’ score announcements belong on MAIN.
+
+## Solo Online play and dice size
+
+Existing admins and solo-approved Google accounts can start unlimited solo games with one to three server-controlled robots. An admin can issue a private invitation to one solo room. Robots roll, hold and score using the standard rules. The Online dice table offers M (default), L and XL on each device. Changing size preserves rolls, holds and scores.

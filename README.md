@@ -8,9 +8,11 @@ Use Node.js 24, Java 21, npm and a local Chrome installation. Run `npm ci` and `
 
 Run `npm test` for focused checks, `npm run test:rules` for database authorization, and `npm run test:browser` for independent browser sessions. Run the last two with the emulators online. Browser tests also need the static server.
 
-## Play and host in version 0.4
+## Play and host
 
 Admins can create games of 1 to 50 rounds, export or share a standalone HTML scorecard, and delete a game immediately after confirmation. Once scheduled cleanup is enabled, games become eligible for automatic deletion 72 hours after creation. Deleting a room removes its saved scores and invalidates invitations. The production rollout and account setup are tracked in [deployment](docs/DEPLOYMENT.md).
+
+The Online dice table includes a device-local **Dice size** control with M, L and XL. **Play alone** accepts existing admins and Google accounts approved specifically for solo play. Choose one to three robots or ask an admin for a private solo invitation. See [solo account setup](docs/DEPLOYMENT.md#approving-solo-players).
 
 1. Sign in with an approved Google account on the start page and create a game. Add players and share each private player link directly with its owner. Players can choose a name before the game starts.
 2. Approved admins can open MAIN or administer any game from All games. Players open their individual invitations without signing in.

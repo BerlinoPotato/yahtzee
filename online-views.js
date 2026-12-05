@@ -95,10 +95,21 @@ function feedback(s) {
 }
 function create(s) {
   const form = s.form;
+  if (s.route.solo || s.route.inviteSolo) {
+    const invite = s.route.inviteSolo;
+    return masthead(invite ? 'Create a solo invitation' : 'Play alone') + (s.notice ? feedback(s) : '') +
+      '<section class="panel"><h2>Set up your table</h2><form data-online-form="create-solo"><div class="form-grid">' +
+      inputName('gameName','Game name',form.gameName || 'Solo Yahtzee') +
+      inputName('playerName',invite ? 'Player name' : 'Your name',form.playerName) +
+      select('robotCount','Robot opponents',{1:'1 robot',2:'2 robots',3:'3 robots'},form.robotCount ?? 1) +
+      gameLengthField(form.rounds) + select('rollDurationMs','Roll duration',rollDurations,form.rollDurationMs ?? 5000) +
+      '</div>' + submit(invite ? 'Create private game' : 'Start solo game',s.busy || s.pending) + '</form></section>' +
+      (invite ? '<a href="#online">Back to online games</a>' : '<button type="button" data-auth="logout">Sign out</button>');
+  }
   return masthead('Yahtzee Live') + (s.notice ? feedback(s) : '') + '<section class="panel"><h2>Create a game</h2>' + modeMenu(true,true) +
     '<form data-online-form="create"><div class="form-grid">' + inputName('gameName','Game name',form.gameName) +
     gameLengthField(form.rounds) + '</div>' + timerFields(form) +
-    submit('Create online game',s.busy || s.pending) + '</form></section>';
+    submit('Create online game',s.busy || s.pending) + '</form></section><a class="button" href="#online/solo-invite">Create a solo invitation</a>';
 }
 function management(s) {
   const game = s.game, setup = game.status === 'setup', blocked = s.busy || s.pending || !s.online;
@@ -110,7 +121,7 @@ function management(s) {
       (setup && i > 0 ? button('Move up','up',{id,disabled:blocked}) : '') +
       (setup && i < order.length-1 ? button('Move down','down',{id,disabled:blocked}) : '') +
       (s.links[id] ? linkActions(button,'player',{id,disabled:blocked}) : '') +
-      button('Replace link','rotate',{id,disabled:blocked}) + '</div></li>';
+      (player?.robot || (game.solo && !game.soloInvitation) ? '' : button('Replace link','rotate',{id,disabled:blocked})) + '</div></li>';
   }).join('');
   return '<section class="panel"><h2>' + (setup ? 'Players and turn order' : 'Player links') + '</h2>' +
     '<ul class="game-list">' + rows + '</ul>' + (setup ? '<form data-online-form="add" class="add-form">' +
@@ -129,7 +140,7 @@ function compactScores(game) {
   const progress = p => game.ruleset === 'column13' ? scoresForRound(game,p.scores).length + '/13 categories' :
     p.scores.length + '/' + game.max_rounds + ' scored';
   return '<ul class="online-runners" aria-label="Player scores">' + game.players.map(p =>
-    '<li' + (p.id === game.turn?.slot ? ' class="at-table"' : '') + '><span>' + e(display(p)) + '</span><strong>' + gameTotals(game,p.scores).grand +
+    '<li' + (p.id === game.turn?.slot ? ' class="at-table"' : '') + '><span>' + e(display(p)) + (p.robot ? ' &middot; Robot' : '') + '</span><strong>' + gameTotals(game,p.scores).grand +
     '</strong><small>' + progress(p) + '</small></li>').join('') + '</ul>';
 }
 function lastConfirmation(game, playerSlot) {
@@ -168,7 +179,7 @@ function table(s) {
     e(label) + '</h2><p>' + (controls.active ? e(display(active)) + ' · ' : '') + (next ? 'Next · ' + e(display(next)) : 'Final turn') +
     '</p></div><div class="online-clock"><time data-online-clock>' + timerText(turn.deadlineAt,s.now) + '</time>' +
     '<small data-clock-label>Turn time</small></div></div><progress data-clock-progress max="1" value="1" aria-label="Time remaining"></progress>' +
-    '<div data-online-table></div></section>' + (s.route.kind === 'play' ? '' :
+    '<div data-online-table></div></section>' + (s.route.kind === 'play' && !game.solo ? '' :
       compactScores(game) + lastConfirmation(game) + proposed(game,turn));
 }
 function history(s) {
@@ -178,7 +189,8 @@ function history(s) {
     const controls = onlineControls(game,s,s.now);
     if (!player) return '';
     const card = controls.active ? activeCard(s,player,controls) : scorecard(game,player,{scope:'all',tableOnly:true,draft:{}});
-    return (game.status === 'finished' ? '<p>Game finished</p>' : '') + personalReview(game,player,card) + lastConfirmation(game,player.id);
+    const finished = game.status === 'finished' ? (game.solo ? standings(game,game.players) : '<p>Game finished</p>') : '';
+    return finished + personalReview(game,player,card) + (game.solo && game.turn ? '' : lastConfirmation(game,player.id));
   }
   const player = slotOf(game,s.tab);
   return '<nav class="view-tabs" aria-label="Scoreboard views">' + button('MAIN','tab',{id:'main',pressed:!player}) +
@@ -203,5 +215,6 @@ export function renderOnline(s) {
   }
   return head + (game.status === 'playing' && game.turn ? table(s) : '') + (admin ? management(s) : '') +
     (!admin && !play ? '<div class="controls online-share">' + linkActions(button,'main') + '</div>' : '') + history(s) +
+    (s.route.solo ? '<a class="button" href="#solo">Start another game</a>' : '') +
     (game.status === 'finished' && s.hadTable ? '<div data-online-table></div>' : '');
 }

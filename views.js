@@ -110,7 +110,7 @@ function scrollTable(label, markup, type = '') {
 export function modeMenu(online, enabled) {
   return '<nav class="mode-menu" aria-label="Game mode"><a class="button" href="#"' +
     (!online ? ' aria-current="page"' : '') + '>Physical dice</a>' +
-    (enabled ? '<a class="button" href="#online"' + (online ? ' aria-current="page"' : '') + '>Online dice</a>' :
+    (enabled ? '<a class="button" href="#online"' + (online ? ' aria-current="page"' : '') + '>Online dice</a><a class="button" href="#solo">Play alone</a>' :
       '<button type="button" disabled title="Online play is unavailable on this site">Online dice</button>') + '</nav>';
 }
 
@@ -132,17 +132,19 @@ export function gameCatalog(games, busy = false) {
   return '<ul class="game-list">'+rows.join('')+'</ul>';
 }
 
-export function loginView(status, message, local = false) {
-  const detail = message || (status === 'checking' ? 'Checking admin access...' :
-    status === 'denied' ? 'This Google account does not have admin access.' :
+export function loginView(status, message, local = false, solo = false, onlineEnabled = false) {
+  const access = solo ? 'solo' : 'admin';
+  const detail = message || (status === 'checking' ? 'Checking ' + access + ' access...' :
+    status === 'denied' ? 'This Google account does not have ' + access + ' access.' :
+    solo ? 'Sign in with an approved Google account to play against robots.' :
     'Sign in with an approved Google account to manage games and view scoreboards.');
-  return masthead('Yahtzee Live') + '<section class="panel"><h2>Admin sign-in</h2><p role="status">' +
+  return masthead('Yahtzee Live') + '<section class="panel"><h2>' + (solo ? 'Play alone' : 'Admin sign-in') + '</h2><p role="status">' +
     escape(detail) + '</p>' + (local && ['signed-out','denied'].includes(status) ?
     '<label>Local test account<input type="email" name="emulatorEmail" maxlength="254" required></label>' : '') +
     '<div class="controls">' + (['checking','unavailable'].includes(status) ? '' :
     '<button type="button" class="primary" data-auth="login">' + (local ? 'Sign in locally' : 'Sign in with Google') + '</button>') +
     (status === 'denied' ? '<button type="button" data-auth="logout">Sign out</button>' : '') +
-    '</div></section>';
+    (onlineEnabled && !solo ? '<a class="button" href="#solo">Play alone</a>' : '') + '</div></section>';
 }
 
 export function gameLengthField(value) {
