@@ -1,8 +1,12 @@
 # Yahtzee Live status
 
+## Mobile table previews
+
+Five standalone HTML layouts compare sticky dice trays and in-felt Roll buttons. Each places the scorecard immediately below the felt and hides score badges behind Scores. Isolated Playwright verified all five at 320, 390 and 1100 pixels, including pinned geometry, zero gap to the scorecard, holds, rerolls, score disclosure, and cancellation. Prototype choices are stored on the reviewing device. Live game data and rules are separate.
+
 ## Three-second scoring, 0.7.2
 
-December 5, 22:30 Bangkok checkpoint. Next checkpoint by 23:00. Local Playwright verified switching, tap-to-cancel, interruption on background or offline, and explicit cross-outs. Two isolated solo sessions observed one server-confirmed score. The countdown runs on the selecting device. Existing server turn and version checks enforce the lock. Pages deployment pending.
+December 5, 22:30 Bangkok checkpoint. Next checkpoint by 23:00. Local Playwright verified switching, tap-to-cancel, interruption on background or offline, and explicit cross-outs. Two isolated solo sessions observed one server-confirmed score. The countdown runs on the selecting device. Existing server turn and version checks enforce the lock. Pages deployed commit 65d5f83 (workflow 47536944651). The live bundle displayed 24 in Sixes and its countdown elapsed after 3000 ms. Local verification passed 126 unit tests and isolated Playwright sessions covering Physical, Online and Solo. The production smoke check used a local preview cell and made no game writes.
 
 ## Scorecard contrast, 0.7.1
 

@@ -1,0 +1,71 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="preview-version" content="0.1.0"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#123b31"><title>Yahtzee Live · Mobile table previews</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#193e35;background:#efeee6;font:16px/1.35 "Segoe UI",system-ui,sans-serif}button,select{font:inherit;color:inherit;cursor:pointer}button:focus-visible,select:focus-visible{outline:3px solid #ee982c;outline-offset:2px}button{touch-action:manipulation}button:disabled{opacity:.55;cursor:default}.workspace{display:grid;grid-template-columns:minmax(245px,330px) minmax(300px,432px);gap:clamp(30px,8vw,110px);align-items:center;justify-content:center;min-height:100dvh;padding:24px}.brand{font-weight:750}.intro h1{font:normal clamp(36px,5vw,60px)/.97 Georgia,serif;letter-spacing:-.055em;margin:22px 0 14px}.intro p{color:#4b635b}.choices{display:grid;gap:5px}.choices button{background:transparent;border:0;border-top:1px solid #c0cbc1;padding:10px 12px;text-align:left}.choices strong,.choices small{display:block}.choices small{font-size:.8rem;margin-top:2px}.choices [aria-pressed=true]{background:#dbe9da;border-radius:5px;box-shadow:inset 3px 0 #1d654a}.mobilePicker{display:none}.phone{height:min(840px,92dvh);min-height:300px;display:flex;flex-direction:column;border:1px solid #b5beb0;border-radius:18px;overflow:hidden;background:#fffdf7;box-shadow:0 14px 42px #14392a1a}.surface{flex:1;overflow-y:auto;overscroll-behavior:contain;min-height:0;scrollbar-width:thin;overflow-anchor:none}.pin{position:sticky;top:0;z-index:2;background:#103c30;color:white}.turn{display:flex;align-items:center;padding:3px 10px;gap:6px;min-height:38px;background:#12382e}.turn strong{font-size:.88rem}.turn small{font-size:.75rem;color:#d2e3cf}.stats{margin-left:auto;background:transparent;border:1px solid #63917e;color:white;border-radius:5px;min-height:32px;font-size:.8rem}.felt{display:flex;align-items:stretch;gap:5px;padding:6px;background:radial-gradient(ellipse at 30% 0%,#356b49,#1d4b39 75%);min-height:84px;border-bottom:3px solid #986a40}.dice{min-width:0;flex:1;display:flex;justify-content:space-evenly;align-items:center}.die{border:0;background:none;position:relative;min-width:0;min-height:44px;padding:2px;flex:1;display:grid;place-items:center}.face{width:min(100%,44px);aspect-ratio:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:8%;padding:13%;border-radius:20%;background:linear-gradient(155deg,#fffcef,#ffebb7);box-shadow:0 4px 0 #ad956d,0 5px 6px #0c2a21;position:relative}.pip{border-radius:50%;background:#392e22}.die[aria-pressed=true]::after{content:'✓';position:absolute;bottom:0;right:1px;color:white;background:#146844;border:1px solid white;border-radius:50%;font:bold 12px/16px sans-serif;width:16px}.roll{border:1px solid #f3d785;border-radius:7px;background:#f7ce71;color:#2f301f;font-weight:800;min-width:56px;min-height:48px;padding:4px 9px;display:grid;align-content:center;justify-items:center;line-height:1.05}.roll small{font-size:.65rem;font-weight:650;margin-top:4px}.extraRoll,.pack{display:none}.phone[data-layout="sweep"] .felt{flex-direction:column}.phone[data-layout="sweep"] .roll{width:100%}.phone[data-layout="sweep"] .dice{min-height:60px}.phone[data-layout="twin"] .extraRoll{display:grid;order:-1}.phone[data-layout="twin"] .roll{min-width:48px;padding:4px}.phone[data-layout="twin"] .dice{display:grid;grid-template-columns:repeat(3,minmax(44px,58px));justify-content:center}.phone[data-layout="twin"] .die{width:100%}.phone[data-layout="fold"] .felt{min-height:136px}.phone[data-layout="fold"].small .felt{min-height:60px}.phone[data-layout="fold"].small .face{max-width:33px}.phone[data-layout="left"] .roll{order:-1;min-width:70px}.phone[data-layout="left"] .pack{display:inline-block;color:white;background:none;border:1px solid #719080;border-radius:5px;font-size:.75rem;min-height:32px}.phone[data-layout="left"].large .felt{min-height:155px}.phone[data-layout="left"].large .dice{display:grid;grid-template-columns:repeat(3, minmax(44px,68px));justify-content:center}.scorehead,.row{display:grid;grid-template-columns:minmax(115px,1fr) 85px 67px;align-items:center;text-align:center}.scorehead{padding:6px 8px;background:#e3eadf;font-weight:700;font-size:.8rem}.row{padding:3px 8px;border-bottom:1px solid #dce3d9;min-height:51px}.scorehead :first-child,.row strong{text-align:left}.row strong{font-size:.9rem}.group{padding:5px 8px;background:#f3f1e8;font:italic 14px Georgia,serif}.score{margin:auto;min-height:44px;min-width:48px;border:1px solid #527990;border-radius:7px;background:white;color:#194965;font-weight:bold}.score.best{background:#c9e7fc}.score.cross{background:#faf0e6;border:1px dashed #95664f;color:#6c4735}.score.pending{background:#fff0bb;font-size:.74rem}.score progress{width:50px;height:5px;display:block;margin:auto}.saved{background:#e4e6e8;color:#35424c;border-radius:4px;padding:5px}.foot{display:flex;align-items:center;justify-content:space-between;padding:5px 8px;gap:5px;background:#f2f1e9;border-top:1px solid #c4cdbf}.foot button,dialog button{min-height:36px;border:1px solid #a4b5a8;border-radius:6px;background:#fffdf7;padding:4px 10px;font-size:.8rem}.foot .pick{background:#174936;color:white}.foot small{font-size:.7rem}dialog{border:0;border-radius:12px;padding:22px;width:min(300px,90vw);color:#193e35}dialog::backdrop{background:#11271e73}dialog h2{margin:0;font:26px Georgia,serif}dialog p{display:flex;justify-content:space-between}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}@media(max-width:720px){.workspace{display:block;padding:0;min-height:0}.intro{display:none}.mobilePicker{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#f3f1e8;padding:3px 8px;font-size:.8rem;height:40px}.mobilePicker select{max-width:65%;background:white;border:1px solid #a5b6a7;border-radius:5px;min-height:32px}.phone{height:calc(100dvh - 40px);border:0;border-radius:0;box-shadow:none}.foot{padding-bottom:max(5px,env(safe-area-inset-bottom))}}
+</style></head><body><div class="workspace"><aside class="intro"><div class="brand">Yahtzee Live</div><h1>Mobile table<br>previews</h1><p>Hold a die, roll, then scroll to score. Try each layout with the same starting hand.</p><nav class="choices" aria-label="Table layouts"></nav></aside>
+<label class="mobilePicker">Layout preview <select id="picker"></select></label>
+<main class="phone"><div class="surface"><header class="pin"><div class="turn"><strong>Your turn</strong><small>R1 · <span id="turn"></span>/13</small><button class="stats">Scores</button><button class="pack" aria-expanded="false">Enlarge</button></div><div class="felt"><button class="roll extraRoll" aria-label="Roll dice from left"></button><div class="dice"></div><button class="roll mainRoll" aria-label="Roll dice"></button></div></header>
+<div class="scorehead"><span>Scorecard</span><span>You</span><span>Pip</span></div><div id="rows"></div></div>
+<footer class="foot"><button id="reset">Reset hand</button><small>Practice table</small><button class="pick">Choose this layout</button></footer></main></div>
+<dialog><h2>Scores</h2><p>You <b id="total"></b></p><p>Pip · robot <b>18</b></p><form method="dialog"><button autofocus>Close</button></form></dialog><div class="sr" role="status" id="notice"></div>
+<script>
+const $=s=>document.querySelector(s);
+const designs=[
+ ['rail','Right rail','A full-height Roll button beside a single row of dice.'],
+ ['sweep','Full-width bar','A wide Roll button across the bottom of the felt.'],
+ ['fold','Folding tray','A roomy tray shrinks to a dice strip as you scroll.'],
+ ['twin','Two-handed tray','Two tall Roll buttons flank a two-row dice layout.'],
+ ['left','Left rail','Roll with your left thumb. Enlarge the tray on demand.']
+];
+const categories=['Ones','Twos','Threes','Fours','Fives','Sixes','3 of a kind','4 of a kind','Full house','Small straight','Large straight','Yahtzee','Chance'];
+const pips=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
+const phone=$('.phone'), surface=$('.surface'), rows=$('#rows');
+let layout,faces,holds,rolls,scores,pending,interval,favorite;
+try{favorite=localStorage.getItem('yahtzee-preview-layout')}catch{}
+function value(i){
+ const counts=Array.from({length:6},(_,j)=>faces.filter(v=>v===j+1).length);
+ const sum=faces.reduce((a,b)=>a+b,0),max=Math.max(...counts),seq=counts.map((v,j)=>v?j+1:'-').join('');
+ if(i<6)return counts[i]*(i+1);
+ return [max>=3?sum:0,max>=4?sum:0,counts.includes(2)&&max===3?25:0,/1234|2345|3456/.test(seq)?30:0,/12345|23456/.test(seq)?40:0,max===5?50:0,sum][i-6];
+}
+function cancel(){clearInterval(interval);pending=null}
+function reset(){cancel();faces=[6,6,6,6,1];holds=faces.map(()=>false);rolls=2;scores=new Map([[1,6]]);surface.scrollTop=0;render()}
+function render(){
+ $('.dice').innerHTML=faces.map((face,i)=>'<button class="die" data-die="'+i+'" aria-label="Hold die '+(i+1)+', showing '+face+'" aria-pressed="'+holds[i]+'"><span class="face">'+pips[face].map(n=>'<i class="pip" style="grid-area:'+(1+Math.floor(n/3))+'/'+(1+n%3)+'"></i>').join('')+'</span></button>').join('');
+ document.querySelectorAll('.roll').forEach(b=>{b.disabled=!rolls||holds.every(Boolean)||scores.size===13;b.innerHTML='Roll<small>'+rolls+' left</small>'});
+ $('#turn').textContent=Math.min(13,scores.size+1);
+ const best=Math.max(0,...categories.map((_,i)=>scores.has(i)?0:value(i)));
+ rows.innerHTML=categories.map((name,i)=>{
+ let cell;
+ if(scores.has(i))cell='<span class="saved" aria-label="Locked score">🔒 '+(scores.get(i)||'×')+'</span>';
+ else if(pending===i)cell='<button class="score pending" data-score="'+i+'">Cancel · <span id="seconds">3</span>s<progress max="3000" value="3000"></progress></button>';
+ else{const v=value(i);cell='<button class="score '+(!v?'cross':v===best?'best':'')+'" data-score="'+i+'" aria-label="'+name+', '+(v?v+' points':'cross out')+'">'+(v||'×')+'</button>'}
+ return (i===0||i===6?'<div class="group">'+(i?'Lower section':'Upper section')+'</div>':'')+'<div class="row"><strong>'+name+'</strong><span>'+cell+'</span><span>'+(i===5?'18':'–')+'</span></div>'
+ }).join('');
+ $('#total').textContent=[...scores.values()].reduce((a,b)=>a+b,0);
+ $('.pick').textContent=favorite===layout?'✓ Chosen':'Choose this layout';
+}
+function selectDesign(id){
+ layout=designs.some(d=>d[0]===id)?id:'rail';
+ history.replaceState(null,'','#'+layout);phone.dataset.layout=layout;phone.classList.remove('large','small');$('.pack').textContent='Enlarge';$('.pack').setAttribute('aria-expanded','false');
+ $('#picker').value=layout;document.querySelectorAll('[data-layout-id]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.layoutId===layout)));reset()
+}
+function commit(i){const v=value(i);cancel();scores.set(i,v);$('#notice').textContent=categories[i]+' locked for '+v+' points';faces=Array.from({length:5},()=>1+Math.floor(Math.random()*6));holds.fill(false);rolls=2;render()}
+rows.onclick=e=>{
+ const btn=e.target.closest('[data-score]');if(!btn)return;
+ const i=Number(btn.dataset.score),again=pending===i;cancel();
+ if(again){render();return}
+ if(!value(i)){if(confirm('Cross out '+categories[i]+' for this practice round?'))commit(i);else render();return}
+ pending=i;render();const start=performance.now();
+ interval=setInterval(()=>{const remaining=Math.max(0,3000-(performance.now()-start));if(!remaining){commit(i);return}$('#seconds').textContent=Math.ceil(remaining/1000);$('.pending progress').value=remaining},80)
+};
+$('.dice').onclick=e=>{const b=e.target.closest('[data-die]');if(!b||!rolls)return;cancel();const i=Number(b.dataset.die);holds[i]=!holds[i];render()};
+document.querySelectorAll('.roll').forEach(b=>b.onclick=()=>{cancel();faces=faces.map((v,i)=>holds[i]?v:1+Math.floor(Math.random()*6));rolls--;render()});
+$('.stats').onclick=()=>{cancel();render();$('dialog').showModal()};
+$('.pack').onclick=e=>{const large=phone.classList.toggle('large');e.target.textContent=large?'Reduce':'Enlarge';e.target.setAttribute('aria-expanded',large)};
+surface.onscroll=()=>{if(surface.scrollTop>90)phone.classList.add('small');else if(surface.scrollTop<8)phone.classList.remove('small')};
+$('.pick').onclick=()=>{favorite=layout;try{localStorage.setItem('yahtzee-preview-layout',layout)}catch{}$('.pick').textContent='✓ Chosen';$('#notice').textContent='Layout chosen on this device.'};
+$('#reset').onclick=reset;document.onvisibilitychange=()=>{if(document.hidden&&pending!=null){cancel();render()}};
+designs.forEach(([id,title,desc],i)=>{const b=document.createElement('button');b.dataset.layoutId=id;b.innerHTML='<strong>'+title+'</strong><small>'+desc+'</small>';b.onclick=()=>selectDesign(id);$('.choices').append(b);$('#picker').add(new Option((i+1)+' · '+title,id))});
+$('#picker').onchange=e=>selectDesign(e.target.value);
+selectDesign(location.hash.slice(1)||favorite);
+</script></body></html>
