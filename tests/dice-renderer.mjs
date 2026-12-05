@@ -103,6 +103,25 @@ try {
       assert.ok(Math.abs((badge.x + badge.width / 2) - (target.x + target.width / 2)) < 1, 'held badge is centered');
       assert.ok(badge.y >= target.y + target.height / 2 - 1, 'value face stays clear');
     };
+    // A previously loaded table script creates an empty badge. Its tick must still paint.
+    await marker.evaluate(node => node.replaceChildren());
+    const png = (await marker.screenshot()).toString('base64');
+    const colors = await page.evaluate(async encoded => {
+      const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + encoded)).blob());
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width; canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img,0,0);
+      const pad = Math.floor(img.width / 4);
+      const data = ctx.getImageData(pad,pad,img.width-2*pad,img.height-2*pad).data;
+      let mint = 0, ink = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] > 160 && data[i+1] > 210 && data[i+2] > 175) mint++;
+        if (data[i] < 45 && data[i+1] > 50 && data[i+1] < 115 && data[i+2] < 90) ink++;
+      }
+      return {mint,ink};
+    },png);
+    assert.ok(colors.mint > 15 && colors.ink > 10, 'mint badge with visible green tick: ' + JSON.stringify(colors));
     const sizes = [];
     for (const size of ['M', 'L', 'XL']) {
       await openSettings(page);
@@ -330,7 +349,7 @@ try {
     'the pressed-state target does not cover the held 3D die');
   const badge = dice(three).nth(1).locator('.dice-held-check');
   await badge.waitFor();
-  assert.equal(await badge.evaluate(check => getComputedStyle(check).backgroundColor), 'rgb(4, 120, 87)');
+  assert.equal(await badge.evaluate(check => getComputedStyle(check).backgroundColor), 'rgb(192, 237, 207)');
   const dieRect = await dice(three).nth(1).boundingBox();
   const checkRect = await badge.boundingBox();
   assert.ok(checkRect.x > dieRect.x && checkRect.x + checkRect.width <= dieRect.x + dieRect.width,

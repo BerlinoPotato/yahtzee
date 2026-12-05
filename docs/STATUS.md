@@ -1,8 +1,12 @@
 # Yahtzee Live status
 
+## Mint held marker, 0.9.4
+
+December 6, 00:06 Bangkok. Next checkpoint by 00:36. Reproduced a blank badge with older empty-span markup. Paint both the mint fill and dark check in the badge stylesheet so the mark also appears on existing markup.
+
 ## Held-die marker, 0.9.3
 
-December 6, 00:01 Bangkok. Checkpoint by 00:31. Center the larger green check on the lower half of held dice. Regression reproduced the original undersized marker. Isolated Chromium verified centering, a 24px minimum diameter and top-face clearance at 360, 390 and 1262px across M/L/XL. The complete dice-renderer test passed, including hold/reroll behavior. Inspected the 390px XL image.
+December 6, 00:01 Bangkok. Checkpoint by 00:31. Center the larger green check on the lower half of held dice. Regression reproduced the original undersized marker. Isolated Chromium verified centering, a 24px minimum diameter and top-face clearance at 360, 390 and 1262px across M/L/XL. The complete dice-renderer test passed, including hold/reroll behavior. Inspected the 390px XL image. GitHub Pages published 663fa04 (run 47545615270); isolated Playwright verified the published badge at 390px and 1262px in all three sizes.
 
 ## Existing Online and Solo round celebrations, 0.9.2
 
