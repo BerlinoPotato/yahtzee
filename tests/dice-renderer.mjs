@@ -102,7 +102,7 @@ try {
     const page = await open(width, 'reduce', true, true);
     await display(page, {...unrolled, waitingPlayer:{name:'Alex <3', own:false}});
     assert.equal(await page.locator('.dice-table').getAttribute('data-dice-size'), 'XL');
-    assert.ok(await page.getByText('Waiting for Alex <3 to roll', {exact:true}).isVisible());
+    assert.ok(await page.getByRole('group',{name:'Waiting for Alex <3 to roll'}).getByText('Alex <3',{exact:true}).isVisible());
     await display(page, base);
     await page.locator('[data-dice-rolling="false"]').waitFor();
     await page.evaluate(() => { window.actions.length = 0; });

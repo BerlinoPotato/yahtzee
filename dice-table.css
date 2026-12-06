@@ -262,7 +262,10 @@ button.dice-tap[aria-pressed="true"]:hover { background: transparent; }
   font-size:.75rem;
 }
 .dice-confirmed[hidden] { display:none; }
-.dice-recap-caption { text-align:center; background:#14382b; color:#fff4cf; font-weight:700; padding:2px 6px; }
+.dice-recap-caption { position:absolute; inset-inline:0; top:50%; transform:translateY(-50%); z-index:5;
+  padding:.22em .45em; text-align:center; font-size:clamp(1.15rem,3.4vw,2.35rem); line-height:1.12;
+  font-weight:800; color:#fff7de; text-shadow:0 1px 3px #132b22;
+  background:linear-gradient(90deg,transparent,#113328e8 16%,#113328e8 84%,transparent); pointer-events:none; }
 [data-dice-scene="flat"][data-confirming] .dice-confirmed { inset:0; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); align-items:center; justify-items:center; }
 [data-dice-scene="flat"][data-confirming] .dice-tap { opacity:0; }
 [data-confirming] .dice-held-check { visibility:hidden; }
@@ -308,8 +311,11 @@ button.dice-tap[aria-pressed="true"]:hover { background: transparent; }
 [data-player-rail] .dice-throw-right > span { display:none; }
 [data-player-rail] .rail-rolls { display:block; font-size:.7rem; font-weight:650; }
 [data-player-rail] .dice-tray { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); align-items:center; height:66px; border:0; border-radius:0; background:transparent; box-shadow:none; }
-.dice-waiting { position:absolute; inset:0; z-index:1; display:flex; align-items:center; justify-content:center; gap:.4rem; color:#fff5dd; text-align:center; overflow-wrap:anywhere; font-size:.92rem; }
-.dice-waiting img { flex:none; }
+.dice-waiting { position:absolute; inset:0; z-index:1; display:flex; align-items:center; justify-content:center; gap:clamp(.5rem,2vw,1.15rem); padding-inline:.45rem; color:#fff5dd; pointer-events:none; }
+.dice-waiting img.player-avatar { flex:none; height:76%; width:auto; max-height:8rem; aspect-ratio:1; object-fit:cover; border-radius:50%; margin:0; }
+.dice-waiting span { min-width:0; text-align:start; }
+.dice-waiting strong { display:block; font-size:clamp(1.35rem,4vw,2.75rem); line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.dice-waiting small { display:block; font-size:clamp(.85rem,1.9vw,1.12rem); line-height:1.15; }
 .dice-waiting[hidden], [data-confirming] .dice-waiting { display:none; }
 [data-player-rail] :is(.dice-divider,.dice-held-label) { display:none; }
 [data-player-rail] [data-dice-scene="flat"] .dice-tap:not([hidden]) { display:grid; place-items:center; grid-template-columns:minmax(0,1fr); position:relative; inset:auto; transform:none !important; width:100%; height:64px; padding:1px; }

@@ -27,8 +27,9 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
     '<span class="dice-held-label">Held dice</span><div class="dice-divider" aria-hidden="true"></div>' +
     '<div class="dice-roll-status" role="status" hidden>Rolling dice&hellip;</div>' +
     '<div class="dice-celebration" role="status" hidden>Yahtzee!</div>' +
-    '<div class="dice-waiting" hidden></div><div class="dice-confirmed" role="img" hidden></div></div>' + rollButton('right', 'roll', 'Roll dice') +
-    '<span class="dice-roll-count" aria-live="polite"></span></div><div class="dice-recap-caption" role="status" hidden></div>' +
+    '<div class="dice-waiting" hidden></div><div class="dice-confirmed" role="img" hidden></div>' +
+    '<div class="dice-recap-caption" role="status" hidden></div></div>' + rollButton('right', 'roll', 'Roll dice') +
+    '<span class="dice-roll-count" aria-live="polite"></span></div>' +
     '<details class="dice-settings"><summary><span aria-hidden="true">&#9881;</span> Settings</summary>' +
     '<div class="dice-audio"><div class="dice-size-group" role="group" aria-label="Dice size"><span aria-hidden="true">Dice size</span>' +
     Object.keys(sizes).map(size => '<button type="button" data-size="' + size + '">' + size + '</button>').join('') +
@@ -299,10 +300,16 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
     if (waitingPlayer) {
       const label = waitingPlayer.own ? waitingPlayer.name + ', roll the dice' : 'Waiting for ' + waitingPlayer.name + ' to roll';
       const image = avatarMarkup(waitingPlayer);
-      if (label !== waiting.textContent || waitingImage !== image) {
+      if (label !== waiting.getAttribute('aria-label') || waitingImage !== image) {
+        waiting.setAttribute('role','group');
+        waiting.setAttribute('aria-label',label);
         waiting.innerHTML = image;
         const caption = doc.createElement('span');
-        caption.textContent = label;
+        const name=doc.createElement('strong');
+        name.textContent=waitingPlayer.name;
+        const prompt=doc.createElement('small');
+        prompt.textContent=waitingPlayer.own ? 'Roll the dice' : 'Getting ready to roll';
+        caption.append(name,prompt);
         waiting.append(caption);
         waitingImage = image;
       }

@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## Tray score overlay and turn prompt, frontend 0.10.4
+
+The score recap is centered across the active dice on a translucent band. The waiting prompt gives the player name its own line and the portrait occupies 76% of the compact tray height. The recap remains non-interactive and honors the existing timing and preference. Isolated Playwright measured the portrait, caption placement and stable tray height at viewport widths of 360 and 1000 px.
+
 ## Compact confirmation, frontend 0.10.3
 
 The selected score cell contains one green CONFIRM button. Its accessible name includes the category and points. The 48px button shares the choice's height. All 36 focused view tests passed. An isolated Playwright run at 360px measured every category row before and after selection in Online and Physical games and verified the heights stayed unchanged, including when navigating and locking the score.
