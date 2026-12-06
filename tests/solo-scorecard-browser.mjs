@@ -54,6 +54,13 @@ try {
   const floating = mobile.page.locator('[data-floating-roll]');
   await floating.waitFor();
   assert.equal(await desktop.page.locator('[data-floating-roll]').isVisible(),false);
+  await mobile.page.setViewportSize({width:980,height:1450});
+  await mobile.page.evaluate(()=>window.scrollTo(0,450));
+  const wideTouch = await floating.boundingBox();
+  assert.ok(wideTouch && wideTouch.x >= 900 && wideTouch.y >= 1370 &&
+    wideTouch.x + wideTouch.width <= 980 && wideTouch.y + wideTouch.height <= 1450,
+    'floating Roll stays at the visible bottom right in a wide touch layout');
+  await mobile.page.setViewportSize({width:360,height:800});
   const initial = await floating.boundingBox();
   assert.ok(initial.x > 270 && initial.y > 710);
   const fallback = await browser.newPage({viewport:{width:360,height:800}});

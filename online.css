@@ -32,7 +32,7 @@
 .choice-key b { color:#19567f; }
 .choice-key span { margin-inline-start:.65rem; }
 .roll-float-area { display:none; }
-@media (max-width:720px) {
+@media (max-width:720px), (any-pointer:coarse) {
   .roll-float-area { display:block; position:fixed; z-index:7; pointer-events:none;
     inset:max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
       max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }

@@ -1,5 +1,11 @@
 # Yahtzee Live status
 
+## Floating Roll on wider touch layouts, frontend 0.11.4
+
+An active player at a 980 CSS-pixel touch viewport lost the floating Roll button because its visibility depended only on the 720 px breakpoint. Touch devices now get the control at wider layout widths. The stylesheet URL carries the release version so a reload can fetch the fix.
+
+The new assertion in `tests/solo-scorecard-browser.mjs` failed on 0.11.3 and passed after the CSS change. Independent Firebase emulator sessions covered phone touch actions and a 1200 px mouse layout. A separate WebKit check placed Roll 12 px from the bottom and right after scrolling a 980 px touch viewport. These were simulated devices.
+
 ## Scorecard and mobile Roll, frontend 0.11.3
 
 Calculated choices use pale blue, larger navy points and a red × for column cross-outs. Each player's newest confirmed score has a dark-green mark with white text. On confirmation, the previous mark fades for 850 ms, including across Physical redraws. Reduced-motion mode switches immediately. The active Online or Solo player can tap or drag a translucent Roll button on phones.
