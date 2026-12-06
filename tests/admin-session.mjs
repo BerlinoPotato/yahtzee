@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { adminIdentity, loginAdmin } from './live.mjs';
 
@@ -12,11 +15,16 @@ async function setMembership(value) {
   },body:JSON.stringify(value)});
   assert.equal(response.status,200);
 }
-const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || 'chrome'});
+const profile = await mkdtemp(join(tmpdir(),'yahtzee-admin-session-'));
+const options = {
+  executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
+  viewport:{width:360,height:780}
+};
+let context;
 try {
-  const context = await browser.newContext({viewport:{width:360,height:780}});
-  const first = await context.newPage();
-  const second = await context.newPage();
+  context = await chromium.launchPersistentContext(profile,options);
+  let first = await context.newPage();
+  let second = await context.newPage();
   const errors = [];
   for (const page of [first,second]) {
     page.on('pageerror',error=>errors.push(error.message));
@@ -35,6 +43,19 @@ try {
   }
   await first.reload();
   await first.locator('input[name="gameName"]').waitFor();
+  await context.close();
+  context = await chromium.launchPersistentContext(profile,options);
+  first = context.pages()[0];
+  second = await context.newPage();
+  for (const page of [first,second]) {
+    page.on('pageerror',error=>errors.push(error.message));
+    page.setDefaultTimeout(15000);
+  }
+  await Promise.all([first.goto(site),second.goto(site+'#solo')]);
+  await first.getByRole('heading',{name:'All games'}).waitFor();
+  await second.locator('[data-online-form="create-solo"]').waitFor();
+  await second.goto(site+'#online');
+  await second.getByRole('heading',{name:'All games'}).waitFor();
   await setMembership(null);
   for (const page of [first,second]) {
     await page.getByText('This Google account does not have admin access.').waitFor();
@@ -64,8 +85,9 @@ try {
     assert.equal(await page.locator('input[name="gameName"]').count(),0);
   }
   assert.deepEqual(errors,[]);
-  console.log('Passed: persistent Google admin session, shared tabs, live revocation and reapproval, offline revocation without a protected-view flash, sign-out and mobile width.');
+  console.log('Passed: shared Google session across tabs, full browser restart into admin and Solo, revocation and reapproval, offline revocation without a protected-view flash, sign-out and mobile width.');
 } finally {
-  await browser.close();
+  await context?.close();
+  await rm(profile,{recursive:true,force:true,maxRetries:3});
   await setMembership(null);
 }

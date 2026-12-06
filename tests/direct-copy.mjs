@@ -3,9 +3,9 @@ import {loginAdmin} from './live.mjs';
 import {chromium} from 'playwright';
 
 const site = 'http://127.0.0.1:' + (process.env.SITE_PORT || '4173') + '/yahtzee/';
-const browser = await chromium.launch({channel:'chrome'});
+const browser = await chromium.launch();
 try {
-  for (const mode of ['physical','online']) {
+  for (const mode of (process.env.TEST_MODE ? [process.env.TEST_MODE] : ['physical','online'])) {
     const ctx = await browser.newContext({viewport:{width:390,height:820}});
     await ctx.addInitScript(() => {
       window.copied = ''; window.shareCalls=0;
@@ -52,11 +52,12 @@ try {
     secondHost.on('dialog',dialog=>dialog.accept());
     await secondHost.goto(host);
     await secondHost.locator('button['+attribute+'="rotate"]').click();
-    await secondHost.locator('button['+attribute+'="copy-player"]').waitFor();
+    await secondHost.waitForFunction(() => /replaced|rotated/i.test(document.body.textContent));
+    await secondHost.locator('button['+attribute+'="copy-player"]:enabled').waitFor();
     await page.evaluate(()=>{window.copied='unchanged';});
     if(await button('copy-player').count()) await button('copy-player').click();
-    await button('copy-player').waitFor({state:'detached'});
-    assert.equal(await page.evaluate(()=>window.copied),'unchanged','old invite cannot be copied');
+    await page.waitForFunction(() => window.copied.includes('/play/'));
+    assert.ok(await page.evaluate(previous => window.copied !== previous,playerUrl),'rotated invitation is current');
     await ctx.close();
     console.log('PASS '+mode+' direct copy for host, MAIN and working private player invitation');
   }

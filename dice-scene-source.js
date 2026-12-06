@@ -6,6 +6,7 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Body, Box, Vec3, World } from 'cannon-es';
 import { FACE_NORMALS, FACE_PIPS, faceUp, rollFaceOffset, topFace } from './dice-model.js';
+import { diceSetFor } from './js/dice-sets.mjs';
 
 const edge = 1.02;
 const level = edge / 2 + 0.025;
@@ -21,8 +22,6 @@ const random = start => {
 const laneWidth = 1.89;
 const homeX = [-2, -1, 0, 1, 2].map(index => index * laneWidth);
 const homeZ = [0.95, 1.58, 0.78, 1.61, 0.96];
-const upperPip = new Color(0x101713);
-const sidePip = new Color(0x937a60);
 const stepSeconds = 1 / 60;
 const railZ = -1.28;
 const cubicOut = t => 1 - (1 - t) ** 3;
@@ -196,6 +195,9 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
   const compact = Boolean(host.closest('[data-player-rail]'));
   if (!compact) tray(scene, resources);
   const pieces = buildDice(scene, resources);
+  const upperPip = new Color(0x101713), sidePip = new Color(0x937a60);
+  const finishes = new Map();
+  let activeTheme;
   const { world, floor } = setupWorld();
   const unit = new Box(new Vec3(edge / 2, edge / 2, edge / 2));
   const project = new Vector3();
@@ -395,7 +397,7 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
     return progress !== 1;
   }
 
-  function show(dice, held, { roll = [], slide = false, seed = '', timing, onDone } = {}) {
+  function show(dice, held, { roll = [], slide = false, seed = '', timing, onDone, scoring } = {}) {
     clearMotion();
     const moves = [];
     const duration = timing?.duration ?? 900;
@@ -405,6 +407,14 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
     const paths = captureRoll(roll, dice, seed, duration);
     for (const [index, piece] of pieces.entries()) {
       const shown = piece.mesh.visible;
+      const body = piece.mesh.children[0];
+      if (!piece.normalBody) {
+        piece.normalBody = body.material;
+        piece.dimBody = body.material.clone();
+        resources.add(piece.dimBody);
+      }
+      piece.dimBody.color.copy(piece.normalBody.color).multiplyScalar(0.23);
+      body.material = scoring?.[index] === false ? piece.dimBody : piece.normalBody;
       piece.mesh.visible = piece.shadow.visible = Boolean(dice[index]);
       if (!dice[index]) continue;
       const position = new Vector3(homeX[index], level, held[index] ? -2.03 : homeZ[index]);
@@ -481,6 +491,36 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
   resize();
   return {
     show,
+    setDiceSet(id) {
+      const theme = diceSetFor(id);
+      if (activeTheme === theme) return;
+      activeTheme = theme;
+      upperPip.set(theme.pip);
+      sidePip.set(theme.side);
+      if (theme.motif && !finishes.has(theme)) {
+        const map = texture(64,(ctx,size)=>{
+          ctx.fillStyle = theme.body;
+          ctx.fillRect(0,0,size,size);
+          ctx.fillStyle = theme.accent;
+          ctx.fill(new Path2D(theme.motif));
+        });
+        finishes.set(theme,map);
+        resources.add(map);
+      }
+      for (const piece of pieces) {
+        const normal = piece.normalBody || piece.mesh.children[0].material;
+        normal.map = finishes.get(theme) || null;
+        normal.color.set(normal.map ? '#ffffff' : theme.body);
+        normal.needsUpdate = true;
+        if (piece.dimBody) {
+          piece.dimBody.map = normal.map;
+          piece.dimBody.color.copy(normal.color).multiplyScalar(0.23);
+          piece.dimBody.needsUpdate = true;
+        }
+        piece.top = undefined;
+      }
+      draw();
+    },
     setScale(value) {
       scale = value;
       for (const piece of pieces) {

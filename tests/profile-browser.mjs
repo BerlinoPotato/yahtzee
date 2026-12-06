@@ -11,7 +11,7 @@ const site='http://127.0.0.1:'+(process.env.SITE_PORT || 4175)+'/yahtzee/';
 const record=transition(null,'fixture-host',{action:'create-solo',gameId,requestId:id(),name:'Pictures',
   playerName:'Sam',robotCount:1,playerUid:human.id,rounds:1,rollDurationMs:900},{now:Date.now()},true).record;
 const headers={Authorization:'Bearer owner','Content-Type':'application/json'};
-const browser=await chromium.launch();
+const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined});
 try {
   const seed=await fetch(url+'&print=silent',{method:'PUT',headers,body:JSON.stringify(record)});
   assert.equal(seed.status,204);
@@ -26,11 +26,11 @@ try {
     await page.locator('.solo-scorecards').waitFor();
     return page;
   }));
-  async function open(){
+  async function open(slot = '1'){
     const scores=player.locator('.rail-scores');
     if(!await scores.evaluate(el=>el.open)) await scores.locator('summary').first().click();
     await scores.getByRole('button',{name:'Player profiles'}).click();
-    return player.locator('dialog[open] form[data-profile-slot="1"]');
+    return player.locator('dialog[open] form[data-profile-slot="'+slot+'"]');
   }
   const form=await open();
   const image=await player.evaluate(()=>{
@@ -39,20 +39,27 @@ try {
     return canvas.toDataURL('image/png').split(',')[1];
   });
   await form.locator('[name=profileName]').fill('Wanda');
+  await form.locator('[name=diceSet]').selectOption('egg');
   await form.locator('input[type=file]').setInputFiles({name:'robot.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')});
   await form.getByRole('button',{name:'Save profile'}).click();
   const heading=peer.locator('.solo-score-table th').filter({hasText:'Wanda'});
   const thumb=heading.locator('img');
   await thumb.waitFor();
+  await heading.getByRole('img',{name:'Speckled egg dice'}).waitFor();
   await peer.waitForFunction(()=>[...document.querySelectorAll('.solo-score-table img')].some(img=>img.complete&&img.naturalWidth===96));
   assert.ok((await thumb.getAttribute('src')).startsWith('data:image/jpeg;base64,'));
   await player.reload();
   const again=await open();
   assert.equal(await again.locator('[name=profileName]').inputValue(),'Wanda');
+  assert.equal(await again.locator('[name=diceSet]').inputValue(),'egg');
   await again.locator('[name=removePicture]').check();
   await again.getByRole('button',{name:'Save profile'}).click();
   await thumb.waitFor({state:'detached'});
-  console.log('PASS game-scoped robot rename, PNG to 96px JPEG upload, peer synchronization, reload and removal');
+  const own = await open('0');
+  await own.locator('[name=diceSet]').selectOption('jade');
+  await own.getByRole('button',{name:'Save profile'}).click();
+  await peer.locator('.dice-table[data-dice-set="jade"]').waitFor();
+  console.log('PASS game-scoped robot rename, PNG to 96px JPEG upload/removal, robot and human dice sets, peer scorecard and tray synchronization, reload.');
 } catch(error) {
   console.error(String(error.message).replace(/[a-f0-9]{32}/gi,'[private ID]'));process.exitCode=1;
 } finally {

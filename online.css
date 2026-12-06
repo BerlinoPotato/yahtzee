@@ -28,7 +28,7 @@
 .score-square small { font-size:.7rem; font-weight:650; }
 [data-rank="best"] .score-square { background:#c9e7fc; color:#123c5d; border:2px solid #4b84aa; }
 [data-rank="best"] .score-square::before { content:'★'; position:absolute; top:1px; right:3px; font-size:.62rem; }
-[data-rank="cross"] .score-square { background:#f9efe7; color:#663e2c; border:1px dashed #a87659; font-size:1.4rem; }
+[data-rank="cross"] .score-square { background:var(--score-cross); color:white; border:2px solid #933944; font-size:1.4rem; }
 .choice-key { color:var(--muted); font-size:.8rem; margin:.45rem 0; }
 .choice-key b { color:#19567f; }
 .choice-key span { margin-inline-start:.65rem; }
@@ -64,9 +64,10 @@
 
 .solo-scorecards .controls { align-items:center; margin:.5rem 0; }
 .solo-score-table thead th:not(:first-child) {
-  min-width:6rem; max-width:12rem; overflow-wrap:anywhere; vertical-align:bottom;
+  min-width:6rem; max-width:12rem; font-size:1.125rem; line-height:1.2; overflow-wrap:anywhere; vertical-align:bottom;
 }
-.solo-score-table thead small { display:block; font-weight:500; color:var(--muted); }
+.solo-score-table thead .player-avatar { display:block; margin:0 auto .2rem; }
+.solo-score-table thead small { font-size:.75rem; display:block; font-weight:500; color:var(--muted); }
 .solo-score-table .grand-total td { font-size:1.2rem; }
 
 .rail-scores, .rail-rolls { display:none; }

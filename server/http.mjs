@@ -73,7 +73,7 @@ export function onlineServer({ store, verifyIdToken, allowedOrigins, retentionSe
       catch { onError(); return send(503, { error:'Cleanup incomplete. Retry the sweep.' }); }
       finally { sweeping = false; }
     }
-    if (!['/online/session','/online/actions','/online/list','/online/delete'].includes(route)) return send(404, { error: 'Not found.' });
+    if (!['/online/session','/online/actions','/online/list','/online/delete','/online/invite'].includes(route)) return send(404, { error: 'Not found.' });
     if (request.method === 'OPTIONS') return send(204);
     if (request.method !== 'POST') {
       response.setHeader('Allow', 'POST, OPTIONS');
@@ -92,11 +92,12 @@ export function onlineServer({ store, verifyIdToken, allowedOrigins, retentionSe
       consume(claims.uid);
       const body = await readJson(request, route === '/online/actions' ? 20 * 1024 : 8192);
       const {admin, solo} = await store.access(claims);
-      if (route === '/online/list' || route === '/online/delete') {
+      if (route === '/online/list' || route === '/online/delete' || route === '/online/invite') {
         if (!admin) throw new GameError(403, 'Administrator access is required.');
         if (route === '/online/list') return send(200, await store.list());
       }
       if (!validGameId(body.gameId)) throw new GameError(400, 'Invalid game ID.');
+      if (route === '/online/invite') return send(200, await store.invite(body.gameId, body.slot));
       if (route === '/online/delete') return send(200, await store.delete(body.gameId));
       const result = route === '/online/session' ? await store.session(body.gameId, claims.uid, admin, solo, body.accessScope) :
         await store.action(claims.uid, body, admin, solo);

@@ -71,6 +71,16 @@ export function firebaseStore(database) {
       });
     },
 
+    async invite(gameId, slot) {
+      if (typeof slot !== 'string' || !/^(?:[0-9]|1[0-9])$/.test(slot)) throw new GameError(400, 'Invalid player slot.');
+      const room = await games.child(gameId).get();
+      const invite = room.child('invites').child(slot).val();
+      if (!invite || invite.uid !== room.child('owners').child(slot).val()) {
+        throw new GameError(404, 'Replace this legacy link once to enable sharing.');
+      }
+      return {seed:invite.seed};
+    },
+
     async session(gameId, uid, admin, solo, accessScope) {
       const snapshot = await games.child(gameId).get();
       return session(snapshot.val(), uid, admin, solo, accessScope);

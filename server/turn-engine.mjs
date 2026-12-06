@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import jpeg from 'jpeg-js';
+import { isDiceSet } from '../js/dice-sets.mjs';
 import { gameTotals, scoreOptions, scoresForRound, scoreTotals } from '../js/dice-scoring.mjs';
 
 const idPattern = /^[0-9a-f]{32}$/;
@@ -85,18 +86,19 @@ function publicView(raw) {
 
 export function session(record, uid, isAdmin = false, isSoloApproved = false, accessScope) {
   requireThat(record?.public, 404, 'Game not found.');
+  const features = {profiles:true, readySupported:true, diceSetsSupported:true};
   if (accessScope === 'admin') {
     requireThat(isAdmin, 403, 'Administrator access is required.');
-    return { profiles:true, role: 'admin', public: publicView(record.public) };
+    return { ...features, role: 'admin', public: publicView(record.public) };
   }
   if (record.soloOwnerUid === uid) {
     requireThat(isAdmin || isSoloApproved, 403, 'Solo player approval is required.');
-    return { profiles:true, role: 'player', slot: '0', public: publicView(record.public) };
+    return { ...features, role: 'player', slot: '0', public: publicView(record.public) };
   }
-  if (isAdmin) return { profiles:true, role: 'admin', public: publicView(record.public) };
+  if (isAdmin) return { ...features, role: 'admin', public: publicView(record.public) };
   const slot = Object.keys(record.owners ?? {}).find(key => record.owners[key] === uid);
   requireThat(slot !== undefined, 403, 'This private game link is unavailable.');
-  return { profiles:true, role: 'player', slot, public: publicView(record.public) };
+  return { ...features, role: 'player', slot, public: publicView(record.public) };
 }
 
 function mark(game, context, type, payload = {}, turnId = game.turn?.id ?? '') {
@@ -255,7 +257,7 @@ export function elapse(record, context) {
   return next;
 }
 
-function bindSlot(record, slot, playerUid) {
+function bindSlot(record, slot, {playerUid, inviteSeed}) {
   requireThat(typeof playerUid === 'string' && uidPattern.test(playerUid) && playerUid !== record.hostUid,
     400, 'Invalid player identity.');
   record.issued ??= {};
@@ -264,6 +266,16 @@ function bindSlot(record, slot, playerUid) {
   record.issued[key] = true;
   record.owners ??= {};
   record.owners[slot] = playerUid;
+  const player = record.public.players[Number(slot)];
+  if (inviteSeed !== undefined) {
+    requireThat(validGameId(inviteSeed), 400, 'Invalid invitation.');
+    record.invites ??= {};
+    record.invites[slot] = {seed:inviteSeed, uid:playerUid};
+    player.inviteSaved = true;
+  } else {
+    if (record.invites) delete record.invites[slot];
+    delete player.inviteSaved;
+  }
 }
 
 function applyAdmin(record, request, context) {
@@ -275,8 +287,8 @@ function applyAdmin(record, request, context) {
       requireThat(players.length < maxPlayers, 409, 'This game already has 20 players.');
       const slot = String(players.length);
       const name = readName(request.name, true);
-      bindSlot(record, slot, request.playerUid);
       players.push({ id: slot, name, scores: [] });
+      bindSlot(record, slot, request);
       game.turnOrder.push(slot);
       mark(game, context, 'player-added', { slot });
       return slot;
@@ -285,7 +297,7 @@ function applyAdmin(record, request, context) {
       const { slot } = request;
       requireThat(typeof slot === 'string' && players.some(player => player.id === slot), 404, 'Player not found.');
       requireThat(!players[Number(slot)].robot && !record.soloOwnerUid, 403, 'This seat has no invitation.');
-      bindSlot(record, slot, request.playerUid);
+      bindSlot(record, slot, request);
       mark(game, context, 'link-rotated', { slot });
       return slot;
     }
@@ -335,12 +347,33 @@ function applyAdmin(record, request, context) {
   }
 }
 
+function readyForRound(record, access, request, context) {
+  const game = record.public;
+  requireThat(access.role === 'player' && game.players[Number(access.slot)]?.robot !== true,
+    403, 'Only a human player can mark their seat ready.');
+  requireThat(game.status === 'intermission' && game.round === request.round &&
+    game.round < game.max_rounds, 409, 'This round is no longer waiting for players.');
+  game.readyRounds = true;
+  game.readySeats ??= {};
+  game.readySeats[access.slot] = true;
+  if (game.players.every(player => player.robot || game.readySeats[player.id])) {
+    beginNextRound(record, context);
+  }
+}
+
 function startNextRound(record, access, context) {
   const game = record.public;
   requireThat(access.role === 'admin' || (game.solo === true && access.slot === '0'),
     403, 'Only an administrator or the solo player can start the next round.');
   requireThat(game.status === 'intermission' && game.round < game.max_rounds,
     409, 'This game is not waiting for the next round.');
+  requireThat(!game.readyRounds,409,'Each player must mark their own seat ready.');
+  beginNextRound(record, context);
+}
+
+function beginNextRound(record, context) {
+  const game = record.public;
+  delete game.readySeats;
   game.round++;
   game.status = 'playing';
   beginTurn(record, game.turnOrder[0], context);
@@ -351,7 +384,11 @@ function applyProfile(game, access, request) {
   requireThat(player, 404, 'Player not found.');
   requireThat(access.role === 'admin' || access.slot === player.id ||
     (game.solo === true && access.slot === '0' && player.robot === true), 403, 'This profile belongs to another player.');
-  requireThat(request.name !== undefined || request.avatar !== undefined, 400, 'Choose a name or a photo.');
+  requireThat(request.name !== undefined || request.avatar !== undefined || request.diceSet !== undefined, 400, 'Choose a profile change.');
+  if (request.diceSet !== undefined) {
+    requireThat(isDiceSet(request.diceSet),400,'Choose a dice set.');
+    player.diceSet = request.diceSet;
+  }
   if (request.name !== undefined) player.name = readName(request.name);
   if (request.avatar === null) delete player.avatar;
   else if (request.avatar !== undefined) player.avatar = readAvatar(request.avatar);
@@ -409,7 +446,8 @@ function createGame(uid, request, context) {
   const game = {
     id: request.gameId, mode: 'online', ruleset: columnRuleset, name: readName(request.name), max_rounds: request.rounds, round: 1,
     status: 'setup', version: 1, createdAt: context.now, updatedAt: context.now,
-    ...(request.roundPodium === true ? { roundPodium: true } : {}),
+    ...(request.roundPodium === true || request.readyRounds === true ? { roundPodium: true } : {}),
+    ...(request.readyRounds === true ? { readyRounds: true } : {}),
     settings: readSettings(solo ? {} : request,
       { timerSeconds: solo ? 0 : 60, timeoutPolicy: 'warning' }),
     players: [], turnOrder: [], events: []
@@ -422,7 +460,7 @@ function createGame(uid, request, context) {
     game.solo = true;
     game.players.push({ id: '0', name: readName(request.playerName), scores: [] });
     if (request.playerUid !== undefined) {
-      bindSlot(record, '0', request.playerUid);
+      bindSlot(record, '0', request);
       game.soloInvitation = true;
     } else {
       record.soloOwnerUid = uid;
@@ -459,10 +497,15 @@ export function transition(record, uid, request, context, isAdmin = false, isSol
       requireThat(receipt.fingerprint === fingerprint, 409, 'This request ID was already used.');
       return { record, response: { ...access, ...(receipt.slot === undefined ? {} : { slot: receipt.slot }) }, replayed: true };
     }
-    requireThat(record.public.version === request.version, 409, 'The game changed. Review its latest state before trying again.');
+    requireThat(request.action === 'ready' || record.public.version === request.version, 409, 'The game changed. Review its latest state before trying again.');
     next = normalizedRecord(record);
     updateVersion(next.public, context.now);
-    if (request.action === 'profile') applyProfile(next.public, access, request);
+    if (request.readyRounds === true) {
+      next.public.readyRounds = true;
+      next.public.roundPodium = true;
+    }
+    if (request.action === 'ready') readyForRound(next, access, request, context);
+    else if (request.action === 'profile') applyProfile(next.public, access, request);
     else if (request.action === 'next-round') startNextRound(next, access, context);
     else if (access.role === 'admin') slot = applyAdmin(next, request, context);
     else applyPlayer(next, access.slot, request, context);

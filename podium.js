@@ -17,7 +17,7 @@ function winnerAnnouncement(sorted) {
     escape(score) + (score === 1 ? ' point!' : ' points!');
 }
 
-export function roundPodium({round, players, canContinue, finished}) {
+export function roundPodium({round, players, canContinue, finished, countdownSeconds, playground, finalGame}) {
   const sorted = [...players].sort((a,b) => b.total - a.total);
   let rank;
   const entries = sorted.map((player,index) => {
@@ -26,11 +26,12 @@ export function roundPodium({round, players, canContinue, finished}) {
   });
   return '<dialog class="round-podium" aria-labelledby="podium-title" aria-describedby="podium-winners">' +
     '<header class="podium-heading"><span class="podium-die" aria-hidden="true">&#x2684;</span>' +
-    '<h2 id="podium-title" tabindex="-1" autofocus>Round ' + escape(round) + ' results</h2>' +
+    '<h2 id="podium-title" tabindex="-1" autofocus>' + (finalGame ? 'Final results' : 'Round ' + escape(round) + ' results') + '</h2>' +
     '<p id="podium-winners">' + winnerAnnouncement(sorted) + '</p></header>' +
     '<ol class="podium-steps" aria-label="Top scores">' + entries.slice(0,3).join('') + '</ol>' +
     (entries.length > 3 ? '<ol class="podium-rest" start="4" aria-label="More scores">' + entries.slice(3).join('') + '</ol>' : '') +
-    '<footer class="podium-actions"><button type="button" data-podium-action="dismiss">View scorecard</button>' +
+    (Number.isInteger(countdownSeconds) ? '<p role="timer">Playground in ' + countdownSeconds + 's</p>' : '') +
+    '<footer class="podium-actions"><button type="button" data-podium-action="dismiss">' + (playground ? 'Jump to playground' : 'View scorecard') + '</button>' +
     (canContinue && !finished ? '<button type="button" class="primary" data-podium-action="continue">Continue to next round</button>' : '') +
     '</footer></dialog>';
 }

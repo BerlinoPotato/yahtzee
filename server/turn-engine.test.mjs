@@ -33,6 +33,23 @@ function legacyLobby(settings) {
   return record;
 }
 
+test('only the current invitation survives a rotation, outside public room data and receipts', () => {
+  const original = nextId(), replacement = nextId();
+  let record = move(lobby(),host,'rotate',{slot:'0',playerUid:'replacement',inviteSeed:original});
+  assert.equal(record.invites?.[0]?.seed,original);
+  assert.equal(record.public.players[0].inviteSaved,true);
+  for (const value of [session(record,'replacement'),session(record,host,true),record.receipts]) {
+    assert.equal(JSON.stringify(value).includes(original),false);
+  }
+  record = move(record,host,'rotate',{slot:'0',playerUid:'replacement2',inviteSeed:replacement});
+  assert.equal(record.invites[0].seed,replacement);
+  assert.equal(JSON.stringify(record).includes(original),false);
+  assert.throws(()=>move(record,host,'rotate',{slot:'0',playerUid:'invalid',inviteSeed:'bad'}),status(400));
+  record = move(record,host,'rotate',{slot:'0',playerUid:'legacy-client'});
+  assert.equal(record.invites[0],undefined);
+  assert.equal(Boolean(record.public.players[0].inviteSaved),false);
+});
+
 test('new online games accept integer lengths from one through fifty', () => {
   for (const rounds of [1, 5, 6, 10, 13, 15, 37, 50]) {
     assert.equal(lobby({rounds}).public.max_rounds, rounds);
@@ -50,6 +67,17 @@ function score(record, actor, category, time = at()) {
   const selected = move(record, actor, 'select', { category }, time);
   return move(selected, actor, 'confirm', undefined, time);
 }
+
+test('dice sets follow seat profile permissions and preserve the current roll',()=>{
+  const room = move(lobby(),host,'start');
+  for (const diceSet of ['ivory','jade','navy','burgundy','ice','birch','egg','spark','calico','hound']) {
+    const selected = move(room,alice,'profile',{slot:'0',diceSet});
+    assert.equal(selected.public.players[0].diceSet,diceSet);
+    assert.deepEqual(selected.public.turn,room.public.turn);
+  }
+  assert.throws(()=>move(room,bob,'profile',{slot:'0',diceSet:'jade'}),status(403));
+  assert.throws(()=>move(room,alice,'profile',{slot:'0',diceSet:'unknown'}),status(400));
+});
 
 test('in-game profiles respect seat ownership, replay and turn continuity', () => {
   const started = move(lobby(), host, 'start');
@@ -414,4 +442,21 @@ test('new game timeout crosses the only unused zero category and preserves turn 
     round: 1, ordinal: 13, category: 8, value: 0, extra: 0, crossed: true
   });
   assert.equal(resolved.public.turn.id, '1:13:1');
+});
+test('human seats independently ready the same round; the last seat starts its timer', () => {
+  let room=move(lobby({rounds:2,roundPodium:true,readyRounds:true}),host,'start');
+  room.public.status='intermission';delete room.public.turn;room.nextDeadlineAt=0;
+  const ready=command(room,'ready',{round:1});
+  const other=command(room,'ready',{round:1});
+  assert.throws(()=>transition(room,host,ready,at(),true),status(403));
+  assert.throws(()=>move(room,host,'next-round'),status(409));
+  room=transition(room,alice,ready,at()).record;
+  assert.equal(room.public.status,'intermission');
+  assert.equal(room.public.readySeats['0'],true);
+  assert.equal(room.nextDeadlineAt,0);
+  room=transition(room,bob,other,at(9000)).record;
+  assert.equal(room.public.round,2);assert.equal(room.public.turn.startedAt,9000);
+  assert.equal(room.public.readySeats,undefined);
+  assert.equal(transition(room,bob,other,at(10000)).replayed,true);
+  assert.throws(()=>move(room,alice,'ready',{round:1}),status(409));
 });

@@ -8,6 +8,15 @@ const model = existsSync(modelPath) ? await import(modelPath) : {};
 const audio = existsSync(audioPath) ? await import(audioPath) : {};
 const base = { turnId: 'turn-1', version: 1, dice: [1, 3, 5, 2, 4], held: [false, true, false, false, false] };
 
+test('recap identifies scoring dice for upper rows, straights, sums, joker and crosses', () => {
+  const hand = [1,2,3,3,4];
+  assert.deepEqual(model.scoringDice(hand,{category:2,value:6}), [false,false,true,true,false]);
+  assert.deepEqual(model.scoringDice(hand,{category:9,value:30}), [true,true,true,false,true]);
+  assert.deepEqual(model.scoringDice(hand,{category:10,value:0}), Array(5).fill(false));
+  assert.deepEqual(model.scoringDice(hand,{category:12,value:13}), Array(5).fill(true));
+  assert.deepEqual(model.scoringDice([4,4,4,4,4],{category:9,value:30}), Array(5).fill(true));
+});
+
 test('the six authoritative faces stay up after arbitrary upright yaw', () => {
   assert.equal(typeof model.faceUp, 'function');
   for (const face of [1, 2, 3, 4, 5, 6]) {

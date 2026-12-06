@@ -1,9 +1,9 @@
 import { loginAdmin } from './live.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-
 const site = 'http://127.0.0.1:' + (process.env.SITE_PORT || '4173') + '/yahtzee/';
 const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || undefined,
+  executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
   args: process.env.TEST_WEBGL ? ['--use-angle=swiftshader','--enable-unsafe-swiftshader'] : []});
 const errors = [];
 const action = (p,a) => p.locator('[data-online="'+a+'"]');
@@ -11,6 +11,11 @@ const form = (p,a) => p.locator('[data-online-form="'+a+'"]');
 const submit = (p,a) => form(p,a).locator('[type=submit]');
 const pageFor = async width => {
   const ctx = await browser.newContext({viewport:{width,height:820}, hasTouch:true});
+  if (process.env.TEST_API_PORT) await ctx.route('**/config.js', async route => {
+    const response = await route.fetch();
+    const api = 'http://127.0.0.1:' + Number(process.env.TEST_API_PORT);
+    await route.fulfill({response,body:(await response.text()).replace('http://127.0.0.1:8790',api)});
+  });
   await ctx.addInitScript(() => Object.defineProperty(navigator,'share',{value:async data => {window.invite=data.url;}}));
   const p = await ctx.newPage();
   p.setDefaultTimeout(15000);
@@ -58,7 +63,11 @@ async function verifyTableTurn(a,b,main) {
   await rollButton(a).click();
   const first = await waitSettled(1);
   if(process.env.CAPTURE_TABLE) await a.locator('[data-online-table]').screenshot({path:'.local/online-table.png'});
-  assert.ok(await die(a,0).evaluate(el=>el.getBoundingClientRect().width>=48 && el.getBoundingClientRect().height>=48));
+  const hitbox = await die(a,0).evaluate(el => {
+    const {width,height} = el.getBoundingClientRect();
+    return {width,height,tray:el.parentElement.clientWidth,scene:el.parentElement.dataset.diceScene};
+  });
+  assert.ok(hitbox.width >= 48 && hitbox.height >= 48, JSON.stringify(hitbox));
   for (const p of [b,main]) assert.equal(await die(p,0).isDisabled(),true);
   await die(a,0).click();
   for(const p of pages) await p.locator('[data-dice-index="0"][data-dice-held="true"]').waitFor();
@@ -122,7 +131,9 @@ try {
     await p.locator('.dice-settings summary').click();
   }
   for(let turn=1;turn<2*6*13;turn++) {
-    if (turn % 26 === 0) await host.locator('[data-podium-action="continue"]').click();
+    if (turn % 26 === 0) {
+      await Promise.all([a,b].map(page=>action(page,'ready').click()));
+    }
     const p = turn%2 ? b : a;
     await active(p).waitFor();
     await rollButton(p).click();

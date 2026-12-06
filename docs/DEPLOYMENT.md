@@ -106,3 +106,10 @@ Use the external-browser link (site URL followed by `?openExternalBrowser=1#solo
 ## Game profiles
 
 Physical profiles use the generated Firebase database rules. Publish the matching rules from this release to enable game hosts to edit the roster and each private player to edit their own picture. Online and Solo profiles require Render to deploy the matching server. The online session advertises support after deployment, enabling **Player profiles** in the player Scores menu and the admin view. Existing rooms are supported. The editor crops and resizes uploads to a 96-pixel square JPEG and saves it with the room.
+### Round readiness and invitation storage (0.10.0)
+
+Publish the generated Realtime Database rules from `firebase/database.rules.json` in the project's **Realtime Database → Rules** editor. Deploy the matching Render server and check its version at `/health`. The Pages release needs both `lobby.js` and `js/dice-sets.mjs`. They are in the publish manifest.
+
+After the first game start, each human uses their private playground to tap **Ready** between rounds. A robot counts as ready immediately. Skipping the five-second podium opens the playground for that viewer. The final round keeps its results available.
+
+Admins can copy or share a current player invitation across devices. An old invitation created before secure server storage was introduced may need one explicit replacement. Replacing it revokes the previous invitation. Keep invitation URLs out of reports, screenshots and source control.

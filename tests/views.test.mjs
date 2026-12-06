@@ -53,7 +53,7 @@ test('MAIN escapes user-entered text and excludes private tokens and controls', 
   });
   assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/);
   assert.match(html, /&lt;svg onload=alert\(1\)&gt;/);
-  assert.doesNotMatch(html, /<(img|svg)\b|route-secret|player-secret|stored-token|share-admin|share-player|data-action="score"/);
+  assert.doesNotMatch(html, /<img\b|<[^>]+\son(?:load|error)\s*=|route-secret|player-secret|stored-token|share-admin|share-player|data-action="score"/i);
 });
 
 test('summary, public player detail and private scores show the same bonus-adjusted totals', () => {
@@ -102,7 +102,7 @@ test('a six-round card shows dice examples and leaves unused rows empty', () => 
   });
   assert.match(html, /<th scope="col"[^>]*>R6<\/th>/);
   assert.doesNotMatch(html, /<th scope="col"[^>]*>R7<\/th>/);
-  assert.match(html, /<td class="locked" title="Confirmed score">0<\/td>/);
+  assert.match(html, /<td class="locked" title="Confirmed score"><span class="locked-mark">0<\/span><\/td>/);
   assert.match(html, /<td class="empty">–<\/td>/u);
   assert.equal([...html.matchAll(/aria-label="Example dice /g)].length, 13);
 });
@@ -194,7 +194,7 @@ test('column scorecards show repeated categories, crossed boxes, round bonuses a
   const data = {game:columnGame,players:[player,sam]};
   const detail = render({data,tab:alex.id});
   const firstRow = detail.match(/<span class="category">Ones<\/span>.*?<\/tr>/)[0];
-  assert.match(firstRow,/title="Confirmed score">3<\/td><td class="locked" title="Confirmed score">1<\/td>/);
+  assert.match(firstRow,/title="Confirmed score"><span class="locked-mark">3<\/span><\/td><td class="locked" title="Confirmed score"><span class="locked-mark">1<\/span><\/td>/);
   assert.match(firstRow,/<td>4<\/td><\/tr>/);
   assert.match(detail,/aria-label="Crossed"[^>]*>×/);
   assert.match(detail,/Round 2[^<]*1\/13/);

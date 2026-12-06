@@ -37,6 +37,23 @@ window.addEventListener('storage', event => {
 
 function draw() {
   if (!current || current.gated || composing || current.route.mode === 'online') return;
+  const state = current;
+  clearTimeout(state.podiumTimer);
+  const game = state.data?.game;
+  const transition = game?.readyGate && game.status === 'playing' && game.round < game.max_rounds &&
+    game.activeSlot === null && state.connection === 'Live';
+  if (transition && state.route.kind === 'play' && game.readySlots.includes(state.data.player.id) && state.reopenedPodium !== game.round)
+    state.dismissedPodium = game.round;
+  if (transition && state.dismissedPodium !== game.round && state.reopenedPodium !== game.round) {
+    if (state.podiumRound !== game.round) {
+      state.podiumRound = game.round;
+      state.podiumDeadline = (game.completedAt ? game.completedAt - (state.provider.clockOffset || 0) : Date.now()) + 5000;
+    }
+    const remaining = state.podiumDeadline - Date.now();
+    state.countdownSeconds = Math.min(5,Math.ceil(remaining / 1000));
+    if (remaining <= 0) state.dismissedPodium = game.round;
+    else state.podiumTimer = setTimeout(() => { if (isCurrent(state)) draw(); },Math.min(remaining,1000));
+  } else state.countdownSeconds = undefined;
   const html = render(current);
   if (html === lastHTML) return;
   const focused = document.activeElement;
@@ -86,9 +103,10 @@ function draw() {
     }
   } else if (wasShowingPodium) {
     const previous = [...app.querySelectorAll(controls)].find(el => identity(el) === current.podiumReturnFocus && !el.disabled);
-    const target = previous || app.querySelector('[data-podium-action="reopen"]') || app.querySelector('h1');
+    const target = app.querySelector('[data-ready-area] button:enabled') || previous || app.querySelector('[data-podium-action="reopen"]') || app.querySelector('h1');
     if (target?.matches('h1')) target.tabIndex = -1;
     target?.focus({preventScroll:true});
+    app.querySelector('[data-ready-area]')?.scrollIntoView({block:'center'});
     current.podiumReturnFocus = null;
   }
 }
@@ -155,6 +173,7 @@ function openRoute() {
   const gated = protectedRoute && account.status !== 'allowed';
   const uid = protectedRoute && !gated ? account.user.uid : null;
   if (current?.hash === location.hash && !gated && !current.gated && current.uid === uid) return;
+  clearTimeout(current?.podiumTimer);
   current?.provider?.close();
   current = undefined;
   composing = false;
@@ -206,9 +225,8 @@ function openRoute() {
 }
 
 function updateLinks(state) {
-  const { id } = state.route;
   state.links = Object.fromEntries(state.data.players.map(p =>
-    [p.id, Boolean(library.playerLink(id, p.id))]));
+    [p.id, Boolean(state.data.inviteSlots?.includes(p.id))]));
 }
 
 function acceptData(state, data) {
@@ -305,7 +323,7 @@ async function refresh(state, force = false) {
   }
 }
 
-const allowedForms = { home: ['create'], admin: ['add', 'advance', 'rotate', 'profile'], play: ['score', 'profile'] };
+const allowedForms = { home: ['create'], admin: ['add', 'advance', 'enable-ready', 'rotate', 'profile'], play: ['score', 'profile', 'ready'] };
 
 async function change(action, playerId, profileForm) {
   const state = current;
@@ -332,6 +350,8 @@ async function change(action, playerId, profileForm) {
         if (!isCurrent(state) || state.denied) return;
         break;
       }
+      case 'enable-ready':
+      case 'ready':
       case 'advance':
         body = { id, round: state.data.game.round, status: state.data.game.status };
         break;
@@ -368,9 +388,6 @@ async function change(action, playerId, profileForm) {
       location.hash = '#admin/' + result.id;
       return;
     }
-    if (action === 'add' || action === 'rotate') {
-      library.playerLink(id, action === 'add' ? result.id : body.player, result.secret);
-    }
     if (action === 'add') {
       if (form.playerName.trim() === body.name) form.playerName = '';
       state.notice = 'Player added. Share their private link.';
@@ -382,7 +399,6 @@ async function change(action, playerId, profileForm) {
     }
   } catch (error) {
     const uncertain = !error.status || error.status >= 500;
-    if (isCurrent(state) && action === 'rotate' && uncertain) library.playerLink(id, body.player, '');
     if (!isCurrent(state)) return;
     if (action === 'rotate') updateLinks(state);
     if (action === 'score') {
@@ -425,27 +441,20 @@ async function share(action, playerId, copyOnly = false) {
     } else if (route.kind === 'admin' && action === 'share-admin') {
       path = '#admin/' + route.id;
     } else if (route.kind === 'admin' && action === 'share-player') {
-      const token = library.playerLink(route.id, playerId);
-      if (!token) {
-        updateLinks(state);
-        state.notice = 'This browser has no saved link for this player. Replace the link to share it.';
-        draw();
-        return;
-      }
       try {
-        await state.provider.verifyPlayer(playerId, token);
+        const token = await state.provider.currentInvite(playerId);
+        if (!stillSharing() || state.busy) return;
+        path = '#play/' + token;
       } catch (error) {
-        if (!stillSharing() || library.playerLink(route.id, playerId) !== token) return;
-        if ([401, 403, 404].includes(error.status)) {
-          library.playerLink(route.id, playerId, '');
-          updateLinks(state);
-          state.notice = 'This player link has been replaced. Generate a new link to share.';
-        } else state.notice = 'Could not check this private link. Reconnect and share it again.';
+        if (!stillSharing()) return;
+        state.notice = error.message;
+        if (error.status === 409) {
+          state.links[playerId] = false;
+          state.copyLink = null;
+        }
         draw();
         return;
       }
-      if (!stillSharing() || state.busy || library.playerLink(route.id, playerId) !== token) return;
-      path = '#play/' + token;
     } else return;
     return location.origin + location.pathname + path;
   }
@@ -511,6 +520,7 @@ app.addEventListener('click', event => {
   if (podiumAction) {
     if (podiumAction === 'continue' && (current.route.kind !== 'admin' || current.busy || current.connection !== 'Live')) return;
     current.dismissedPodium = podiumAction === 'reopen' ? null : current.data.game.round;
+    current.reopenedPodium = podiumAction === 'reopen' ? current.data.game.round : null;
     if (podiumAction === 'continue') change('advance');
     else draw();
     return;
@@ -545,7 +555,7 @@ app.addEventListener('click', event => {
   if (action === 'retry' && !current.busy) refresh(current, true);
   if (action === 'tab') { current.tab = id; draw(); }
   if (action === 'scope') { current.scope = id; draw(); }
-  if (action === 'rotate') change(action, id);
+  if (['rotate','ready','enable-ready'].includes(action)) change(action,id);
 
 });
 

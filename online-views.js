@@ -1,4 +1,5 @@
 import {avatarMarkup} from './profile.js';
+import {soloSeats,tableSeats} from './lobby.js';
 import { CATEGORIES, choiceCells, escape as e, gameLengthField, scoreChoiceHint, linkActions, masthead, modeMenu, optionLabel, personalReview, scorecard, standings } from './views.js';
 import {resultActions, soloScorecard} from './views.js';
 import { scoreOptions, scoresForRound, gameTotals } from './js/dice-scoring.mjs';
@@ -94,7 +95,7 @@ function create(s) {
   if (s.route.solo || s.route.inviteSolo) {
     const invite = s.route.inviteSolo;
     return masthead(invite ? 'Create a solo invitation' : 'Play alone') + (s.notice ? feedback(s) : '') +
-      '<section class="panel"><h2>Set up your table</h2><form data-online-form="create-solo"><div class="form-grid">' +
+      '<section class="panel lobby"><div data-seat-preview>' + soloSeats(form) + '</div><form data-online-form="create-solo"><div class="form-grid">' +
       inputName('gameName','Game name',form.gameName || 'Solo Yahtzee') +
       inputName('playerName',invite ? 'Player name' : 'Your name',form.playerName) +
       select('robotCount','Robot opponents',{1:'1 robot',2:'2 robots',3:'3 robots'},form.robotCount ?? 1) +
@@ -102,9 +103,9 @@ function create(s) {
       '</div>' + submit(invite ? 'Create private game' : 'Start solo game',s.busy || s.pending) + '</form></section>' +
       (invite ? '<a href="#online">Back to online games</a>' : '<button type="button" data-auth="logout">Sign out</button>');
   }
-  return masthead('Yahtzee Live') + (s.notice ? feedback(s) : '') + '<section class="panel"><h2>Create a game</h2>' + modeMenu(true,true) +
+  return masthead('Yahtzee Live') + (s.notice ? feedback(s) : '') + '<section class="panel lobby">' + tableSeats([],'Create a game') + modeMenu(true,true) +
     '<form data-online-form="create"><div class="form-grid">' + inputName('gameName','Game name',form.gameName) +
-    gameLengthField(form.rounds) + '</div>' + timerFields(form) +
+    gameLengthField(form.rounds) + '</div><details class="lobby-options"><summary>Turn settings</summary>' + timerFields(form) + '</details>' +
     submit('Create online game',s.busy || s.pending) + '</form></section><a class="button" href="#online/solo-invite">Create a solo invitation</a>';
 }
 function management(s) {
@@ -116,10 +117,11 @@ function management(s) {
       '</strong>' + avatarMarkup(player) + (!player?.name ? '<span class="note"> · Needs a name</span>' : '') + '</div><div class="controls">' +
       (setup && i > 0 ? button('Move up','up',{id,disabled:blocked}) : '') +
       (setup && i < order.length-1 ? button('Move down','down',{id,disabled:blocked}) : '') +
-      (s.links[id] ? linkActions(button,'player',{id,disabled:blocked}) : '') +
+      (s.links[id] ? linkActions(button,'player',{id,disabled:blocked}) :
+        !player?.robot && (!game.solo || game.soloInvitation) ? '<small>Replace this link once to share it again.</small>' : '') +
       (player?.robot || (game.solo && !game.soloInvitation) ? '' : button('Replace link','rotate',{id,disabled:blocked})) + '</div></li>';
   }).join('');
-  return '<section class="panel"><h2>' + (setup ? 'Players and turn order' : 'Player links') + '</h2>' +
+  return '<section class="panel' + (setup ? ' lobby' : '') + '">' + (setup ? tableSeats(order.map(id=>slotOf(game,id)), 'Players and turn order') : '<h2>Player links</h2>') +
     '<ul class="game-list">' + rows + '</ul>' + (setup ? '<form data-online-form="add" class="add-form">' +
       inputName('playerName','Player name (optional)',s.form.playerName,false) + submit('Add player',blocked || game.players.length >= 20) + '</form>' : '') +
     '<p class="note">Share player invitations privately. Admin and MAIN links require an approved Google account. Replacing a player invitation revokes the old link.</p>' +
@@ -140,7 +142,7 @@ function compactScores(game) {
     '</strong><small>' + progress(p) + '</small></li>').join('') + '</ul>';
 }
 export function confirmationDice(event, events, now) {
-  const until = event.at + 2000;
+  const until = event.at + 1500;
   if (!Number.isFinite(until) || now >= until || event.at > now + 1500) return null;
   const previousRoll = !event.dice && [...events].reverse().find(item => item.type === 'roll' &&
     item.turnId === event.turnId && item.seq < event.seq);
@@ -251,6 +253,19 @@ export function onlineRoundPodium({game, role, slot, route, replayRound}) {
   )};
 }
 
+function readyPanel(s) {
+  const game = s.game;
+  if (game.status !== 'intermission' || !(game.readyRounds || s.readySupported)) return '';
+  const isReady = player => Boolean(player.robot || game.readySeats?.[player.id]);
+  const roster = game.players.map(player => '<li>' + avatarMarkup(player) + e(display(player)) +
+    '<strong>' + (isReady(player) ? 'Ready' : 'Waiting') + '</strong></li>').join('');
+  const own = game.players.find(player => player.id === s.slot);
+  const ready = own && s.role === 'player' && !own.robot && !isReady(own);
+  return '<section class="panel ready-panel"><h2>Ready for round ' + (game.round + 1) + '?</h2>' +
+    '<p>Play starts when everyone is ready.</p><ul class="game-list">' + roster + '</ul>' +
+    (ready ? button('Ready','ready',{primary:true,disabled:!s.online || s.busy || s.pending}) : '') + '</section>';
+}
+
 export function renderOnline(s) {
   if (s.unavailable || s.denied) return masthead('Online game','Online dice') + feedback(s) +
     '<section class="panel"><h2>' + (s.denied ? 'This link is unavailable' : 'Online play is unavailable on this site') +
@@ -269,7 +284,7 @@ export function renderOnline(s) {
   const previous = completedRound(game);
   const summary = previous ?
     '<div class="controls">' + button('Round ' + previous + ' results','round-results') + '</div>' : '';
-  return head + summary + (game.status === 'playing' && game.turn ? table(s) : '') +
+  return head + readyPanel(s) + summary + (game.status === 'playing' && game.turn ? table(s) : '') +
     (game.status === 'finished' && s.hadTable ? '<div data-online-table></div>' : '') +
     (play && game.status === 'playing' ? '' : lastConfirmation(game) + recentScores(game)) + (admin ? management(s) : '') +
     (!admin && !play ? '<div class="controls online-share">' + linkActions(button,'main') + '</div>' : '') + history(s) +

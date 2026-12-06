@@ -1,4 +1,5 @@
 import {escape} from './js/html.js';
+import {diceSets,diceSetFor,isDiceSet} from './js/dice-sets.mjs';
 
 const maxAvatarLength = 16384;
 const jpegPrefix = 'data:image/jpeg;base64,';
@@ -10,7 +11,16 @@ export function avatarMarkup(player) {
   return '<img class="player-avatar" alt="" width="32" height="32" src="' + value + '">';
 }
 
-export function profileEditor(players) {
+export function diceSetIcon(player) {
+  const theme = diceSetFor(player?.diceSet);
+  return '<svg class="dice-set-icon" role="img" aria-label="' + theme.name + ' dice" viewBox="0 0 64 64" width="20" height="20">' +
+    '<title>' + theme.name + ' dice</title><rect width="64" height="64" rx="10" fill="' + theme.body + '"/>' +
+    (theme.motif ? '<path d="' + theme.motif + '" fill="' + theme.accent + '"/>' : '') +
+    '<g fill="' + theme.pip + '"><circle cx="16" cy="16" r="6"/><circle cx="48" cy="16" r="6"/>' +
+    '<circle cx="32" cy="32" r="6"/><circle cx="16" cy="48" r="6"/><circle cx="48" cy="48" r="6"/></g></svg>';
+}
+
+export function profileEditor(players,{diceSetsEnabled=true}={}) {
   if (!players.length) return '';
   const forms = players.map(player => {
     const picture = avatarMarkup(player);
@@ -18,6 +28,9 @@ export function profileEditor(players) {
     return '<form data-profile-slot="' + escape(player.id) + '">' +
       '<strong>' + picture + escape(name) + (player.robot ? ' · Robot' : '') + '</strong>' +
       '<label>Display name<input name="profileName" maxlength="60" value="' + escape(player.name) + '"></label>' +
+      (diceSetsEnabled ? '<label>Dice set<select name="diceSet">' + Object.entries(diceSets).map(([id,theme]) =>
+        '<option value="' + id + '"' + (diceSetFor(player.diceSet) === theme ? ' selected' : '') + '>' +
+        theme.name + '</option>').join('') + '</select></label>' : '') +
       '<label>Picture<input name="profilePicture" type="file" accept="image/jpeg,image/png,image/webp"></label>' +
       (picture ? '<label class="remove-picture"><input name="removePicture" type="checkbox"> Remove picture</label>' : '') +
       '<button type="submit" class="primary">Save profile</button></form>';
@@ -59,10 +72,14 @@ export async function profileChanges(form,player) {
     if (!name || name.length > 60) throw new Error('Enter a name of 1–60 characters.');
     changes.name = name;
   }
+  if (fields.diceSet && fields.diceSet.value !== (player.diceSet || 'ivory')) {
+    if (!isDiceSet(fields.diceSet.value)) throw new Error('Choose a dice set.');
+    changes.diceSet = fields.diceSet.value;
+  }
   const file = fields.profilePicture.files[0];
   if (file && fields.removePicture?.checked) throw new Error('Choose a new picture or remove the current one.');
   if (file) changes.avatar = await readAvatar(file);
   else if (fields.removePicture?.checked) changes.avatar = null;
-  if (Object.keys(changes).length === 1) throw new Error('Change the name or picture first.');
+  if (Object.keys(changes).length === 1) throw new Error('Change the name, picture or dice set first.');
   return changes;
 }

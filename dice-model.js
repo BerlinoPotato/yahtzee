@@ -2,6 +2,24 @@
 export const FACE_NORMALS = [null, [0, 1, 0], [0, 0, 1], [1, 0, 0], [-1, 0, 0], [0, 0, -1], [0, -1, 0]];
 export const FACE_PIPS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
 
+export function scoringDice(dice, score) {
+  if (!score.value) return dice.map(() => false);
+  if (score.category < 6) return dice.map(face => face === score.category + 1);
+  if (score.category === 9 && new Set(dice).size > 1) {
+    for (let first = 1; first <= 3; first++) {
+      const run = [first,first + 1,first + 2,first + 3];
+      if (run.every(face => dice.includes(face))) {
+        return dice.map((face,index) => run.includes(face) && dice.indexOf(face) === index);
+      }
+    }
+  }
+  return dice.map(() => true);
+}
+
+export function scoreRecapEnabled() {
+  try { return globalThis.localStorage?.getItem('yahtzee.scoreRecap') !== 'off'; } catch { return true; }
+}
+
 export function faceUp(face, yaw = 0) {
   const halfTurn = Math.SQRT1_2;
   const tilts = [null, [0, 0, 0, 1], [-halfTurn, 0, 0, halfTurn], [0, 0, halfTurn, halfTurn],

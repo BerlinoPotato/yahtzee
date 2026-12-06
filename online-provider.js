@@ -4,7 +4,7 @@ import { getAdminUser, soloAccess } from './admin-auth.js';
 import { ONLINE_ENDPOINT } from './config.js';
 import { ref, get, onValue, updateCurrentUser } from './firebase-sdk.js';
 
-// Raw invite seeds are available for sharing only in this host page's lifetime.
+// Older servers can share a newly issued invitation only during this page's lifetime.
 const invites = new Map();
 const inviteKey = (id, slot) => id + '/' + slot;
 
@@ -85,16 +85,31 @@ export class OnlineService {
     });
   }
 
-  hasInvite(slot) { return invites.has(inviteKey(this.route.id,slot)); }
+  hasInvite(slot) { return this.savedSlots?.has(String(slot)) || invites.has(inviteKey(this.route.id,slot)); }
+
+  updateInviteAvailability(players) {
+    this.savedSlots = new Set(players.filter(p => p.inviteSaved === true).map(p => String(p.id)));
+  }
 
   async verifyInvite(slot) {
-    const key = inviteKey(this.route.id,slot), seed = invites.get(key);
+    if (this.route.kind !== 'admin') throw problem('Administrator access is required.',403);
+    const admin = await this.login();
+    const key = inviteKey(this.route.id,slot);
+    const saved = this.savedSlots?.has(String(slot));
+    let seed;
+    if (saved) {
+      const result = await this.post('invite',{gameId:this.route.id,slot:String(slot)},admin);
+      seed = result.seed;
+    } else {
+      await this.post('session',{gameId:this.route.id,accessScope:'admin'},admin);
+      seed = invites.get(key);
+    }
     if (!seed) throw problem('Replace the link to share a new invitation.',404);
     const client = createFirebaseClient();
     try {
       const player = await authenticateSeed(client.auth,seed);
       const result = await this.post('session',{gameId:this.route.id},player);
-      if (result.role !== 'player' || String(result.slot) !== String(slot) || invites.get(key) !== seed) {
+      if (result.role !== 'player' || String(result.slot) !== String(slot) || (!saved && invites.get(key) !== seed)) {
         throw problem('This invitation has been replaced.',403);
       }
       return seed;
@@ -114,6 +129,7 @@ export class OnlineService {
     if (action === 'add' || action === 'rotate' || (action === 'create-solo' && this.route.inviteSolo)) {
       const player = createFirebaseClient();
       command.seed = newSecret();
+      body.inviteSeed = command.seed;
       try { body.playerUid = (await authenticateSeed(player.auth,command.seed,true)).uid; }
       catch (error) { throw firebaseError(error); }
       finally { await player.close(); }
@@ -128,7 +144,9 @@ export class OnlineService {
     if (!this.closed && command.seed) {
       const slot = action === 'rotate' ? command.body.slot : result.slot ??
         Object.values(result.public.players).find(p => !command.previousSlots.includes(String(p.id)))?.id;
-      if (slot != null) invites.set(inviteKey(gameId,slot),command.seed);
+      if (slot != null && !Object.values(result.public.players).find(p => String(p.id) === String(slot))?.inviteSaved) {
+        invites.set(inviteKey(gameId,slot),command.seed);
+      }
     }
     return result;
   }

@@ -1,9 +1,11 @@
+import {soloSeats} from './lobby.js';
 import {roundPodium} from './podium.js';
 import {profileEditor,profileChanges} from './profile.js';
 import {deliverResult} from './result-export.js';
 import {getOneTapScoring, deliverLink} from './client-state.js';
 import { OnlineService } from './online-provider.js';
-import { revealScorecardColumn, scorecardColumn } from './views.js';
+import { CATEGORIES, revealScorecardColumn, scorecardColumn } from './views.js';
+import {scoreRecapEnabled} from './dice-model.js';
 import { normalizeOnline, completedRound, onlineRoundPodium, onlineControls, clockDisplay, confirmationDice, recheckAccess, renderOnline, rollWindow } from './online-views.js';
 
 const uncertainty = error => !error.status || error.status >= 500;
@@ -86,10 +88,13 @@ export function mountOnline(root, route, endpoint) {
     if (!turn && !lastDice) return null;
     const controls = onlineControls(game,s,s.now);
     if (turn) {
-      lastDice = {dice:turn.dice, held:turn.held, turnId:turn.id, rollId:turn.rolls ? turn.id + '/' + turn.rolls : '',
+      lastDice = {dice:turn.dice, diceSet:game.players.find(p=>p.id === turn.slot)?.diceSet, held:turn.held, turnId:turn.id, rollId:turn.rolls ? turn.id + '/' + turn.rolls : '',
         ...rollWindow(game,s.offset),rollsRemaining:3-turn.rolls};
     }
-    return {...lastDice,version:game.version,canRoll:controls.roll,canHold:controls.hold,cues,silent:silentSnapshot,
+    const player = turn && game.players.find(p => p.id === turn.slot);
+    const waitingPlayer = player && !turn.rolls && game.status === 'playing'
+      ? {name:player.name || 'Player ' + (Number(player.id)+1),avatar:player.avatar,own:controls.active} : null;
+    return {...lastDice,waitingPlayer,version:game.version,canRoll:controls.roll,canHold:controls.hold,cues,silent:silentSnapshot,
       timerId:turn?.deadlineAt ? turn.id + ':' + turn.deadlineAt : '',
       secondsLeft:turn?.deadlineAt ? Math.max(0,Math.ceil((turn.deadlineAt-s.now)/1000)) : null};
   }
@@ -101,9 +106,9 @@ export function mountOnline(root, route, endpoint) {
       try {
         renderer.render(state);
         silentSnapshot = false;
-        if (confirmation && !s.game.turn?.rolls && shownConfirmation !== confirmation && confirmation.until > serverNow()) {
-          renderer.showConfirmedDice(confirmation.faces,Math.min(2000,confirmation.until-serverNow()));
-          shownConfirmation = confirmation;
+        if (confirmation && shownConfirmation !== confirmation && confirmation.until > serverNow()) {
+          if (renderer.showConfirmedDice(confirmation.faces,confirmation.until-serverNow(),confirmation.score) !== false)
+            shownConfirmation = confirmation;
         }
         return;
       }
@@ -121,9 +126,9 @@ export function mountOnline(root, route, endpoint) {
       return '<button type="button" data-online="hold" data-id="' + index + '" aria-pressed="' + held + '" aria-label="' +
         label + '"' + (state.canHold ? '' : ' disabled') + '>' + (moving ? '…' : Number(value)) + '</button>';
     }).join('');
-    const feedback = confirmation && confirmation.until > serverNow()
+    const feedback = scoreRecapEnabled() && confirmation && confirmation.until > serverNow()
       ? '<span class="fallback-confirmed-dice" aria-label="Confirmed dice: ' + confirmation.faces.join(', ') + '">' +
-        'Scored roll: ' + confirmation.faces.join(', ') + '</span>' : '';
+        confirmation.score.label + ' · ' + Number(confirmation.score.value) + ' · ' + confirmation.faces.join(', ') + '</span>' : '';
     const markup = '<div class="online-fallback">' + feedback + '<div>' + dice + '</div><button type="button" data-online="roll" class="primary"' +
       (state.canRoll ? '' : ' disabled') + '>Roll dice</button><span>' + state.rollsRemaining +
       (state.rollsRemaining === 1 ? ' roll left' : ' rolls left') + '</span></div>';
@@ -170,11 +175,12 @@ export function mountOnline(root, route, endpoint) {
   }
 
   let podiumDialog;
-  let dismissedPodium;
+  let dismissedPodium, podiumCountdown;
   function syncPodium() {
     const summary = onlineRoundPodium(s);
     const key = summary && 'yahtzee.podium.' + route.id + '.' + summary.round;
     if (podiumDialog && podiumDialog.dataset.key !== key) {
+      clearInterval(podiumCountdown);
       podiumDialog.remove();
       podiumDialog = null;
     }
@@ -189,6 +195,7 @@ export function mountOnline(root, route, endpoint) {
       const dialog = podiumDialog = template.content.firstElementChild;
       dialog.dataset.key = key;
       const dismiss = () => {
+        clearInterval(podiumCountdown);
         dismissedPodium = key;
         try { sessionStorage.setItem(key,'1'); } catch { /* Optional storage. */ }
         dialog.close();
@@ -204,6 +211,21 @@ export function mountOnline(root, route, endpoint) {
       });
       document.body.append(dialog);
       dialog.showModal();
+      if (s.game.status === 'intermission' && (s.game.readyRounds || s.readySupported)) {
+        dialog.querySelector('[data-podium-action="continue"]')?.remove();
+        const skip = dialog.querySelector('[data-podium-action="dismiss"]');
+        skip.textContent = 'Go to playground now';
+        const countdown = document.createElement('p');
+        dialog.querySelector('footer').before(countdown);
+        const until = Date.now() + 5000;
+        const update = () => {
+          const seconds = Math.ceil((until-Date.now())/1000);
+          if (seconds <= 0) { dismiss(); return; }
+          countdown.textContent = 'Playground opens in ' + seconds + (seconds === 1 ? ' second' : ' seconds');
+        };
+        update();
+        podiumCountdown = setInterval(update,200);
+      }
     }
     const advance = podiumDialog.querySelector('[data-podium-action="continue"]');
     if (advance) advance.disabled = !s.online || s.busy || Boolean(s.pending);
@@ -290,6 +312,7 @@ export function mountOnline(root, route, endpoint) {
     if (!old || old.settings.timeoutPolicy !== game.settings.timeoutPolicy) s.form.timeoutPolicy = game.settings.timeoutPolicy;
     const own = game.players.find(p=>p.id === s.slot);
     if (own && (s.form.displayName == null || s.form.displayName === old?.players.find(p=>p.id === s.slot)?.name)) s.form.displayName = own.name;
+    service.updateInviteAvailability(game.players);
     s.links = Object.fromEntries(game.players.map(p=>[p.id,service.hasInvite(p.id)]));
     const incoming = game.events.filter(event=>event.seq > capturedSeq);
     const verify = !silent && route.kind === 'play' && old && game.version > old.version &&
@@ -298,19 +321,26 @@ export function mountOnline(root, route, endpoint) {
       silentSnapshot = true; cues = []; pulseRoll = null; clearConfirmation();
     }
     else if (incoming.length) {
-      const confirmed = incoming.findLast(event => event.type === 'score-confirmed');
-      if (confirmed) {
+      const move = incoming.findLast(event => ['score-selected','score-confirmed','hold','roll'].includes(event.type));
+      if (move) {
         clearConfirmation();
-        confirmation = confirmationDice(confirmed,game.events,serverNow());
-        if (confirmation) {
-          confirmationTimer = setTimeout(clearConfirmation,Math.min(2000,confirmation.until-serverNow()));
+        const score = move.score || move.selection;
+        if (score && Number.isInteger(score.category) && CATEGORIES[score.category]) {
+          confirmation = confirmationDice(move,game.events,serverNow());
+          if (confirmation) {
+            confirmation.score = {...score,diceSet:game.players.find(p=>p.id === String(move.slot))?.diceSet || 'ivory',
+              label:CATEGORIES[score.category].label,selected:move.type === 'score-selected'};
+            confirmationTimer = setTimeout(clearConfirmation,confirmation.until-serverNow());
+          }
         }
       }
       const roll = [...incoming].reverse().find(event=>event.type === 'roll' && event.turnId === game.turn?.id);
       if (roll) pulseRoll = roll.turnId+'/'+roll.rolls;
       cues = incoming.filter(event=>serverNow()-event.at < 4000).flatMap(event => {
         const type = event.type === 'turn-started' ? String(event.slot) === s.slot ? 'your-turn' : 'turn' :
-          event.type === 'score-confirmed' ? 'score' : event.type === 'game-completed' ? 'winner' : null;
+          event.type === 'bonus-awarded' && event.bonusType === 'upper' ? 'upper-bonus' :
+          event.type === 'score-confirmed' ? (event.score?.category === 11 && event.score?.value === 50 || event.score?.extra ? 'yahtzee-scored' : 'score') :
+          event.type === 'game-completed' ? 'winner' : null;
         return type ? [{id:event.id,type,at:event.at-s.offset}] : [];
       });
     }
@@ -345,7 +375,8 @@ export function mountOnline(root, route, endpoint) {
     try {
       const session = await service.session();
       if (!current() || epoch !== authEpoch) return;
-      s.profiles = session.profiles === true;
+      s.profiles = session.profiles === true; s.readySupported = session.readySupported === true;
+      s.diceSetsEnabled = session.diceSetsSupported === true;
       s.role = session.role; s.slot = session.slot == null ? null : String(session.slot);
       s.online = true; s.connection = 'Live'; if (!s.pending) s.notice = '';
       accept(session.public,true);
@@ -428,7 +459,7 @@ export function mountOnline(root, route, endpoint) {
     if (s.busy || s.pending || !service || (route.kind !== 'home' && (!s.online || s.denied || refreshing))) return;
     s.busy = true; s.copyLink = null; s.notice = ''; draw();
     try {
-      const command = await service.prepare(action,params,s.game);
+      const command = await service.prepare(action,action === 'next-round' ? params : {...params,readyRounds:true},s.game);
       if (!current()) return;
       s.busy = false;
       return await send(command);
@@ -460,7 +491,7 @@ export function mountOnline(root, route, endpoint) {
     dialog.className = 'profiles-dialog';
     dialog.setAttribute('aria-label','Player profiles');
     dialog.innerHTML = '<div class="panel-head"><h2>Player profiles</h2><button type="button" data-close>Close</button></div>' +
-      profileEditor(players) + '<p role="status" class="profile-status"></p>';
+      profileEditor(players,{diceSetsEnabled:s.diceSetsEnabled}) + '<p role="status" class="profile-status"></p>';
     dialog.querySelector('details').open = true;
     document.body.append(dialog);
     const status = dialog.querySelector('[role="status"]');
@@ -525,6 +556,10 @@ export function mountOnline(root, route, endpoint) {
     if (event.type === 'change' && field.matches('[data-one-tap-scoring]')) draw();
     if (field.form?.dataset.onlineForm && field.name) {
       s.form[field.name] = field.value;
+      if (field.form.dataset.onlineForm === 'create-solo' && ['playerName','robotCount'].includes(field.name)) {
+        const preview = root.querySelector('[data-seat-preview]');
+        if (preview) preview.innerHTML = soloSeats(s.form);
+      }
       if (field.name === 'timeoutPolicy') draw();
     }
   }
@@ -544,6 +579,7 @@ export function mountOnline(root, route, endpoint) {
       }
       return;
     }
+    if (action === 'ready' && s.role === 'player') { act('ready',{round:s.game.round}); return; }
     if (action === 'round-results') { s.replayRound = completedRound(s.game); dismissedPodium = null; syncPodium(); return; }
     if (action === 'profiles') { openProfiles(); return; }
     if (action === 'tab') { s.tab = id; draw(); return; }
@@ -578,7 +614,7 @@ export function mountOnline(root, route, endpoint) {
   refresh();
   const timer = setInterval(tick,250);
   return () => {
-    closed = true; podiumDialog?.remove(); profileDialog?.close(); clearInterval(timer); clearTimeout(retryHandle); clearConfirmation(); events.abort(); renderer?.destroy(); service?.close();
+    closed = true; clearInterval(podiumCountdown); podiumDialog?.remove(); profileDialog?.close(); clearInterval(timer); clearTimeout(retryHandle); clearConfirmation(); events.abort(); renderer?.destroy(); service?.close();
     root.classList.remove('online-screen');
   };
 }

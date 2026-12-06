@@ -70,7 +70,7 @@ export async function verifyPrivateLinks(admin, id, slot, revokedPlayer, host) {
 
   await admin.reload();
   await rotate.waitFor();
-  assert.equal(await admin.locator('[data-action="share-player"]').count(), 0, 'reloading forgets all issued player capabilities');
+  assert.equal(await sharePlayer.count(), 0, 'an externally replaced invitation with no stored current seed requires explicit replacement');
   await rotate.click();
   await sharePlayer.waitFor();
   await admin.evaluate(() => {

@@ -1,9 +1,10 @@
 import {getOneTapScoring, scorePreferenceControl} from './client-state.js';
 import {escape} from './js/html.js';
 import {scoreOptions, scoreTotals as totals, scoresForRound, gameTotals} from './js/dice-scoring.mjs';
-import {avatarMarkup, profileEditor} from './profile.js';
+import {avatarMarkup, diceSetIcon, profileEditor} from './profile.js';
 import {physicalRoundResult} from './firebase-model.js';
 import {roundPodium} from './podium.js';
+import {tableSeats} from './lobby.js';
 
 export const CATEGORIES = [
   { label: 'Ones', dice: [1], rule: 'Sum of ones', max: 5 },
@@ -167,7 +168,7 @@ export function gameLengthField(value) {
 
 function home(model) {
   return masthead('Yahtzee Live') + feedback(model) +
-    '<section class="panel"><h2>Create a game</h2>' + modeMenu(false,model.onlineEnabled) + '<form data-action="create"><div class="form-grid">' +
+    '<section class="panel lobby">' + tableSeats([],'Create a game') + modeMenu(false,model.onlineEnabled) + '<form data-action="create"><div class="form-grid">' +
     '<label>Game name<input name="gameName" maxlength="60" required value="' + escape(model.form.gameName) + '"></label>' +
     gameLengthField(model.form.rounds) + '</div>' +
     '<button class="primary" type="submit"' + (model.busy ? ' disabled' : '') + '>Create game</button></form></section>';
@@ -201,16 +202,18 @@ function showAdmin(model, game, players) {
   }).join('');
   return masthead(game.name, 'Admin') + feedback(model) +
     '<section class="hero admin-hero"><h2>' + escape(roundLabel(game)) + '</h2>' + physicalTurn(game,players) + '<p>' + hint + '</p>' +
-    (game.status === 'finished' ? '' : '<form data-action="advance"><button type="submit" class="primary"' +
-      (!ready || model.busy ? ' disabled' : '') + '>' + next + '</button></form>') + '</section>' +
-    '<section class="panel"><h2>Players</h2>' +
-    (roster ? '<ul class="game-list">' + roster + '</ul><p class="note">Share each private link when you add a player. ' +
-      'After reloading this page, generate a new link if someone needs another copy. The previous link will stop working.</p>' :
+    (game.status === 'finished' || game.readyGate && !setup && (game.round < game.max_rounds || !ready) ? '' : '<form data-action="advance"><button type="submit" class="primary"' +
+      (!ready || model.busy ? ' disabled' : '') + '>' + next + '</button></form>') +
+    (column && model.data.readySupported && !game.readyGate && game.status !== 'finished' ? button('Enable player readiness','enable-ready',{disabled:model.busy}) : '') + '</section>' +
+    '<section class="panel' + (setup ? ' lobby' : '') + '">' + (setup ? tableSeats(players,'Players') : '<h2>Players</h2>') +
+    (roster ? '<ul class="game-list">' + roster + '</ul><p class="note">' +
+      (model.data.readySupported ? 'Copy or share the current private link. Generate a new link to replace an older or missing invitation.' :
+        'Share each private link when you add a player. After reloading, generate a new link to replace a missing invitation.') + '</p>' :
       '<p>Add players to generate their private scoring links.</p>') +
     (setup ? '<form class="add-form" data-action="add"><label>Player name <span class="note">(optional)</span>' +
       '<input name="playerName" maxlength="60" value="' + escape(model.form.playerName) + '"></label>' +
       '<button class="primary" type="submit"' + (model.busy ? ' disabled' : '') + '>Add player</button></form>' : '') +
-    profileEditor(players) + '</section><section class="panel"><h2>Game links</h2><p class="note">Admin and MAIN links require an approved Google account.</p><div class="controls">' +
+    profileEditor(players,{diceSetsEnabled:Boolean(model.data.readySupported)}) + '</section><section class="panel"><h2>Game links</h2><p class="note">Admin and MAIN links require an approved Google account.</p><div class="controls">' +
     '<a class="button" href="' + mainLink(game.id) + '">View MAIN</a>' +
     linkActions(button, 'main') + linkActions(button, 'admin') + '</div></section>' + resultActions(button);
 }
@@ -272,14 +275,14 @@ export function revealScorecardColumn(root) {
 
 export function personalReview(game,player,card) {
   const count = scoresForRound(game,player.scores).length;
-  return '<details class="personal-card" data-score-review open><summary>My scorecard · ' + count +
+  return '<details class="personal-card" data-score-review open><summary>' + diceSetIcon(player) + 'My scorecard · ' + count +
     (game.ruleset === 'column13' ? '/13 categories this round' : ' categories locked') + '</summary>'+card+'</details>';
 }
 
 function scoringCell(entry, category, round, game, draft, busy, currentCell) {
   if (entry?.round === round) {
-    if (entry.crossed) return '<td class="locked crossed"><span role="img" aria-label="Crossed" title="Crossed">×</span></td>';
-    return '<td class="locked" title="Confirmed score">' + escape(entry.value) + '</td>';
+    if (entry.crossed) return '<td class="locked crossed"><span class="locked-mark" role="img" aria-label="Crossed" title="Crossed">×</span></td>';
+    return '<td class="locked" title="Confirmed score"><span class="locked-mark">' + escape(entry.value) + '</span></td>';
   }
   if (!entry && round === game.round && currentCell) return currentCell(category) || emptyCell;
   if (!draft || entry || round !== game.round) return emptyCell;
@@ -302,7 +305,7 @@ export function soloScorecard(game, human, round, navigation, currentCell) {
     return {player, entries, total:totals(entries),
       running:gameTotals(game,player.scores.filter(score => score.round <= round)).grand};
   });
-  const headings = columns.map(({player}) => '<th scope="col">' + avatarMarkup(player) + escape(playerName(player)) +
+  const headings = columns.map(({player}) => '<th scope="col">' + diceSetIcon(player) + avatarMarkup(player) + escape(playerName(player)) +
     '<small>' + (player.id === human.id ? 'You' : 'Robot') + '</small></th>').join('');
   const rows = CATEGORIES.map((rules,category) => '<tr>' + categoryHeading(rules) +
     columns.map(({player,entries}) => scoringCell(entries.find(entry => entry.category === category),
@@ -379,7 +382,7 @@ function scorecard(game, player, model, editable = false) {
   const table = scrollTable('Round scorecard', markup, 'category-table');
   const canSubmit = !model.busy && (model.pendingScore || (model.draft.category !== '' && model.draft.value !== ''));
   const submitLabel = model.pendingScore ? 'Check saved score' : column ? 'Confirm category' : 'Confirm &amp; lock round ' + game.round;
-  const summary = model.tableOnly ? '' : '<section class="hero score-hero"><div class="hero-top"><h2>' + avatarMarkup(player) + escape(playerName(player)) + '</h2>' +
+  const summary = model.tableOnly ? '' : '<section class="hero score-hero"><div class="hero-top"><h2>' + diceSetIcon(player) + avatarMarkup(player) + escape(playerName(player)) + '</h2>' +
     '<span class="pill">' + escape(roundLabel(game)) + '</span></div>' + scoreOutput(game, total.grand) +
     '<div class="hero-meta">' + (column ? '<span>Round ' + game.round + ' · ' + completed + '/13 categories</span>' +
       (editable && game.status === 'playing' && game.ordinal ? '<span>Turn ' + game.ordinal + ' of 13</span>' : '') : '') +
@@ -414,7 +417,7 @@ function standings(game, players) {
     const state = game.status === 'setup' ? player.name ? 'Ready' : 'Needs a name' :
       game.status === 'finished' ? 'Finished' : column ? current + '/13 categories' : current ? 'Confirmed' : 'Pending';
     return '<tr><th scope="row"><span class="rank" aria-label="Rank ' + rank + '">' + rank + '</span>' +
-      avatarMarkup(player) + escape(name) + '</th><td class="total">' + total.grand + '</td><td>' + state + '</td>' +
+      diceSetIcon(player) + avatarMarkup(player) + escape(name) + '</th><td class="total">' + total.grand + '</td><td>' + state + '</td>' +
       rounds.map(round => {
         const entries = player.scores.filter(score => score.round === round);
         return entries.length ? '<td class="locked">' + (column ? totals(entries).grand : escape(entries[0].value)) + '</td>' : emptyCell;
@@ -447,7 +450,7 @@ function showMain(model, game, players) {
 }
 
 function showPlay(model, game, player) {
-  return masthead(game.name, 'Player scorecard') + feedback(model) + profileEditor([player]) +
+  return masthead(game.name, 'Player scorecard') + feedback(model) + profileEditor([player],{diceSetsEnabled:Boolean(game.readyGate)}) +
     '<details class="panel score-settings"><summary>Settings</summary>' + scorePreferenceControl() + '</details>' +
     personalReview(game,player,scorecard(game, player, model, true));
 }
@@ -470,8 +473,18 @@ export function render(model) {
   const result = route.kind === 'play' ? data.roundResult : physicalRoundResult(data.game,data.players);
   if (!result) return page;
   const reopen = '<button type="button" data-podium-action="reopen">View round ' + result.round + ' results</button>';
+  if (data.game.readyGate && !result.finished) {
+    const readySlots = data.game.readySlots;
+    const ready = route.kind === 'play' && readySlots.includes(data.player.id);
+    const waiting = '<section class="panel" data-ready-area><h2>Round ' + (result.round + 1) + ' playground</h2><p>' +
+      readySlots.length + ' of ' + data.game.seatCount + ' players ready</p>' +
+      (route.kind === 'play' ? button(ready ? 'Ready ? waiting for players' : 'Ready','ready',
+        {disabled:ready || model.busy}) : '') + '</section>';
+    return (model.dismissedPodium === result.round ? waiting : '') + page +
+      (model.dismissedPodium === result.round ? reopen : roundPodium({...result,countdownSeconds:model.countdownSeconds,playground:true}));
+  }
   return page + (model.dismissedPodium === data.game.round ? reopen :
-    roundPodium({...result,canContinue:route.kind === 'admin' && !model.busy}));
+    roundPodium({...result,finalGame:result.finished && data.game.readyGate,canContinue:route.kind === 'admin' && !model.busy}));
 }
 
 export { escape, masthead, scorecard, standings, totals };

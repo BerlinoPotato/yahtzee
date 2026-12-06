@@ -6,6 +6,7 @@
   --muted: #546b60;
   --felt: #193e33;
   --green: #21744f;
+  --score-cross: #b64e58;
   --green-hover: #185c3e;
   --mint: #e3ece5;
   --line: #d9e4db;
@@ -240,15 +241,18 @@ progress::-moz-progress-bar { background: var(--gold); }
 }
 .score-table thead tr > th:first-child { background: var(--head); }
 .score-table .current { background: var(--current); }
-.score-table .locked { background: #e2e5e9; font-weight: 700; color: #374151; }
-.score-table .locked::before {
-  content: "";
-  display: inline-block;
-  width: .72em;
-  height: .85em;
-  margin-inline-end: .25em;
-  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 15' fill='none' stroke='%23374151' stroke-width='1.7'%3E%3Cpath d='M3 6V4a3 3 0 0 1 6 0v2'/%3E%3Crect x='1' y='6' width='10' height='8' rx='1.5'/%3E%3C/svg%3E");
+.score-table .locked-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--green);
+  color: white;
+  font-weight: 750;
+  line-height: 1;
 }
+.score-table .crossed .locked-mark { background: var(--score-cross); font-size: 1.4rem; }
 .score-table .empty { color: var(--muted); }
 .score-table .section-heading { background: var(--page); font-size: .8rem; }
 .score-table .section-heading > th:first-child { background: var(--page); }
@@ -322,3 +326,26 @@ summary { display: inline-list-item; min-height: 48px; padding-block: .55rem; cu
 
 label.one-tap-setting { display:flex; align-items:center; gap:.5rem; min-height:44px; grid-column:1 / -1; }
 .one-tap-setting input[type="checkbox"] { width:1.25rem; height:1.25rem; min-height:0; margin:0; flex:none; }
+
+.score-hero h2 { font-size: clamp(1.4rem, 5vw, 2rem); }
+.score-hero .player-avatar, .solo-score-table .player-avatar { width: 3rem; height: 3rem; }
+@media (max-width: 720px) {
+  :is(.category-table, .solo-score-table) tbody :where(th, td) { padding-block: .12rem; }
+  .score-table .category, .score-table .rule { margin: 0; line-height: 1.12; }
+  .score-table .dice { display: flex; gap: 2px; margin-block: 1px; }
+  .score-table .die { width: 16px; height: 16px; border-radius: 4px; padding: 1px; }
+}
+.lobby.panel {overflow:hidden; padding:0}
+.lobby > :not(.lobby-table):not([data-seat-preview]) {margin:1rem clamp(.85rem,3vw,1.6rem)}
+.lobby-table {color:#fff7db; padding:1.15rem clamp(1rem,3vw,1.7rem); background:radial-gradient(ellipse at 40% 0,#35654e,#183d32); border-bottom:4px solid #ad895a}
+.lobby-table h2 {color:inherit; margin:0; font-size:clamp(1.25rem,3vw,1.75rem)}
+.lobby-table p {color:#e2eddf; margin:.35rem 0 0}
+.lobby-seats {display:flex; flex-wrap:wrap; gap:.55rem; padding:0; margin:.9rem 0 0; list-style:none}
+.lobby-seats li {display:inline-flex; align-items:center; gap:.45rem; max-width:100%; padding:.35rem .65rem .35rem .35rem; border:1px solid #85a18b; border-radius:2rem; background:#1c4439}
+.seat-initial,.lobby-seats .player-avatar {flex:none; display:grid; place-items:center; width:2rem; height:2rem; margin:0; background:#f6dfb5; color:#334634; font-weight:750; border-radius:50%; object-fit:cover}
+.seat-name {overflow-wrap:anywhere; font-weight:650}
+.lobby-seats.vacant li {padding:.5rem 1rem; border-style:dashed; color:#e2eddf; background:transparent}
+.lobby-options {margin:.8rem 0}
+.lobby-options summary {cursor:pointer; font-weight:650; padding:.5rem 0}
+.lobby form > button.primary {min-height:48px}
+.dice-set-icon { vertical-align:middle; margin-inline-end:.3em; border-radius:4px; outline:1px solid #76766a66; }

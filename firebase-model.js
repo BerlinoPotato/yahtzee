@@ -24,7 +24,7 @@ function playerRecord(id, raw) {
       if (record) scores.push({ ...record, round: Number(round), ordinal: Number(ordinal) });
     }
   }
-  return { id, name: raw.name, ...(raw.avatar ? {avatar: raw.avatar} : {}), scores };
+  return { id, name: raw.name, ...(raw.diceSet ? {diceSet:raw.diceSet} : {}), ...(raw.avatar ? {avatar: raw.avatar} : {}), scores };
 }
 
 export function gameData(id, raw) {
@@ -32,6 +32,13 @@ export function gameData(id, raw) {
   const players = Object.entries(raw.players || {}).filter(([, player]) => player)
     .map(([slot, player]) => playerRecord(slot, player));
   const game = {id, ...raw.meta};
+  if (raw.readyGate === true) {
+    game.readyGate = true;
+    game.readySlots = Object.keys(raw.ready?.[game.round] || {}).filter(slot => raw.ready[game.round][slot] === true);
+    game.seatCount = players.length;
+    game.lastSlot = players.at(-1)?.id;
+    game.completedAt = raw.players?.[game.lastSlot]?.cards?.[game.round]?.[13]?.confirmedAt;
+  }
   if (game.ruleset === 'column13') {
     const counts = players.map(player => player.scores.filter(score => score.round === game.round).length);
     const minimum = Math.min(13,...counts);
@@ -56,7 +63,7 @@ export function physicalRoundResult(game, players) {
     players:players.map(({name,avatar,scores}, index) => {
       const total = gameTotals(game,scores).grand;
       const previous = gameTotals(game,scores.filter(score => score.round < game.round)).grand;
-      return {name:name || 'Player ' + (index + 1),avatar,total:total - previous};
+      return {name:name || 'Player ' + (index + 1),avatar,total:finished && game.readyGate ? total : total - previous};
     })
   };
 }

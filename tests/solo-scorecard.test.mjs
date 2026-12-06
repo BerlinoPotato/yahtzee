@@ -30,7 +30,7 @@ test('solo round compares all players and limits dice choices to the current hum
   assert.equal(cells.length,4);
   assert.match(cells[0],/data-online="select"/);
   assert.match(cells[1],/aria-label="Crossed"/);
-  assert.match(cells[2],/>3<\/td>/);
+  assert.match(cells[2],/class="locked-mark">3<\/span>/);
   assert.match(cells[3],/class="empty"/);
   assert.equal((table.match(/data-online="confirm"/g) || []).length,1);
   assert.match(table,/Upper bonus.*Yahtzee bonus.*Round total.*Running total/);
@@ -38,7 +38,7 @@ test('solo round compares all players and limits dice choices to the current hum
 
 test('past rounds and robot turns stay read-only and multiplayer keeps personal review', () => {
   const past = grid(render({}, {tab:'round-1'}));
-  assert.match(past,/title="Confirmed score">50<\/td>/);
+  assert.match(past,/title="Confirmed score"><span class="locked-mark">50<\/span><\/td>/);
   assert.doesNotMatch(past,/data-online="(?:select|confirm)"/);
   assert.doesNotMatch(grid(render({turn:{slot:'1',rolls:0}})),/data-online="(?:select|confirm)"/);
   const ordinary = render({solo:false});

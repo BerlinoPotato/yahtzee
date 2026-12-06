@@ -116,7 +116,7 @@ test('the active player previews and confirms in the unused current-round cell o
   assert.equal((html.match(/data-online="confirm"/g)||[]).length,1);
   assert.equal((html.match(/<table class="score-table category-table"/g)||[]).length,1);
   assert.doesNotMatch(html,/online-options|data-online="select" data-id="0"/);
-  assert.match(html,/<td class="locked" title="Confirmed score">3<\/td>/);
+  assert.match(html,/<td class="locked" title="Confirmed score"><span class="locked-mark">3<\/span><\/td>/);
   const unselected = renderOnline({...s,game:{...game,turn:{...game.turn,selection:null}}});
   assert.match(unselected,/<td[^>]*data-online-eligible[^>]*><button[^>]*data-online="select" data-id="12"/);
   assert.match(unselected,/<td[^>]*data-choice="11"[^>]*><button[^>]*>0<\/button>/);
@@ -207,9 +207,9 @@ test('confirmation dice use the confirmed turn and expire on the server clock', 
   const faces = [2,5,4,1,6], event = {id:'ok',type:'score-confirmed',seq:32,at:1500,turnId:'previous'};
   const events = [{type:'roll',seq:31,turnId:'previous',dice:faces},event,
     {type:'roll',seq:34,turnId:'next',dice:[1,1,1,1,1]}];
-  assert.deepEqual(onlineViews.confirmationDice(event,events,1800),{faces,until:3500});
-  assert.deepEqual(onlineViews.confirmationDice({...event,dice:{...faces}},[],3499),{faces,until:3500});
-  assert.equal(onlineViews.confirmationDice(event,events,3500),null);
+  assert.deepEqual(onlineViews.confirmationDice(event,events,1800),{faces,until:3000});
+  assert.deepEqual(onlineViews.confirmationDice({...event,dice:{...faces}},[],2999),{faces,until:3000});
+  assert.equal(onlineViews.confirmationDice(event,events,3000),null);
   assert.equal(onlineViews.confirmationDice(event,events.slice(1),1600),null);
 });
 

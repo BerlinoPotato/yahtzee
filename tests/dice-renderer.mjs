@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const browser = await chromium.launch({
+  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
   channel: process.env.BROWSER_CHANNEL || undefined,
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
@@ -15,7 +16,7 @@ const site = createServer(async (request, response) => {
       '<link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./dice-table.css">' +
       '<main id="app"><div id="desk"></div></main>');
   }
-  if (!/^(style\.css|client-state\.js|js\/dice-scoring\.mjs|dice-[a-z]+\.js|dice-table\.css)$/.test(file)) return response.writeHead(404).end();
+  if (!/^(style\.css|profile\.js|js\/html\.js|client-state\.js|js\/dice-(scoring|sets)\.mjs|dice-[a-z]+\.js|dice-table\.css)$/.test(file)) return response.writeHead(404).end();
   try {
     const contents = await readFile(new URL('../' + file, import.meta.url));
     response.setHeader('Content-Type', file.endsWith('js') ? 'text/javascript' : 'text/css').end(contents);
@@ -83,6 +84,86 @@ async function openSettings(page) {
 }
 
 try {
+  for (const flat of [true,false]) {
+    const page = await open(390,'reduce',flat,true);
+    const faces = new Set();
+    for (const [i,diceSet] of ['ivory','jade','navy','burgundy','ice','birch','egg','spark','calico','hound'].entries()) {
+      await display(page,{...base,version:10+i,diceSet,silent:true});
+      await page.locator('[data-dice-scene="'+(flat?'flat':'webgl')+'"]').waitFor();
+      await page.locator('[data-dice-set="'+diceSet+'"]').waitFor();
+      const die = dice(page).first();
+      assert.equal(await die.getAttribute('data-dice-face'),'1');
+      faces.add((await die.screenshot()).toString('base64'));
+    }
+    assert.equal(faces.size,10,'All sets produce distinct rendered dice.');
+    await page.close();
+  }
+  for (const width of [360, 1000]) {
+    const page = await open(width, 'reduce', true, true);
+    await display(page, {...unrolled, waitingPlayer:{name:'Alex <3', own:false}});
+    assert.equal(await page.locator('.dice-table').getAttribute('data-dice-size'), 'XL');
+    assert.ok(await page.getByText('Waiting for Alex <3 to roll', {exact:true}).isVisible());
+    await display(page, base);
+    await page.locator('[data-dice-rolling="false"]').waitFor();
+    await page.evaluate(() => { window.actions.length = 0; });
+    const button = page.getByRole('button', {name:'Roll dice', exact:true});
+    const area = await page.locator('.dice-play-area').boundingBox();
+    const initial = await button.boundingBox();
+    await page.mouse.move(initial.x + initial.width / 2, initial.y + initial.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(area.x + 8, initial.y + initial.height / 2, {steps:8});
+    await page.mouse.up();
+    assert.ok((await button.boundingBox()).x < initial.x);
+    assert.deepEqual(await page.evaluate(() => window.actions), []);
+    await button.tap();
+    assert.deepEqual(await page.evaluate(() => window.actions), ['roll']);
+    await openSettings(page);
+    assert.equal(await page.getByLabel('Roll button side').inputValue(), 'left');
+    await page.getByLabel('Roll button side').selectOption('right');
+    const recap = () => page.evaluate(() => window.widget.showConfirmedDice([1,2,3,3,4],1500,
+      {category:9,value:30,label:'Small straight',selected:true}));
+    await recap();
+    assert.ok(await page.getByText('Small straight · 30 points').isVisible());
+    assert.equal(await page.locator('.dice-confirmed [data-contributes=false]').count(),1);
+    await page.getByLabel('Score recap').uncheck();
+    await recap();
+    assert.ok(await page.locator('.dice-confirmed').isHidden());
+    assert.equal((await button.boundingBox()).x, initial.x);
+    assert.equal(await page.getByRole('button', {name:'Mute sound'}).getAttribute('aria-pressed'),'true');
+    await page.getByRole('button', {name:'Mute sound'}).click();
+    await page.getByRole('button', {name:'M', exact:true}).click();
+    await page.locator('.dice-settings summary').press('Enter');
+    const session = await page.context().newCDPSession(page);
+    const x = initial.x + initial.width / 2, y = initial.y + initial.height / 2;
+    async function touch(type, x, y) {
+      await session.send('Input.dispatchTouchEvent', {type, touchPoints:type === 'touchEnd' ? [] : [{x,y}]});
+    }
+    await touch('touchStart', x, y);
+    await touch('touchMove', area.x + 10, y);
+    await touch('touchEnd');
+    assert.ok((await button.boundingBox()).x < initial.x);
+    assert.deepEqual(await page.evaluate(() => window.actions), ['roll']);
+    await page.evaluate(() => { document.body.style.paddingBottom = '150vh'; });
+    const left = await button.boundingBox();
+    await touch('touchStart', left.x + left.width / 2, y + 20);
+    await touch('touchMove', left.x + left.width / 2, Math.max(1, y - 15));
+    await touch('touchMove', left.x + left.width / 2, 1);
+    await touch('touchEnd');
+    await page.waitForFunction(() => window.scrollY > 0);
+    assert.deepEqual(await page.evaluate(() => window.actions), ['roll']);
+    await page.reload();
+    await page.evaluate(async () => {
+      const desk = document.querySelector('#desk');
+      desk.setAttribute('data-player-rail', '');
+      window.widget = (await import('./dice-table.js')).mountDiceTable(desk);
+    });
+    await openSettings(page);
+    assert.equal(await page.getByLabel('Roll button side').inputValue(), 'left');
+    assert.equal(await page.locator('.dice-table').getAttribute('data-dice-size'), 'M');
+    assert.equal(await page.getByRole('button', {name:'Enable sound'}).getAttribute('aria-pressed'),'false');
+    assert.equal(await page.getByLabel('Score recap').isChecked(),false);
+    await page.close();
+  }
   for (const width of [360, 390, 1262]) {
     const page = await open(width, 'no-preference', false, true);
     await display(page, base);
@@ -91,14 +172,42 @@ try {
     assert.ok(await tray.locator('canvas').isVisible(), 'player rail shows its live WebGL canvas');
     assert.equal(await dice(page).first().locator('.dice-fallback-face').isVisible(), false);
     await display(page, {...unrolled, version:2, turnId:'recap'});
-    await page.evaluate(() => window.widget.showConfirmedDice([6,2,3,4,1], 2000));
+    await page.evaluate(() => window.widget.showConfirmedDice([6,2,3,4,1], 30000));
     assert.equal(await tray.locator('.dice-confirmed .dice-fallback-face').count(), 0, 'recap uses the same 3D scene');
     assert.deepEqual(await dice(page).evaluateAll(nodes => nodes.map(n => Number(n.dataset.diceRenderedFace))), [6,2,3,4,1]);
+    if (width === 360) {
+      await page.addStyleTag({content:'.dice-canvas { animation:none !important; }'});
+      const bright = (await tray.screenshot()).toString('base64');
+      await page.evaluate(() => window.widget.showConfirmedDice([6,2,3,4,1],30000,{category:5,value:6,label:'Sixes'}));
+      assert.ok(await page.getByText('Sixes · 6 points').isVisible());
+      const dim = (await tray.screenshot()).toString('base64');
+      const changes = await page.evaluate(async images => {
+        async function pixels(encoded) {
+          const bitmap = await createImageBitmap(await (await fetch('data:image/png;base64,' + encoded)).blob());
+          const canvas = document.createElement('canvas');
+          canvas.width = bitmap.width; canvas.height = bitmap.height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(bitmap,0,0);
+          return ctx.getImageData(0,0,canvas.width,canvas.height);
+        }
+        const [before,after] = await Promise.all(images.map(pixels));
+        const counts = [0,0,0,0,0];
+        for (let i = 0; i < before.data.length; i += 4) {
+          if (before.data[i] - after.data[i] > 25)
+            counts[Math.floor((i / 4 % before.width) / before.width * 5)]++;
+        }
+        return counts;
+      },[bright,dim]);
+      assert.ok(changes[0] < 15 && changes.slice(1).every(count => count > 40), JSON.stringify(changes));
+    }
     await display(page, {...base, silent:true});
     assert.ok(await tray.locator('.dice-confirmed').isHidden(), 'fresh hand takes precedence');
     const marker = dice(page).nth(1).locator('.dice-held-check');
     const checkPlacement = async () => {
       const badge = await marker.boundingBox(), target = await dice(page).nth(1).boundingBox();
+      const bounds = await tray.boundingBox();
+      assert.ok(target.width >= 48 && target.height >= 48, JSON.stringify({width,target}));
+      assert.ok(badge.y >= bounds.y && badge.y + badge.height <= bounds.y + bounds.height, 'held badge fits in tray');
       assert.ok(badge.width >= 24, 'held badge is at least 24 CSS pixels');
       assert.ok(Math.abs((badge.x + badge.width / 2) - (target.x + target.width / 2)) < 1, 'held badge is centered');
       assert.ok(badge.y >= target.y + target.height / 2 - 1, 'value face stays clear');
@@ -174,7 +283,7 @@ try {
     await page.locator('[data-dice-scene="' + (flat ? 'flat' : 'webgl') + '"]').waitFor();
     await openSettings(page);
     const picker = page.getByRole('group', {name:'Dice size'});
-    assert.equal(await picker.getByRole('button',{name:'M',exact:true}).getAttribute('aria-pressed',{timeout:3000}), 'true');
+    assert.equal(await picker.getByRole('button',{name:'XL',exact:true}).getAttribute('aria-pressed',{timeout:3000}), 'true');
     let previous = 0;
     for (const size of ['M','L','XL']) {
       await picker.getByRole('button',{name:size,exact:true}).click();
@@ -226,6 +335,7 @@ try {
     await page.waitForTimeout(1100);
     assert.ok(await overlay.isVisible());
     await overlay.waitFor({state:'hidden',timeout:3500});
+    await page.getByRole('button', {name:'Mute sound'}).tap();
     await page.getByRole('button', {name:'Enable sound'}).tap();
     await page.reload();
     await page.evaluate(async () => {
@@ -428,10 +538,10 @@ try {
   await three.locator('[data-dice-rolling="false"]').waitFor();
   assert.ok(await three.evaluate(time => Date.now() >= time, catchup), 'WebGL catch-up keeps the authoritative deadline');
   await openSettings(three);
-  await three.getByRole('button', { name: 'Enable sound' }).tap();
-  await three.getByRole('button', { name: 'Mute sound' }).waitFor();
   await three.getByRole('button', { name: 'Mute sound' }).tap();
   await three.getByRole('button', { name: 'Enable sound' }).waitFor();
+  await three.getByRole('button', { name: 'Enable sound' }).tap();
+  await three.getByRole('button', { name: 'Mute sound' }).waitFor();
   const finalScene = await three.locator('.dice-tray').evaluate(tray => [tray.dataset.diceScene, tray.dataset.diceFallback]);
   if (finalScene[0] === 'flat') assert.equal(finalScene[1], 'performance');
   await three.evaluate(() => window.widget.destroy());
@@ -464,11 +574,11 @@ try {
     return { left, top, phase: target.dataset.diceRenderedPhase };
   });
   const initial = await dice(long).evaluateAll(positions);
-  await long.waitForTimeout(620);
-  const moved = await dice(long).evaluateAll(positions);
-  const distances = moved.map((point, index) => Math.hypot(point.left - initial[index].left, point.top - initial[index].top));
-  assert.ok(distances.some((distance, index) => index !== 1 && distance >= 2),
-    'the later part of a ten-second reroll has visible movement: ' + JSON.stringify([moved.map(point => point.phase), distances]));
+  await long.waitForFunction(initial => Array.from(document.querySelectorAll('[data-dice-index]')).some((target,index) => {
+    const {left,top} = target.getBoundingClientRect();
+    return index !== 1 && target.dataset.diceRenderedPhase === 'rolling' &&
+      Math.hypot(left - initial[index].left, top - initial[index].top) >= 2;
+  }),initial,{timeout:2200});
   assert.deepEqual(await dice(long).nth(1).evaluate(target => [target.style.transform, target.dataset.diceRenderedFace]), observedHold,
     'a late observer sees exactly the same held location and rendered face throughout the roll');
   await long.locator('[data-dice-rolling="false"]').waitFor();

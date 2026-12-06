@@ -1,9 +1,9 @@
 const KEY = 'yahtzee.live.audio';
-const defaults = { enabled: false, volume: 0.65, ticks: 'final' };
+const defaults = { enabled: true, volume: 0.65, ticks: 'final' };
 
 function normalize(settings) {
   return {
-    enabled: settings.enabled === true,
+    enabled: typeof settings.enabled === 'boolean' ? settings.enabled : defaults.enabled,
     volume: Number.isFinite(settings.volume) ? Math.max(0, Math.min(1, settings.volume)) : defaults.volume,
     ticks: ['off', 'final', 'throughout'].includes(settings.ticks) ? settings.ticks : defaults.ticks,
   };
@@ -29,7 +29,9 @@ const chimes = {
   warning: [440, 370],
   'your-turn': [392, 523, 659],
   turn: [330, 392],
-  score: [440, 587],
+  score: [523, 659, 784],
+  'upper-bonus': [659, 784, 988, 1175],
+  'yahtzee-scored': [523, 659, 784, 1047, 1319],
   yahtzee: [392, 494, 587, 784, 988],
   winner: [392, 523, 659, 784, 659, 1047],
 };

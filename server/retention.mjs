@@ -55,7 +55,7 @@ async function retirePhysical(db, ref, cutoff) {
   if (links.length > linkBatch) return false;
   await db.ref().update({
     ['retiredPhysical/' + id]: true, ['games/' + id]: null,
-    ['hosts/' + id]: null, ['owners/' + id]: null
+    ['hosts/' + id]: null, ['owners/' + id]: null, ['physicalInvites/' + id]: null
   });
   return true;
 }

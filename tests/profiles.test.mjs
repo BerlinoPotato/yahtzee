@@ -2,6 +2,18 @@
 import assert from 'node:assert/strict';
 import {avatarMarkup,profileEditor,profileChanges} from '../profile.js';
 
+test('profiles offer ten dice sets and submit only the changed set',async()=>{
+  const player={id:'0',name:'A',diceSet:'navy'};
+  const html=profileEditor([player]);
+  assert.equal((html.match(/<option /g)||[]).length,10);
+  assert.match(html,/<option value="navy" selected/);
+  const oldRules = profileEditor([player],{diceSetsEnabled:false});
+  assert.doesNotMatch(oldRules,/name="diceSet"/);
+  assert.match(oldRules,/name="profilePicture"/);
+  const form={dataset:{profileSlot:'0'},elements:{profileName:{value:'A'},profilePicture:{files:[]},diceSet:{value:'egg'}}};
+  assert.deepEqual(await profileChanges(form,player),{slot:'0',diceSet:'egg'});
+});
+
 test('profile editor escapes names, accepts only local JPEG thumbnails and lets users remove a picture',async()=>{
   const player={id:'1',name:'<Pip>',avatar:'https://example.com/pixel'};
   assert.equal(avatarMarkup(player),'');

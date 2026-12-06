@@ -49,6 +49,7 @@ test('emulator sweep uses creation age, resumes interrupted cleanup and preserve
     games:{old:{meta:{name:'Old'},createdAt:cutoff}, pending:{retiring:true,createdAt:cutoff},
       young, undated:{meta:{name:'Legacy'}}},
     hosts:{old:'host',young:'host',pending:'oldhost'}, owners:{old:{0:'person'},young:{0:'other'}},
+    physicalInvites:{old:{0:'expired'},young:{0:'current'},pending:{0:'expired'}},
     links:{person:{game:'old'}, rotated:{game:'old'}, other:{game:'young'}, pendingPerson:{game:'pending'}},
     onlineGames:{old:{public:{createdAt:cutoff},receipts:{abc:true}}, young:onlineYoung,
       recovered:{public:{events:{first:{type:'game-created',at:cutoff}}}},
@@ -59,6 +60,7 @@ test('emulator sweep uses creation age, resumes interrupted cleanup and preserve
   const data = (await root.get()).val();
   assert.deepEqual(data.games,{young,undated:{meta:{name:'Legacy'},createdAt:now}});
   assert.deepEqual(data.hosts,{young:'host'});
+  assert.deepEqual(Object.keys(data.physicalInvites),['young']);
   assert.equal(data.owners.young[0],'other');
   assert.equal(data.owners.old,undefined);
   assert.deepEqual(data.links,{other:{game:'young'}});

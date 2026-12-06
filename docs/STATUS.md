@@ -1,8 +1,14 @@
 # Yahtzee Live status
 
+## Tabletop lobby and round changes, 0.10.0
+
+December 6. The owner selected a felt lobby with player portraits, dice previews and one Start button. Isolated Chromium verified live seat changes and a single Start action at 360 and 1100 px. Each human taps Ready between rounds and robots are ready automatically. Independent local browser profiles verified that an Online invitation can be recovered after reload and rotated by another admin. Google account restoration was verified across browser restarts using the same local browser profile. A full Solo round, a three-robot game, Physical round transitions, early podium dismissal, concurrent readiness and private invitation revocation passed locally. The Firebase CLI returned HTTP 403 when publishing the rules. The owner subsequently confirmed publishing them in Firebase Console. Pages and Render release verification are pending.
+
+Release candidate checks passed all 138 unit tests, ten database access tests and both retention tests. Four independent browser sessions completed a six-round, 156-turn Online game with a 360 px player, a second private player, MAIN and an admin. Separate rendering and audio checks covered score feedback, persisted controls, dice skins and distinct bonus cues. A 44 px mobile hit target found during this run was increased and the six-round acceptance passed afterward. Source and staged additions were checked for private configuration before publication.
+
 ## Fixed online rolls and turn headings, 0.9.5
 
-December 6, 00:18 Bangkok. Next checkpoint by 00:48. Set new rolls to 900 ms, including robots and existing rooms. Preserve the published deadline of a roll already in flight. All 132 unit tests and four HTTP/Firebase emulator tests passed. Isolated Chromium verified separate active and spectator headings, exact 900 ms first and second rolls, holds and reconciliation. The client supplies 900 to older servers when creating a room.
+December 6, 00:18 Bangkok. Next checkpoint by 00:48. Set new rolls to 900 ms, including robots and existing rooms. Preserve the published deadline of a roll already in flight. All 132 unit tests and four HTTP/Firebase emulator tests passed. Isolated Chromium verified separate active and spectator headings, exact 900 ms first and second rolls, holds and reconciliation. The client supplies 900 to older servers when creating a room. Full local Solo browser acceptance passed. GitHub Pages published 49198d0 (run 47547548076); isolated Playwright verified the published heading, setup forms and timing fallback at 390px and 1262px. Four production Render checks returned 0.9.0. Existing rooms with longer saved durations require Render deployment of 0.9.5 to adopt 900ms automatically.
 
 ## Mint held marker, 0.9.4
 

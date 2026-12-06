@@ -38,6 +38,35 @@ function success(result) {
   return result.data;
 }
 
+test('approved admins can re-share the current private invitation across accounts', async () => {
+  const [first,second,player,next] = await Promise.all([adminIdentity(),adminIdentity(),login(),login()]);
+  const gameId = id(), seed = id(), replacement = id();
+  let state = success(await post('actions',first,{gameId,requestId:id(),action:'create',name:'Invitation',rounds:1})).public;
+  const change = async (action,fields) => {
+    const result = success(await post('actions',first,{gameId,requestId:id(),version:state.version,action,...fields}));
+    state = result.public;
+    assert.equal(JSON.stringify(result).includes(seed),false);
+    assert.equal(JSON.stringify(result).includes(replacement),false);
+  };
+  const read = actor => post('invite',actor,{gameId,slot:'0'});
+  await change('add',{playerUid:player.uid,name:'Guest',inviteSeed:seed});
+  assert.ok(success(await read(second)).seed === seed);
+  assert.equal((await read(null)).status,401);
+  assert.equal((await read(player)).status,403);
+  assert.equal(JSON.stringify(success(await post('session',second,{gameId}))).includes(seed),false);
+  await database('/onlineGames/'+gameId+'/invites',{account:player,denied:true});
+  await database('/onlineGames/'+gameId+'/invites',{account:second,denied:true});
+  await change('rotate',{playerUid:next.uid,slot:'0',inviteSeed:replacement});
+  assert.ok(success(await read(second)).seed === replacement);
+  assert.equal((await post('session',player,{gameId})).status,403);
+  const removed = await fetch(local+':9000/adminEmails/'+encodeURIComponent(second.email.replaceAll('.',','))+
+    '.json?ns='+namespace,{method:'DELETE',headers:{Authorization:'Bearer owner'}});
+  assert.equal(removed.status,200);
+  assert.equal((await read(second)).status,403);
+  success(await post('delete',first,{gameId}));
+  assert.equal((await read(first)).status,404);
+});
+
 test('trusted HTTP requests enforce Firebase roles and settle concurrent receipts in RTDB', async () => {
   const [host, first, second, replacement] = await Promise.all([adminIdentity(), login(), login(), login()]);
   const gameId = id();

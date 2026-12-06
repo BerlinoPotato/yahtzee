@@ -7,8 +7,9 @@ import {
 import { getAdminUser } from './admin-auth.js';
 import { advanceMeta, credentialsFor, gameData, newSecret, physicalRoundResult, playerData, problem } from './firebase-model.js';
 
-const issuedPlayers = new Map();
-export const clearPhysicalInvites = () => issuedPlayers.clear();
+const sessionInvites = new Map();
+export const clearPhysicalInvites = () => sessionInvites.clear();
+const inviteKey = (id,slot) => id + '/' + slot;
 const denial = () => problem('This private game link is unavailable. Ask the host for a current link.', 403);
 
 function friendly(error, write = false) {
@@ -72,6 +73,17 @@ async function access(db, user, route) {
 
 const serverTime = { '.sv': 'timestamp' };
 
+// Previous rules allow approved admins to read hosts but deny the invite vault.
+// Only that exact combination selects the old write format.
+async function inviteSupport(db,id) {
+  try { return {supported:true,invites:await value(db,'physicalInvites/' + id)}; }
+  catch (error) {
+    if (!/permission.denied/i.test(error.code || error.message)) throw error;
+    await value(db,'hosts/' + id);
+    return {supported:false};
+  }
+}
+
 // The first admin visit starts a conservative age clock for an undated legacy
 // game. A simultaneous visitor may have supplied the timestamp first.
 async function stampLegacy(db, id) {
@@ -94,7 +106,9 @@ export function deletePhysicalGame(user, id) {
   if (!/^[a-f0-9]{32}$/.test(id)) throw problem('Invalid game ID.', 400);
   return isolated(user, async ({ db }) => {
     const links = await get(query(ref(db, 'links'), orderByChild('game'), equalTo(id)));
+    const {supported} = await inviteSupport(db,id);
     const changes = { ['retiredPhysical/' + id]: true, ['games/' + id]: null, ['hosts/' + id]: null, ['owners/' + id]: null };
+    if (supported) changes['physicalInvites/' + id] = null;
     links.forEach(link => { changes['links/' + link.key] = null; });
     await update(ref(db), changes);
   }, true);
@@ -146,9 +160,25 @@ export class FirebaseGame {
     return isolated(user, async ({ db }) => {
       this.target = await access(db, user, this.route);
       const result = await readCard(db, this.target);
+      if (this.route.kind === 'admin') {
+        const {supported,invites} = await inviteSupport(db,this.target.id);
+        if (this.supported !== undefined && this.supported !== supported) this.stopWatching();
+        this.supported = supported;
+        result.readySupported = supported;
+        result.inviteSlots = supported ? this.availableInvites(invites,await value(db,'owners/' + this.target.id)) :
+          this.temporarySlots(result.players);
+      }
       this.column = result.game.ruleset === 'column13';
       return result;
     });
+  }
+
+  temporarySlots(players) {
+    return players.filter(p=>sessionInvites.has(inviteKey(this.target.id,p.id))).map(p=>p.id);
+  }
+
+  availableInvites(invites,owners) {
+    return Object.keys(invites || {}).filter(slot => invites[slot].uid === owners?.[slot]);
   }
 
   watch(onData, onConnection, onError) {
@@ -160,13 +190,27 @@ export class FirebaseGame {
         try { receive(snap.val()); } catch (error) { onError(friendly(error)); }
       }, error => onError(friendly(error))));
     };
+    listen('.info/serverTimeOffset', offset => { this.clockOffset = Number(offset) || 0; });
     listen('.info/connected', connected => onConnection(Boolean(connected)));
     const base = 'games/' + id;
     if (slot !== undefined) {
       const uid = this.reader.auth.currentUser.uid;
       listen('owners/' + id + '/' + slot, actual => { if (actual !== uid) onError(denial()); });
     }
-    if (slot === undefined || this.column) listen(base, raw => onData(routeCard(id, slot, raw)));
+    if (this.route.kind === 'admin' && !this.supported) {
+      listen(base,raw => {
+        const card = routeCard(id,slot,raw);
+        onData({...card,readySupported:false,inviteSlots:this.temporarySlots(card.players)});
+      });
+    } else if (this.route.kind === 'admin') {
+      let card,invites,owners;
+      const emit = () => {
+        if (card && invites !== undefined && owners !== undefined) onData({...card,readySupported:true,inviteSlots:this.availableInvites(invites,owners)});
+      };
+      listen(base,raw => { card = routeCard(id,slot,raw); emit(); });
+      listen('physicalInvites/' + id,raw => { invites = raw; emit(); });
+      listen('owners/' + id,raw => { owners = raw; emit(); });
+    } else if (slot === undefined || this.column) listen(base, raw => onData(routeCard(id, slot, raw)));
     else {
       let meta, player;
       const emit = () => { if (meta !== undefined && player !== undefined) onData(playerData(id,meta,slot,player)); };
@@ -183,10 +227,16 @@ export class FirebaseGame {
     this.reader?.close();
   }
 
-  async verifyPlayer(slot, seed) {
+  async currentInvite(slot) {
     const user = await this.identity();
-    const uid = await isolated(user, ({ db }) => value(db, 'owners/' + this.route.id + '/' + slot));
-    if (!uid || uid !== issuedPlayers.get(seed)) throw denial();
+    return isolated(user, async ({db}) => {
+      const key = inviteKey(this.route.id,slot);
+      const entry = this.supported ? await value(db,'physicalInvites/' + key) : sessionInvites.get(key);
+      const uid = await value(db, 'owners/' + this.route.id + '/' + slot);
+      if (entry && entry.uid === uid) return entry.secret;
+      sessionInvites.delete(key);
+      throw problem('This player has no recoverable current link. Use Generate new link to replace it.',409);
+    });
   }
 
   async change(action, body, data) {
@@ -194,7 +244,9 @@ export class FirebaseGame {
       const id = newSecret();
       const host = await getAdminUser();
       return isolated(host, async ({ db }) => {
+        const {supported} = await inviteSupport(db,id);
         await update(ref(db), {
+          ...(supported ? {['games/' + id + '/readyGate']:true} : {}),
           ['hosts/' + id]: host.uid,
           ['games/' + id + '/createdAt']: serverTime,
           ['games/' + id + '/meta']: { name: body.name, max_rounds: body.rounds, ruleset: 'column13', round: 1, status: 'setup' }
@@ -213,14 +265,33 @@ export class FirebaseGame {
       const uid = await isolated(null, async ({auth}) => (await identify(auth, secret, true)).uid);
       const changes = {
         ['owners/' + id + '/' + targetSlot]: uid,
+        ...(this.supported ? {['physicalInvites/' + id + '/' + targetSlot]:{uid,secret}} : {}),
         ['links/' + uid]: { game: id, slot: targetSlot }
       };
       if (add) changes[gamePath + '/players/' + targetSlot + '/name'] = body.name;
       await isolated(user, ({db}) => update(ref(db), changes), true);
-      if (!this.closed) issuedPlayers.set(secret, uid);
-      return { id: targetSlot, secret };
+      if (!this.supported && !this.closed) sessionInvites.set(inviteKey(id,targetSlot),{uid,secret});
+      return { id: targetSlot };
     }
     return isolated(user, async ({db}) => {
+      if (action === 'enable-ready') return set(ref(db,gamePath + '/readyGate'),true);
+      if (action === 'ready') {
+        const {game} = data;
+        const path = 'ready/' + game.round + '/' + slot;
+        if (game.readySlots.includes(slot)) return;
+        // A simultaneous tap can turn a partial acknowledgement into the last one.
+        // Rules allow exactly one of these writes for a still-pending seat.
+        if (game.readySlots.length < game.seatCount - 1) {
+          try { await set(ref(db,gamePath + '/' + path),true); return; }
+          catch (error) { if (!/permission.denied/i.test(error.code || error.message)) throw error; }
+        }
+        try { return await update(ref(db,gamePath),{[path]:true,meta:advanceMeta(game)}); }
+        catch (error) {
+          // Another device for the same seat may already have completed this tap.
+          if (/permission.denied/i.test(error.code || error.message) && await value(db,gamePath + '/' + path) === true) return;
+          throw error;
+        }
+      }
       if (action === 'advance') return set(ref(db, gamePath + '/meta'), advanceMeta(data.game));
       if (action === 'profile') {
         const targetSlot = slot ?? body.slot;
@@ -228,6 +299,7 @@ export class FirebaseGame {
         const changes = {};
         if (body.name !== undefined) changes.name = body.name;
         if (body.avatar !== undefined) changes.avatar = body.avatar;
+        if (body.diceSet !== undefined) changes.diceSet = body.diceSet;
         return update(ref(db, gamePath + '/players/' + targetSlot), changes);
       }
       const playerPath = gamePath + '/players/' + slot;
@@ -235,9 +307,13 @@ export class FirebaseGame {
       if (action === 'score') {
         const { round, category, value, extra } = body;
         if (data.game.ruleset === 'column13') {
-          return set(ref(db, playerPath + '/cards/' + round + '/' + body.ordinal), {
-            category, value, extra, ordinal: body.ordinal, ...(body.crossed ? { crossed:true } : {})
-          });
+          const game = data.game;
+          const closesRound = game.readyGate && body.ordinal === 13 && game.lastSlot === slot;
+          const record = {category,value,extra,ordinal:body.ordinal,...(body.crossed ? {crossed:true} : {}),
+            ...(closesRound ? {confirmedAt:serverTime} : {})};
+          const updates = {['players/' + slot + '/cards/' + round + '/' + body.ordinal]:record};
+          if (closesRound && round === game.max_rounds) updates.meta = advanceMeta(game);
+          return update(ref(db,gamePath),updates);
         }
         return set(ref(db, playerPath + '/scores/' + round), { category, value, extra });
       }

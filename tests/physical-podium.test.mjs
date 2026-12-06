@@ -28,3 +28,9 @@ test('legacy rounds award an upper bonus once, in the round that crosses 63', ()
   const result = physicalRoundResult({round:6,max_rounds:13,status:'playing'},[{name:'Ada',scores}]);
   assert.equal(result.players[0].total,53);
 });
+
+
+test('ready-gated final podium ranks the complete game', () => {
+  const result = physicalRoundResult({...game,readyGate:true,max_rounds:2,status:'finished'},players);
+  assert.deepEqual(result.players.map(p=>p.total),[818,818]);
+});

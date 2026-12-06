@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {chromium} from 'playwright';
-import {adminIdentity,databaseOrigin,identity,loginAdmin,readGame} from './live.mjs';
+import {adminIdentity,database,databaseOrigin,identity,loginAdmin,readGame} from './live.mjs';
 
 const site = 'http://127.0.0.1:' + (process.env.SITE_PORT || 4173) + '/yahtzee/';
 const id = randomBytes(16).toString('hex');
@@ -46,5 +46,26 @@ try {
     await modal(page).waitFor({state:'detached'});
   }
   assert.equal((await readGame(id)).meta.status,'finished');
+  const existing = randomBytes(16).toString('hex'), previous = 'games/' + existing;
+  const owner = await identity(), other = await identity();
+  await seed({
+    ['hosts/'+existing]:host.id,['owners/'+existing+'/0']:owner.id,['owners/'+existing+'/1']:other.id,
+    ['links/'+owner.id]:{game:existing,slot:'0'},['links/'+other.id]:{game:existing,slot:'1'},
+    [previous]:{createdAt:Date.now(),meta:{name:'Existing game',ruleset:'column13',round:1,max_rounds:3,status:'playing'},
+      players:{0:{name:'Ada',cards:{1:cards}},1:{name:'Bo',cards:{1:cards}}}}
+  });
+  await database('/'+previous+'/readyGate',{method:'PUT',account:owner,body:true,denied:true});
+  await admin.goto(site+'#admin/'+existing);
+  await modal(admin).locator('[data-podium-action="dismiss"]').click();
+  await admin.getByRole('button',{name:'Enable player readiness'}).click();
+  await admin.locator('[data-ready-area]').waitFor();
+  const upgraded=await readGame(existing);
+  assert.ok(upgraded.readyGate && upgraded.meta.round===1);
+  assert.equal(Object.values(upgraded.players[0].cards[1]).filter(Boolean).length,13);
+  assert.equal(await admin.locator('[data-action="share-player"]').count(),0,'missing historical invitations require deliberate replacement');
+  await database('/'+previous+'/ready/1/0',{method:'PUT',account:owner,body:true});
+  await database('/'+previous+'/ready/1/1',{method:'PUT',account:other,body:true,denied:true});
+  await database('/'+previous,{method:'PATCH',account:other,body:{'ready/1/1':true,'meta/round':2}});
+  assert.equal((await readGame(existing)).meta.round,2,'upgraded existing round advances with an atomic final acknowledgement');
   console.log('Physical podium passed in independent admin and player sessions, including ties, dismissal, advancement and game finish.');
 } finally { await browser.close(); }

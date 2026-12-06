@@ -107,7 +107,7 @@ try {
     window.observedConfirmations = [];
     const overlay = document.querySelector('.dice-confirmed');
     new MutationObserver(() => {
-      if (!overlay.hidden) window.observedConfirmations.push({
+      if (!overlay.hidden && overlay.getAttribute('aria-label')?.startsWith('Confirmed dice:')) window.observedConfirmations.push({
         text:document.querySelector('.online-last')?.textContent,
         faces:overlay.getAttribute('aria-label')
       });
