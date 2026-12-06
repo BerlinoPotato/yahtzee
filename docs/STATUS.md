@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## Live Render and cleanup configuration verified
+
+Render health now reports release 0.11.0. GitHub has the repository secret YAHTZEE_RETENTION_SECRET and the repository variable YAHTZEE_RETENTION_ENABLED equals true. At verification the latest cleanup run (47574024329) was skipped. The first successful hourly run will verify the shared secret end to end. Production Firebase rules publication has not been independently verified.
+
 ## Production deployment check, December 6 at 08:56 Bangkok
 
 GitHub Pages run 47595466849 deployed application commit 6ef535d successfully. Isolated Playwright loaded the public site and counted 18 dice sets. Render health still reported 0.10.0. A fresh Firebase CLI database deployment to yahtzee-c37d3 failed with HTTP 403 during project lookup, before rule publication. The latest GitHub retention workflow was skipped. The repository has neither the retention enable variable nor a repository Actions secret for that workflow. Render deployment and scheduler secret setup require owner access. The real-device LINE sign-in remains unverified.
