@@ -2,6 +2,8 @@
 
 ## Frontend 0.12.1 · Mobile dice focus and round history
 
+Published commit `5bd81b5` in [Pages run 47631814187](https://github.com/BerlinoPotato/yahtzee/actions/runs/47631814187). The public entry served 0.12.1. Simulated touch browsers verified a single visible hand on opening and restoration on dismissal at 320, 390 and 980 CSS pixels. At 390 px the measured held die was 109 px wide and Roll was 125 × 76 px. The public Offline Solo also passed cold launch, offline resume, a complete three-bot round, extension and round-history navigation. These are browser simulations; hardware testing remains open.
+
 The focus overlay shows a single hand above a dark, softly blurred scorecard. Five larger 3D dice settle across two staggered rows. The movable Roll control includes its remaining count. Dismissing the overlay restores the scorecard and its original dice controls. Hosted and Offline Solo use Round history for past scorecards.
 
 Local checks passed 150 unit tests, both WebGL and flat focus interactions, per-frame die separation and held-die continuity through rotation and resize. Firebase emulator checks covered a held reroll and a separate spectator. Simulated phone checks at 320, 390 and 980 CSS pixels covered duplicate-hand suppression, larger touch targets and dismissal. Production and hardware evidence are recorded separately.
