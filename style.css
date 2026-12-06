@@ -254,6 +254,7 @@ progress::-moz-progress-bar { background: var(--gold); }
   line-height: 1;
 }
 .score-table .crossed .locked-mark { background: var(--score-cross); color:#491222; font-size: 1.55rem; }
+.score-table [data-latest-score] .locked-mark { background:#176044; color:white; box-shadow:inset 0 0 0 2px #104d36; }
 .locked-result { position:relative; display:inline-flex; vertical-align:middle; }
 .score-delta, .compare-target { display:none; }
 .score-table td:has(.score-delta) { min-width:7.25rem; }

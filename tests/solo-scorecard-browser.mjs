@@ -17,7 +17,7 @@ function humanAction(action, fields = {}) {
 }
 record = transition(null,'fixture-host',{gameId,requestId:id(),action:'create-solo',
   name:'Comparison',playerName:'Sam',robotCount:3,playerUid:human.id,rounds:2,rollDurationMs:900},context(),true).record;
-while (record.public.round === 1) {
+while (record.public.round === 1 || record.public.turn.ordinal === 1) {
   if (record.public.turn.slot === '0') {
     const category = record.public.turn.ordinal - 1;
     humanAction('roll');
@@ -35,7 +35,7 @@ try {
   const seeded = await fetch(gameUrl + '&print=silent',{method:'PUT',headers,body:JSON.stringify(record)});
   assert.equal(seeded.status,204);
   async function open(width) {
-    const page = await browser.newPage({viewport:{width,height:800},reducedMotion:'reduce'});
+    const page = await browser.newPage({viewport:{width,height:800},hasTouch:width < 720,reducedMotion:'reduce'});
     await page.addInitScript(() => {
       localStorage.setItem('yahtzee.live.audio',JSON.stringify({enabled:true,volume:0.4,ticks:'off'}));
       window.playedTones = [];
@@ -51,11 +51,42 @@ try {
     return {page,card,frame:card.locator('.score-scroll')};
   }
   const [mobile,desktop] = await Promise.all([open(360),open(1200)]);
+  const floating = mobile.page.locator('[data-floating-roll]');
+  await floating.waitFor();
+  assert.equal(await desktop.page.locator('[data-floating-roll]').isVisible(),false);
+  const initial = await floating.boundingBox();
+  assert.ok(initial.x > 270 && initial.y > 710);
+  const fallback = await browser.newPage({viewport:{width:360,height:800}});
+  await fallback.route('**/dice-table.js',request=>request.abort());
+  await fallback.goto(mobile.page.url());
+  await fallback.locator('.online-fallback [data-online="roll"]:enabled').waitFor();
+  assert.ok(await fallback.locator('[data-floating-roll][aria-disabled="false"]').isVisible());
+  await fallback.close();
+  const touch = await mobile.page.context().newCDPSession(mobile.page);
+  const touchEvent = (type,x,y) => touch.send('Input.dispatchTouchEvent',{type,
+    touchPoints:x == null ? [] : [{x,y}]});
+  await touchEvent('touchStart',initial.x+30,initial.y+30);
+  await touchEvent('touchMove',130,490);
+  await touchEvent('touchEnd');
+  assert.ok(Math.abs((await floating.boundingBox()).x-100) < 2);
+  await touchEvent('touchStart',130,490);
+  await touchEvent('touchCancel');
+  const readGame = async () => (await (await fetch(gameUrl,{headers})).json()).public;
+  assert.equal((await readGame()).turn.rolls,1);
+  await mobile.page.setViewportSize({width:320,height:450});
+  assert.ok((await floating.boundingBox()).y + 60 <= 450);
+  await mobile.page.setViewportSize({width:360,height:800});
+  const cross = mobile.card.locator('[data-cross-out] .score-square').first();
+  assert.equal(await cross.evaluate(el=>getComputedStyle(el).color),'rgb(174, 32, 54)');
+  await floating.tap();
+  await desktop.page.waitForFunction(()=>document.querySelector('[data-floating-roll]')?.textContent.includes('1 left'));
+  await desktop.card.locator('[data-online="select"]:enabled').first().waitFor();
+  assert.equal((await readGame()).turn.rolls,2);
   for (const {card,page,frame} of [mobile,desktop]) {
     const header = card.locator('thead th');
     assert.equal(await header.count(),5);
     assert.deepEqual(await header.allTextContents(),['Category / dice',...record.public.players.map(player =>
-      player.name + (player.robot ? 'Robot' : 'You'))]);
+      'Ivory dice' + player.name + (player.robot ? 'Robot' : 'You'))]);
     assert.equal(await card.locator('tr:has(.category)').count(),13);
     assert.equal(await card.locator('tr:has(.category) td:not(:nth-child(2)) button').count(),0);
     const dimensions = await frame.evaluate(el=>({scroll:el.scrollWidth-el.clientWidth,
@@ -82,14 +113,22 @@ try {
   await desktop.page.waitForTimeout(3200);
   assert.ok(await desktop.card.locator(selected).isVisible(),'default selection waits for explicit confirmation');
   assert.equal(await mobile.frame.evaluate(el=>el.scrollLeft),left);
+  for (const {page,card} of [mobile,desktop]) {
+    assert.equal(await card.locator('tr:has(.category:text-is("Ones")) td:nth-child(2)[data-latest-score]').count(),1);
+    await page.evaluate(()=>{ window.playedTones.length=0; });
+  }
   await desktop.card.locator(selected).click();
   for (const {page,card} of [mobile,desktop]) {
-    await card.locator('tr:has(.category:text-is("Chance")) td.locked').first().waitFor();
+    await card.locator('tr:has(.category:text-is("Chance")) td:nth-child(2)[data-latest-score]').waitFor();
+    assert.equal(await card.locator('tr:has(.category:text-is("Ones")) td:nth-child(2)[data-latest-score]').count(),0);
+    assert.equal(await card.locator('.locked-mark').evaluateAll(marks=>marks.flatMap(mark=>mark.getAnimations()).length),0);
     assert.equal(await card.locator('[data-online="select"],[data-online="confirm"]').count(),0);
-    assert.deepEqual(await page.evaluate(() => window.playedTones.slice(0,4)),[440,587,330,392],
+    assert.deepEqual(await page.evaluate(() => window.playedTones.slice(0,5)),[523,659,784,330,392],
       'score confirmation and next robot turn chimes');
   }
-  console.log('PASS solo comparison at 360px and desktop with three robots, complete prior round, current-round scoring, sticky category and scroll retention during peer updates.');
+  await mobile.page.reload();
+  await mobile.card.locator('tr:has(.category:text-is("Chance")) td:nth-child(2)[data-latest-score]').waitFor();
+  console.log('PASS phone and desktop scorecards, fallback control, touch drag/cancel/tap, resize, per-player highlights, reduced motion, peer updates and reload.');
 } catch (error) {
   console.error(String(error.message).replace(/[a-f0-9]{32}/gi,'[private ID]'));
   process.exitCode = 1;

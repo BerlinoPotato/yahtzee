@@ -23,14 +23,28 @@
 .online-runners small { grid-column:1/-1; color:var(--muted); font-size:.72rem; }
 .online-choice { padding:.2rem; min-width:4.4rem; }
 .score-square { position:relative; display:inline-grid; align-content:center; justify-items:center; gap:0;
-  width:48px; height:48px; padding:0; border-radius:.45rem; border:2px solid #477597; background:#65a2e4;
-  color:#102f47; font-size:1rem; font-weight:750; line-height:1.15; }
+  width:48px; height:48px; padding:0; border-radius:.45rem; border:2px solid #5682a3; background:#c6e4fb;
+  color:#102f47; font-size:1.38rem; font-weight:800; line-height:1.05; }
 .score-square small { font-size:.7rem; font-weight:650; }
 [data-rank="best"] .score-square::before { content:'★'; position:absolute; top:1px; right:3px; font-size:.62rem; }
-[data-rank="cross"] .score-square { font-size:1.4rem; }
+[data-cross-out] .score-square { color:#ae2036; font-size:1.7rem; }
 .choice-key { color:var(--muted); font-size:.8rem; margin:.45rem 0; }
 .choice-key b { color:#19567f; }
 .choice-key span { margin-inline-start:.65rem; }
+.roll-float-area { display:none; }
+@media (max-width:720px) {
+  .roll-float-area { display:block; position:fixed; z-index:7; pointer-events:none;
+    inset:max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+  [data-floating-roll] { position:absolute; width:60px; height:60px; padding:0;
+    left:clamp(0px,var(--roll-x,100%),calc(100% - 60px)); top:clamp(0px,var(--roll-y,100%),calc(100% - 60px));
+    pointer-events:auto; touch-action:none; user-select:none; -webkit-user-select:none;
+    display:grid; align-content:center; justify-items:center; gap:2px; line-height:1;
+    border-radius:50%; background:rgb(255 217 132 / 84%); color:#30260e; border:1px solid #926e28;
+    box-shadow:0 2px 6px #182d2333; font-size:1.06rem; font-weight:750; }
+  [data-floating-roll] small { font-size:.7rem; }
+  [data-floating-roll][aria-disabled="true"] { opacity:.52; }
+}
 .personal-card { margin:1rem 0; }
 .personal-card > summary { font-weight:700; }
 .inline-confirm { height:48px; width:4rem; padding:0; font-size:.75rem; line-height:1; white-space:nowrap; }

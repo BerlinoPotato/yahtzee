@@ -6,7 +6,7 @@ import {rosterChanges} from './profile.js';
 import { adminAccess, soloAccess, getAdminUser } from './admin-auth.js';
 import * as config from './config.js';
 import { getOneTapScoring, setOneTapScoring, deliverLink, gameLibrary, requiresAdmin, readRoute, reconcileScore, scoreRequest } from './client-state.js';
-import { CATEGORIES, escape, gameCatalog, lineSignInHandoff, loginView, render, revealScorecardColumn, scorecardColumn } from './views.js';
+import { CATEGORIES, escape, gameCatalog, lineSignInHandoff, loginView, preserveScoreFade, render, revealScorecardColumn, scorecardColumn } from './views.js';
 
 // Delegation keeps the hold active through live scorecard redraws.
 let compareInput;
@@ -97,7 +97,9 @@ function draw() {
   const profilesOpen = app.querySelector('.profile-editor')?.open;
   const profileDrafts = [...app.querySelectorAll('form[data-profile-slot]')];
   const wasShowingPodium = Boolean(app.querySelector('.round-podium[open]'));
+  const finishFade = preserveScoreFade(app);
   app.innerHTML = html;
+  finishFade();
   lastHTML = html;
   const settings = app.querySelector('.score-settings');
   if (settings && settingsOpen !== undefined) settings.open = settingsOpen;

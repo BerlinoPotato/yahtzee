@@ -4,7 +4,7 @@ import {profileEditor,rosterChanges} from './profile.js';
 import {deliverResult} from './result-export.js';
 import {getOneTapScoring, deliverLink} from './client-state.js';
 import { OnlineService } from './online-provider.js';
-import { CATEGORIES, revealScorecardColumn, scorecardColumn } from './views.js';
+import { CATEGORIES, preserveScoreFade, revealScorecardColumn, scorecardColumn } from './views.js';
 import {scoreRecapEnabled} from './dice-model.js';
 import { normalizeOnline, completedRound, onlineRoundPodium, onlineControls, clockDisplay, confirmationDice, recheckAccess, renderOnline, rollWindow } from './online-views.js';
 
@@ -245,6 +245,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
     s.now = serverNow();
     const html = renderOnline(s);
     if (html !== lastHTML) {
+      const finishFade = preserveScoreFade(root);
       const focus = document.activeElement;
       const tableFocus = tableNode?.contains(focus) ? focus : null;
       const name = root.contains(focus) ? focus.name : null;
@@ -261,6 +262,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
       } else {
         root.innerHTML = html;
       }
+      finishFade();
       lastHTML = html;
       const target = root.querySelector('[data-online-table]');
       if (target) {
@@ -564,10 +566,40 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
   on(root,'input',input); on(root,'change',input);
   on(root,'compositionstart',() => { composing = true; });
   on(root,'compositionend',event => { composing = false; input(event); requestAnimationFrame(draw); });
+  let drag, suppressRollClick = false;
+  on(root,'pointerdown',event => {
+    const button = event.target.closest('[data-floating-roll]');
+    if (!button || button.disabled || !event.isPrimary || event.button !== 0) return;
+    const rect = button.getBoundingClientRect();
+    suppressRollClick = false;
+    drag = {button,id:event.pointerId,x:event.clientX,y:event.clientY,offsetX:event.clientX-rect.left,offsetY:event.clientY-rect.top};
+    button.setPointerCapture(event.pointerId);
+  });
+  function moveRoll(event) {
+    if (drag?.id !== event.pointerId) return;
+    if (Math.hypot(event.clientX-drag.x,event.clientY-drag.y) >= 8) suppressRollClick = true;
+    if (!suppressRollClick || !drag.button.isConnected) return;
+    const area = drag.button.parentElement.getBoundingClientRect();
+    root.style.setProperty('--roll-x', (event.clientX-area.left-drag.offsetX)+'px');
+    root.style.setProperty('--roll-y', (event.clientY-area.top-drag.offsetY)+'px');
+  }
+  on(root,'pointermove',moveRoll);
+  on(root,'pointerup',event => {
+    if (drag?.id !== event.pointerId) return;
+    moveRoll(event);
+    drag = null;
+  });
+  function cancelDrag(event) {
+    if (drag?.id === event.pointerId) { suppressRollClick = true; drag = null; }
+  }
+  on(root,'pointercancel',cancelDrag);
+  on(root,'lostpointercapture',cancelDrag);
   on(root,'click',event => {
     if (event.target.closest('[data-score-review] > summary')) requestAnimationFrame(()=>revealScorecardColumn(root));
     const button = event.target.closest('button[data-online]');
     if (!button || button.disabled) return;
+    if (button.hasAttribute('data-floating-roll') && (button.getAttribute('aria-disabled') === 'true' ||
+        (suppressRollClick && event.detail))) return;
     const {online:action,id} = button.dataset;
     if (action === 'export-result' || action === 'share-result') {
       if (route.kind === 'admin' && s.role === 'admin' && s.game && !s.denied) {
@@ -614,5 +646,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
   return () => {
     closed = true; clearInterval(podiumCountdown); podiumDialog?.remove(); profileDialog?.close(); clearInterval(timer); clearTimeout(retryHandle); clearConfirmation(); events.abort(); renderer?.destroy(); service?.close();
     root.classList.remove('online-screen');
+    root.style.removeProperty('--roll-x');
+    root.style.removeProperty('--roll-y');
   };
 }

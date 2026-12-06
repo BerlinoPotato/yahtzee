@@ -249,7 +249,7 @@ export function choiceCells(game,scores,options,selected,{online = false, disabl
     const choose = (online ? 'data-online="select"' : 'data-action="assisted"') + ' data-id="'+category+'"';
     const confirm = online ? 'type="button" data-online="confirm" data-id="'+category+'"' : 'type="submit"';
     return '<td class="online-choice' + (preview ? ' selected' : '') + '" data-choice="'+category+'" data-rank="'+rank+'"' +
-      (online ? ' data-online-eligible' : '') + '>' + (preview ?
+      (short === '×' ? ' data-cross-out' : '') + (online ? ' data-online-eligible' : '') + '>' + (preview ?
         '<button '+confirm+' class="primary inline-confirm"'+blocked+' aria-label="'+
           escape((pending ? 'Check saved score' : 'CONFIRM')+' '+CATEGORIES[category].label+', '+points)+'">'+
           (pending ? 'CHECK' : 'CONFIRM')+'</button>' :
@@ -280,7 +280,42 @@ export function personalReview(game,player,card) {
     (game.ruleset === 'column13' ? '/13 categories this round' : ' categories locked') + '</summary>'+card+'</details>';
 }
 
-function scoringCell(entry, category, round, game, draft, busy, currentCell) {
+function latestScore(scores) {
+  return scores.reduce((last, entry) => !last || entry.round > last.round ||
+    (entry.round === last.round && (entry.ordinal ?? 0) >= (last.ordinal ?? 0)) ? entry : last, null);
+}
+
+const scoreFades = new WeakMap();
+// Redraws can replace a mark mid-fade. Carry its original expiry across that redraw.
+export function preserveScoreFade(root) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {};
+  const recent = new Map(), fading = new Map();
+  const cells = () => root.querySelectorAll('[data-score-key]');
+  for (const cell of cells()) {
+    if (cell.hasAttribute('data-latest-score')) recent.set(cell.dataset.scorePlayer,cell.dataset.scoreKey);
+    const fade = scoreFades.get(cell.querySelector('.locked-mark'));
+    if (fade?.until > performance.now()) fading.set(fade.key,fade.until);
+  }
+  return () => {
+    const now = performance.now();
+    for (const cell of root.querySelectorAll('[data-latest-score]')) {
+      const old = recent.get(cell.dataset.scorePlayer);
+      if (old && old !== cell.dataset.scoreKey) fading.set(old,now + 850);
+    }
+    for (const cell of cells()) {
+      const key = cell.dataset.scoreKey, until = fading.get(key);
+      const mark = cell.querySelector('.locked-mark');
+      const fade = scoreFades.get(mark);
+      if (fade && fade.key !== key) fade.animation.cancel();
+      if (!(until > now) || cell.hasAttribute('data-latest-score') || fade?.until === until && fade.key === key) continue;
+      const animation = mark.animate([{backgroundColor:'#176044',color:'white'},{}],
+        {duration:850,delay:until-now-850,easing:'ease-out'});
+      scoreFades.set(mark,{key,until,animation});
+    }
+  };
+}
+
+function scoringCell(entry, category, round, game, draft, busy, currentCell, latest, playerId) {
   if (entry?.round === round) {
     const circle = entry.crossed ? '<span class="locked-mark" role="img" aria-label="Crossed" title="Crossed">×</span>' :
       '<span class="locked-mark">' + escape(entry.value) + '</span>';
@@ -292,7 +327,10 @@ function scoringCell(entry, category, round, game, draft, busy, currentCell) {
       mark = '<span class="locked-result">' + circle + '<span class="score-delta '+(delta>0?'above':'below')+
         '" role="img" aria-label="'+description+'" title="'+description+'">'+(delta>0?'+':'')+delta+'</span></span>';
     }
-    return (entry.crossed ? '<td class="locked crossed">' : '<td class="locked" title="Confirmed score">') + mark + '</td>';
+    const recent = entry === latest ? ' data-latest-score title="Latest confirmed score"' : ' title="Confirmed score"';
+    const key = escape(playerId) + '/' + round + '/' + category;
+    return '<td data-score-player="' + escape(playerId) + '" data-score-key="' + key + '" class="locked' +
+      (entry.crossed ? ' crossed' : '') + '"' + recent + '>' + mark + '</td>';
   }
   if (!entry && round === game.round && currentCell) return currentCell(category) || emptyCell;
   if (!draft || entry || round !== game.round) return emptyCell;
@@ -315,14 +353,14 @@ export function soloScorecard(game, human, round, navigation, currentCell) {
   const players = [human, ...game.players.filter(player => player.id !== human.id)];
   const columns = players.map(player => {
     const entries = player.scores.filter(score => score.round === round);
-    return {player, entries, total:totals(entries),
+    return {player, entries, latest:latestScore(player.scores), total:totals(entries),
       running:gameTotals(game,player.scores.filter(score => score.round <= round)).grand};
   });
   const headings = columns.map(({player}) => '<th scope="col">' + diceSetIcon(player) + avatarMarkup(player) + escape(playerName(player)) +
     '<small>' + (player.id === human.id ? 'You' : 'Robot') + '</small></th>').join('');
   const rows = CATEGORIES.map((rules,category) => '<tr>' + categoryHeading(rules,category) +
-    columns.map(({player,entries}) => scoringCell(entries.find(entry => entry.category === category),
-      category,round,game,null,false,player.id === human.id && currentCell)).join('') + '</tr>');
+    columns.map(({player,entries,latest}) => scoringCell(entries.find(entry => entry.category === category),
+      category,round,game,null,false,player.id === human.id && currentCell,latest,player.id)).join('') + '</tr>');
   const sum = (label,value,style = '') => '<tr class="sum ' + style + '"><th scope="row">' + label +
     '</th>' + columns.map(column => '<td>' + value(column) + '</td>').join('') + '</tr>';
   const table = '<thead><tr><th scope="col">Category / dice</th>' + headings + '</tr></thead><tbody>' +
@@ -362,11 +400,12 @@ function scorecard(game, player, model, editable = false) {
     '<td>' + total[key] + '</td></tr>';
   const section = label => '<tr class="section-heading"><th scope="row">' + label + '</th>' +
     '<td colspan="' + (rounds.length + 1) + '"></td></tr>';
+  const latest = latestScore(player.scores);
   const rows = CATEGORIES.map((rules, category) => {
     const entries = player.scores.filter(score => score.category === category);
     return '<tr>' + categoryHeading(rules,category) +
       rounds.map(round => scoringCell(column ? entries.find(entry=>entry.round === round) : entries[0], category, round, game,
-        open && !faces ? model.draft : null, model.busy, !atRound && currentCell)).join('') +
+        open && !faces ? model.draft : null, model.busy, !atRound && currentCell,latest,player.id)).join('') +
       (entries.length ? '<td>' + entries.reduce((sum,entry)=>sum+Number(entry.value),0) + '</td>' : emptyCell) + '</tr>';
   });
   const markup = '<thead><tr><th scope="col">Category / dice</th>' + rounds.map(round => roundHeading(game, round)).join('') +

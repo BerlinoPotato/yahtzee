@@ -93,7 +93,8 @@ try {
       assert.equal(box.width,box.height); assert.ok(box.width>=48);
       colors.add(await button.evaluate(el=>getComputedStyle(el).backgroundColor));
     }
-    assert.deepEqual([...colors],['rgb(101, 162, 228)']);
+    assert.deepEqual([...colors],['rgb(198, 228, 251)']);
+    assert.equal(await cross.evaluate(el=>getComputedStyle(el).color),'rgb(174, 32, 54)');
     if (mode==='online' && process.env.CAPTURE_CARD) await card.locator('.score-scroll').screenshot({path:'.local/score-choices-mobile.png'});
     await card.locator('.score-scroll').evaluate(el=>{
       const current = el.querySelector('thead [aria-current="step"]');
@@ -113,8 +114,11 @@ try {
     const finalCategory = mode === 'online' ? 0 : 11;
     const finalSquare = mode === 'online' ? best.locator('.score-square') : cross;
     await finalSquare.press('Enter');
+    const oldKey = await card.locator('[data-latest-score]').getAttribute('data-score-key');
     await card.locator('[data-choice="'+finalCategory+'"] .inline-confirm').click();
     await card.locator('.score-square').first().waitFor({state:'detached'});
+    const previous = card.locator('[data-score-key="'+oldKey+'"] .locked-mark');
+    assert.ok(await previous.evaluate(mark=>mark.getAnimations().length > 0),mode+' fades the previous confirmation');
     const manual = await savedScore(0);
     assert.equal(manual.category,finalCategory);
     assert.equal(manual.value,mode === 'online' ? 2 : 0);

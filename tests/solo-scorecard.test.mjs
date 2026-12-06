@@ -20,6 +20,22 @@ function grid(html) {
   return table[1];
 }
 
+test('each seat highlights its latest confirmed turn independently of the current preview', () => {
+  const scores = [{round:2, ordinal:2, category:5, value:12}, {round:2, ordinal:1, category:2, value:6}];
+  const html = render({players:[{...players[0],scores},players[1]]});
+  const table = grid(html);
+  assert.equal((table.match(/data-latest-score/g) || []).length,2);
+  assert.match(table.match(/class="category">Sixes<.*?<\/tr>/)[0],/data-latest-score/);
+  assert.doesNotMatch(table.match(/class="category">Threes<.*?<\/tr>/)[0],/data-latest-score/);
+  assert.match(table,/data-cross-out/);
+});
+
+test('floating Roll belongs to the active player and obeys the normal roll limit', () => {
+  assert.match(render(),/data-floating-roll/);
+  assert.doesNotMatch(render({}, {slot:'1'}),/data-floating-roll/);
+  assert.match(render({turn:{slot:'0',rolls:3,dice:[1,2,3,4,5]}}),/data-floating-roll[^>]*aria-disabled="true"/);
+});
+
 test('locked upper scores compare with three matching dice, and lower scores have no badge',()=>{
   const values=[1,6,12,0,25,12,27];
   const scores=values.map((value,category)=>({round:2,category,value,crossed:category===3}));
@@ -49,7 +65,7 @@ test('solo round compares all players and limits dice choices to the current hum
 
 test('past rounds and robot turns stay read-only and multiplayer keeps personal review', () => {
   const past = grid(render({}, {tab:'round-1'}));
-  assert.match(past,/title="Confirmed score"><span class="locked-mark">50<\/span><\/td>/);
+  assert.match(past,/title="Latest confirmed score"><span class="locked-mark">50<\/span><\/td>/);
   assert.doesNotMatch(past,/data-online="(?:select|confirm)"/);
   assert.doesNotMatch(grid(render({turn:{slot:'1',rolls:0}})),/data-online="(?:select|confirm)"/);
   const ordinary = render({solo:false});

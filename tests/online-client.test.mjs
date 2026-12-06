@@ -116,7 +116,7 @@ test('the active player previews and confirms in the unused current-round cell o
   assert.equal((html.match(/data-online="confirm"/g)||[]).length,1);
   assert.equal((html.match(/<table class="score-table category-table"/g)||[]).length,1);
   assert.doesNotMatch(html,/online-options|data-online="select" data-id="0"/);
-  assert.match(html,/<td class="locked" title="Confirmed score"><span class="locked-mark">3<\/span><\/td>/);
+  assert.match(html,/class="locked" data-latest-score title="Latest confirmed score"><span class="locked-mark">3<\/span><\/td>/);
   const unselected = renderOnline({...s,game:{...game,turn:{...game.turn,selection:null}}});
   assert.match(unselected,/<td[^>]*data-online-eligible[^>]*><button[^>]*data-online="select" data-id="12"/);
   assert.match(unselected,/<td[^>]*data-choice="11"[^>]*><button[^>]*>0<\/button>/);

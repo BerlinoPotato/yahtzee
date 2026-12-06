@@ -194,7 +194,7 @@ test('column scorecards show repeated categories, crossed boxes, round bonuses a
   const data = {game:columnGame,players:[player,sam]};
   const detail = render({data,tab:alex.id});
   const firstRow = detail.match(/<span class="category">Ones<\/span>.*?<\/tr>/)[0];
-  assert.match(firstRow,/class="locked-mark">3<\/span><\/td><td class="locked"[^>]*>.*?class="locked-mark">1<\/span><span class="score-delta below"[^>]*>-2<\/span>/);
+  assert.match(firstRow,/class="locked-mark">3<\/span><\/td><td [^>]*data-latest-score[^>]*>.*?class="locked-mark">1<\/span><span class="score-delta below"[^>]*>-2<\/span>/);
   assert.match(firstRow,/<td>4<\/td><\/tr>/);
   assert.match(detail,/aria-label="Crossed"[^>]*>×/);
   assert.match(detail,/Round 2[^<]*1\/13/);

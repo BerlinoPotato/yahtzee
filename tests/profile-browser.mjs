@@ -77,7 +77,7 @@ try {
   await player.locator('[data-rank="cross"] .score-square:enabled').first().waitFor();
   const choiceColors=await player.locator('.score-square:enabled').evaluateAll(
     choices=>[...new Set(choices.map(choice=>getComputedStyle(choice).backgroundColor))]);
-  assert.deepEqual(choiceColors,['rgb(101, 162, 228)']);
+  assert.deepEqual(choiceColors,['rgb(198, 228, 251)']);
   console.log('PASS game-scoped robot rename, PNG to 96px JPEG upload/removal, robot and human dice sets, peer scorecard and tray synchronization, reload.');
 } catch(error) {
   console.error(String(error.message).replace(/[a-f0-9]{32}/gi,'[private ID]'));process.exitCode=1;

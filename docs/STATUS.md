@@ -1,5 +1,11 @@
 # Yahtzee Live status
 
+## Scorecard and mobile Roll, frontend 0.11.3
+
+Calculated choices use pale blue, larger navy points and a red × for column cross-outs. Each player's newest confirmed score has a dark-green mark with white text. On confirmation, the previous mark fades for 850 ms, including across Physical redraws. Reduced-motion mode switches immediately. The active Online or Solo player can tap or drag a translucent Roll button on phones.
+
+Local verification on December 6 passed all 143 unit tests. Four Chromium scripts passed: `solo-scorecard-browser.mjs`, `scorecard-browser.mjs`, `score-badges-browser.mjs` and `profile-browser.mjs`. Independent sessions on the local Firebase emulators covered drag, cancellation, single-tap reroll, resize, fallback controls, confirmation, fade, peer synchronization and reload. Phone sizes were simulated.
+
 ## Solo game handoff, frontend 0.11.2
 
 A Solo owner link uses the Google account that created the game. On a second device with a different approved account, the old screen showed an unavailable private invitation and offered no account switch. The recovery screen now identifies the local account, offers switching on the same game URL and distinguishes a missing game. The owner can see their email under Google account on the original device. Other players cannot discover the owner's email through the link.
