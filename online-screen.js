@@ -1,6 +1,6 @@
 import {soloSeats} from './lobby.js';
 import {roundPodium} from './podium.js';
-import {profileEditor,profileChanges} from './profile.js';
+import {profileEditor,rosterChanges} from './profile.js';
 import {deliverResult} from './result-export.js';
 import {getOneTapScoring, deliverLink} from './client-state.js';
 import { OnlineService } from './online-provider.js';
@@ -501,17 +501,15 @@ export function mountOnline(root, route, endpoint) {
     dialog.onsubmit = async event => {
       event.preventDefault();
       if (saving) return;
-      const form = event.target;
-      const player = s.game?.players.find(p => p.id === form.dataset.profileSlot);
-      if (!player || !s.online || s.denied) { status.textContent = 'Reconnect before saving a profile.'; return; }
+      if (!s.online || s.denied) { status.textContent = 'Reconnect before saving your changes.'; return; }
       saving = true;
-      const submit = form.querySelector('[type="submit"]');
+      const submit = dialog.querySelector('[data-save-profiles] button');
       submit.disabled = true;
       try {
-        const changes = await profileChanges(form,player);
+        const changes = await rosterChanges(dialog);
         if (!current() || !dialog.open) return;
-        const result = await act('profile',changes);
-        if (result || s.pending) dialog.close();
+        const result = changes.length === 1 ? await act('profile',changes[0]) : await act('profiles',{changes});
+        if (result) dialog.close();
         else status.textContent = s.notice || 'Wait for the current action and try again.';
       } catch (error) { status.textContent = error.message; }
       finally { saving = false; submit.disabled = false; }

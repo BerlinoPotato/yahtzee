@@ -506,6 +506,13 @@ export function transition(record, uid, request, context, isAdmin = false, isSol
     }
     if (request.action === 'ready') readyForRound(next, access, request, context);
     else if (request.action === 'profile') applyProfile(next.public, access, request);
+    else if (request.action === 'profiles') {
+      const entries=request.changes;
+      requireThat(Array.isArray(entries) && entries.length > 0 && entries.length <= 20 &&
+        entries.every(entry=>entry && typeof entry.slot === 'string') &&
+        new Set(entries.map(entry=>entry.slot)).size === entries.length,400,'Invalid profile changes.');
+      for (const entry of entries) applyProfile(next.public,access,entry);
+    }
     else if (request.action === 'next-round') startNextRound(next, access, context);
     else if (access.role === 'admin') slot = applyAdmin(next, request, context);
     else applyPlayer(next, access.slot, request, context);

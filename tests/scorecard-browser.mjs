@@ -50,6 +50,10 @@ try {
   for (const mode of ['online','physical']) {
     const openPlayer = async slot => {
       const page = await browser.newPage({viewport:{width:360,height:780},hasTouch:true});
+      if (process.env.PROFILE_TEST_API_PORT) await page.route('**/config.js',async route=>{
+        const response=await route.fetch();
+        await route.fulfill({response,body:(await response.text()).replace('127.0.0.1:8790','127.0.0.1:'+Number(process.env.PROFILE_TEST_API_PORT))});
+      });
       await page.goto(site+(mode==='online' ? '#online/play/'+online+'/' : '#play/')+players[slot].secret);
       return page;
     };
@@ -89,7 +93,7 @@ try {
       assert.equal(box.width,box.height); assert.ok(box.width>=48);
       colors.add(await button.evaluate(el=>getComputedStyle(el).backgroundColor));
     }
-    assert.equal(colors.size,3);
+    assert.deepEqual([...colors],['rgb(101, 162, 228)']);
     if (mode==='online' && process.env.CAPTURE_CARD) await card.locator('.score-scroll').screenshot({path:'.local/score-choices-mobile.png'});
     await card.locator('.score-scroll').evaluate(el=>{
       const current = el.querySelector('thead [aria-current="step"]');

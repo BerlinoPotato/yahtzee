@@ -1,5 +1,11 @@
 # Yahtzee Live status
 
+## Shared profile save and blue score choices, 0.10.2
+
+Player profiles now have one Save all changes action. Names, dice sets and photos are validated before writing. Physical uses one multi-path update and Online uses one server transaction with per-seat permission checks. All available score squares use the same light blue, including cross-outs. Locked values retain their circles.
+
+Verified 36 focused unit tests, independent Solo player sessions with multi-profile changes and validation recovery, the Physical multiplayer browser suite, and computed score-choice colors in Solo and at 360 px in Online and Physical. Online multi-profile saving requires Render 0.10.2.
+
 ## Visual dice picker, frontend 0.10.1
 
 Each player profile shows all ten named dice previews as a responsive radio group. The preview uses the same body, pip colors and motifs as the player's dice. Two focused profile tests passed. Isolated Chromium verified the ten previews at widths of 360, 390 and 1100 px, changing a human and a robot independently, saving, reopening and synchronizing the change to a second browser session. This release uses the existing 0.10.0 server.

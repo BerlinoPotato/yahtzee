@@ -73,7 +73,7 @@ export function onlineServer({ store, verifyIdToken, allowedOrigins, retentionSe
       catch { onError(); return send(503, { error:'Cleanup incomplete. Retry the sweep.' }); }
       finally { sweeping = false; }
     }
-    if (!['/online/session','/online/actions','/online/list','/online/delete','/online/invite'].includes(route)) return send(404, { error: 'Not found.' });
+    if (!['/online/session','/online/actions','/online/profiles','/online/list','/online/delete','/online/invite'].includes(route)) return send(404, { error: 'Not found.' });
     if (request.method === 'OPTIONS') return send(204);
     if (request.method !== 'POST') {
       response.setHeader('Allow', 'POST, OPTIONS');
@@ -90,7 +90,8 @@ export function onlineServer({ store, verifyIdToken, allowedOrigins, retentionSe
         throw new GameError(401, 'A valid Firebase login is required.');
       }
       consume(claims.uid);
-      const body = await readJson(request, route === '/online/actions' ? 20 * 1024 : 8192);
+      const body = await readJson(request, route === '/online/profiles' ? 340 * 1024 : route === '/online/actions' ? 20 * 1024 : 8192);
+      if (route === '/online/profiles' && body.action !== 'profiles') throw new GameError(400,'Expected profile changes.');
       const {admin, solo} = await store.access(claims);
       if (route === '/online/list' || route === '/online/delete' || route === '/online/invite') {
         if (!admin) throw new GameError(403, 'Administrator access is required.');

@@ -2,6 +2,12 @@
 import assert from 'node:assert/strict';
 import {avatarMarkup,profileEditor,profileChanges} from '../profile.js';
 
+test('a whole roster shares one save action',()=>{
+  const html=profileEditor([{id:'0',name:'A'},{id:'1',name:'B'}]);
+  assert.equal((html.match(/type="submit"/g)||[]).length,1);
+  assert.match(html,/Save all changes/);
+});
+
 test('profiles offer ten dice sets and submit only the changed set',async()=>{
   const player={id:'0',name:'A',diceSet:'navy'};
   const html=profileEditor([player]);

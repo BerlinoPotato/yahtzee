@@ -79,6 +79,17 @@ test('dice sets follow seat profile permissions and preserve the current roll',(
   assert.throws(()=>move(room,alice,'profile',{slot:'0',diceSet:'unknown'}),status(400));
 });
 
+test('batch profile changes commit together and enforce every seat permission',()=>{
+  const room=move(lobby(),host,'start');
+  const changes=[{slot:'0',name:'Amy'},{slot:'1',diceSet:'ice'}];
+  const saved=move(room,host,'profiles',{changes});
+  assert.equal(saved.public.players[0].name,'Amy');
+  assert.equal(saved.public.players[1].diceSet,'ice');
+  assert.throws(()=>move(room,alice,'profiles',{changes}),status(403));
+  assert.throws(()=>move(room,host,'profiles',{changes:[changes[0],{slot:'1',diceSet:'bad'}]}),status(400));
+  assert.equal(room.public.players[0].name,'Alice');
+});
+
 test('in-game profiles respect seat ownership, replay and turn continuity', () => {
   const started = move(lobby(), host, 'start');
   const cmd = command(started, 'profile', { slot:'1', name:'  Robert  ' });

@@ -2,7 +2,7 @@ import { scoreOptions, scoresForRound } from './js/dice-scoring.mjs';
 import { FirebaseGame, createFirebaseClient, clearPhysicalInvites, listPhysicalGames, deletePhysicalGame } from './firebase-provider.js';
 import { clearOnlineInvites, listOnlineGames, deleteOnlineGame } from './online-provider.js';
 import {deliverResult} from './result-export.js';
-import {profileChanges} from './profile.js';
+import {rosterChanges} from './profile.js';
 import { adminAccess, soloAccess, getAdminUser } from './admin-auth.js';
 import * as config from './config.js';
 import { getOneTapScoring, setOneTapScoring, deliverLink, gameLibrary, requiresAdmin, readRoute, reconcileScore, scoreRequest } from './client-state.js';
@@ -83,6 +83,8 @@ function draw() {
     if (fields.profileName.value !== fields.profileName.defaultValue)
       replacement.elements.profileName.value = fields.profileName.value;
     if (fields.profilePicture.files.length) replacement.elements.profilePicture.replaceWith(fields.profilePicture);
+    const picked = draft.querySelector('[name="diceSet"]:checked');
+    if (picked && !picked.defaultChecked && replacement.elements.diceSet) replacement.elements.diceSet.value=picked.value;
     if (fields.removePicture?.checked && replacement.elements.removePicture) replacement.elements.removePicture.checked = true;
   }
   if (focusKey) {
@@ -342,10 +344,8 @@ async function change(action, playerId, profileForm) {
         body = { id, name: form.playerName.trim() };
         break;
       case 'profile': {
-        const player = kind === 'play' ? state.data.player : state.data.players.find(item => item.id === playerId);
-        if (player?.id !== playerId) return;
         state.busy = true;
-        try { body = await profileChanges(profileForm, player); }
+        try { body = {changes:await rosterChanges(profileForm.closest('.profile-editor'))}; }
         finally { state.busy = false; }
         if (!isCurrent(state) || state.denied) return;
         break;
@@ -394,8 +394,8 @@ async function change(action, playerId, profileForm) {
     }
     if (action === 'rotate') { updateLinks(state); state.notice = 'Private link replaced. Share the new player link.'; }
     if (action === 'profile') {
-      app.querySelector('[data-profile-slot="' + body.slot + '"]')?.reset();
-      state.notice = 'Profile saved.';
+      for (const entry of body.changes) app.querySelector('[data-profile-slot="' + entry.slot + '"]')?.reset();
+      state.notice = 'All profile changes saved.';
     }
   } catch (error) {
     const uncertain = !error.status || error.status >= 500;
@@ -501,7 +501,7 @@ app.addEventListener('compositionend', event => { composing = false; trackInput(
 app.addEventListener('submit', event => {
   if (!current || current.gated || current.route.mode === 'online') return;
   event.preventDefault();
-  if (event.target.hasAttribute('data-profile-slot')) {
+  if (event.target.closest('.profile-editor')) {
     change('profile', event.target.dataset.profileSlot, event.target);
     return;
   }

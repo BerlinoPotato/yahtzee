@@ -319,6 +319,8 @@ summary { display: inline-list-item; min-height: 48px; padding-block: .55rem; cu
 .profile-editor .remove-picture { display:flex; align-items:center; gap:.4rem; }
 .profile-editor .remove-picture input { width:auto; }
 .profile-editor form > button { justify-self:start; }
+.profile-editor form[data-save-profiles] {position:sticky; bottom:0; z-index:1; margin:0; background:white}
+.profile-editor [data-save-profiles] button {width:100%}
 .dice-gallery {border:0; padding:0; margin:0; min-width:0}
 .dice-gallery legend {padding:0; margin-bottom:.35rem; font-weight:700}
 .dice-gallery > div {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,5.1rem),1fr)); gap:.35rem}

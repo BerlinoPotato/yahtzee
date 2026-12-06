@@ -294,13 +294,15 @@ export class FirebaseGame {
       }
       if (action === 'advance') return set(ref(db, gamePath + '/meta'), advanceMeta(data.game));
       if (action === 'profile') {
-        const targetSlot = slot ?? body.slot;
-        if (!/^(?:[0-9]|1[0-9])$/.test(targetSlot) || targetSlot !== body.slot) throw denial();
         const changes = {};
-        if (body.name !== undefined) changes.name = body.name;
-        if (body.avatar !== undefined) changes.avatar = body.avatar;
-        if (body.diceSet !== undefined) changes.diceSet = body.diceSet;
-        return update(ref(db, gamePath + '/players/' + targetSlot), changes);
+        for (const entry of body.changes ?? [body]) {
+          const targetSlot = slot ?? entry.slot;
+          if (!/^(?:[0-9]|1[0-9])$/.test(targetSlot) || targetSlot !== entry.slot) throw denial();
+          for (const key of ['name','avatar','diceSet']) {
+            if (entry[key] !== undefined) changes[targetSlot+'/'+key] = entry[key];
+          }
+        }
+        return update(ref(db, gamePath + '/players'), changes);
       }
       const playerPath = gamePath + '/players/' + slot;
       if (action === 'name') return set(ref(db, playerPath + '/name'), body.name);

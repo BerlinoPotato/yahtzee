@@ -46,9 +46,17 @@ try {
     return canvas.toDataURL('image/png').split(',')[1];
   });
   await form.locator('[name=profileName]').fill('Wanda');
+  const ownerForm=player.locator('dialog form[data-profile-slot="0"]');
+  await ownerForm.locator('[name=profileName]').fill('');
+  await player.getByRole('button',{name:'Save all changes'}).click();
+  await player.locator('.profile-status').filter({hasText:'Enter a name'}).waitFor();
+  assert.equal(await form.locator('[name=profileName]').inputValue(),'Wanda');
+  await ownerForm.locator('[name=profileName]').fill('Alex');
+  await ownerForm.locator('label').filter({has:player.getByRole('radio',{name:'Jade',exact:true})}).click();
   await form.locator('label').filter({has:player.getByRole('radio',{name:'Speckled egg',exact:true})}).click();
   await form.locator('input[type=file]').setInputFiles({name:'robot.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')});
-  await form.getByRole('button',{name:'Save profile'}).click();
+  await player.getByRole('button',{name:'Save all changes'}).click();
+  await peer.locator('.solo-score-table th').filter({hasText:'Alex'}).waitFor();
   const heading=peer.locator('.solo-score-table th').filter({hasText:'Wanda'});
   const thumb=heading.locator('img');
   await thumb.waitFor();
@@ -60,12 +68,16 @@ try {
   assert.equal(await again.locator('[name=profileName]').inputValue(),'Wanda');
   assert.equal(await again.locator('[name=diceSet]:checked').inputValue(),'egg');
   await again.locator('[name=removePicture]').check();
-  await again.getByRole('button',{name:'Save profile'}).click();
+  await player.getByRole('button',{name:'Save all changes'}).click();
   await thumb.waitFor({state:'detached'});
-  const own = await open('0');
-  await own.locator('label').filter({has:player.getByRole('radio',{name:'Jade',exact:true})}).click();
-  await own.getByRole('button',{name:'Save profile'}).click();
   await peer.locator('.dice-table[data-dice-set="jade"]').waitFor();
+  const openScores=player.locator('details.rail-scores[open] > summary');
+  if (await openScores.count()) await openScores.click();
+  await player.locator('[data-dice-action="roll"]').click();
+  await player.locator('[data-rank="cross"] .score-square:enabled').first().waitFor();
+  const choiceColors=await player.locator('.score-square:enabled').evaluateAll(
+    choices=>[...new Set(choices.map(choice=>getComputedStyle(choice).backgroundColor))]);
+  assert.deepEqual(choiceColors,['rgb(101, 162, 228)']);
   console.log('PASS game-scoped robot rename, PNG to 96px JPEG upload/removal, robot and human dice sets, peer scorecard and tray synchronization, reload.');
 } catch(error) {
   console.error(String(error.message).replace(/[a-f0-9]{32}/gi,'[private ID]'));process.exitCode=1;

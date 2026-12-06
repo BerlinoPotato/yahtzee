@@ -139,7 +139,7 @@ export class OnlineService {
   }
 
   async send(command) {
-    const result = await this.post('actions',command.body,command.user);
+    const result = await this.post(command.body.action === 'profiles' ? 'profiles' : 'actions',command.body,command.user);
     const {action,gameId} = command.body;
     if (!this.closed && command.seed) {
       const slot = action === 'rotate' ? command.body.slot : result.slot ??

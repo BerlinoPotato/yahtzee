@@ -40,9 +40,10 @@ export function profileEditor(players,{diceSetsEnabled=true}={}) {
       (diceSetsEnabled ? diceSetPicker(player) : '') +
       '<label>Picture<input name="profilePicture" type="file" accept="image/jpeg,image/png,image/webp"></label>' +
       (picture ? '<label class="remove-picture"><input name="removePicture" type="checkbox"> Remove picture</label>' : '') +
-      '<button type="submit" class="primary">Save profile</button></form>';
+      '</form>';
   }).join('');
-  return '<details class="profile-editor"><summary>Player profiles</summary><p class="note">Names and pictures apply to this game.</p>' + forms + '</details>';
+  return '<details class="profile-editor"><summary>Player profiles</summary><p class="note">Changes apply to this game.</p>' + forms +
+    '<form data-save-profiles><button type="submit" class="primary">Save all changes</button></form></details>';
 }
 
 export async function readAvatar(file) {
@@ -71,7 +72,7 @@ export async function readAvatar(file) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-export async function profileChanges(form,player) {
+export async function profileChanges(form,player,skipUnchanged=false) {
   const fields = form.elements;
   const name = fields.profileName.value.trim();
   const changes = {slot:String(form.dataset.profileSlot)};
@@ -87,6 +88,25 @@ export async function profileChanges(form,player) {
   if (file && fields.removePicture?.checked) throw new Error('Choose a new picture or remove the current one.');
   if (file) changes.avatar = await readAvatar(file);
   else if (fields.removePicture?.checked) changes.avatar = null;
-  if (Object.keys(changes).length === 1) throw new Error('Change the name, picture or dice set first.');
+  if (Object.keys(changes).length === 1) {
+    if (skipUnchanged) return null;
+    throw new Error('Change the name, picture or dice set first.');
+  }
+  return changes;
+}
+
+export async function rosterChanges(editor) {
+  const changes=[];
+  for (const form of editor.querySelectorAll('form[data-profile-slot]')) {
+    const original = {name:form.elements.profileName.defaultValue,
+      diceSet:form.querySelector('[name="diceSet"][checked]')?.value};
+    try {
+      const entry=await profileChanges(form,original,true);
+      if (entry) changes.push(entry);
+    } catch (error) {
+      throw new Error((original.name || 'Player '+(Number(form.dataset.profileSlot)+1)) + ' — ' + error.message);
+    }
+  }
+  if (!changes.length) throw new Error('Change a name, picture or dice set first.');
   return changes;
 }

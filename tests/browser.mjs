@@ -107,7 +107,7 @@ try {
   await ownProfile.locator('[name=profilePicture]').setInputFiles({
     name:'player.png', mimeType:'image/png', buffer:Buffer.from(png,'base64')
   });
-  await ownProfile.getByRole('button',{name:'Save profile'}).click();
+  await a.getByRole('button',{name:'Save all changes'}).click();
   await main.locator('.standings-table img.player-avatar').waitFor();
   await a.reload();
   await a.locator('.score-hero img.player-avatar').waitFor();
@@ -115,8 +115,11 @@ try {
   const hostProfile = admin.locator('[data-profile-slot="0"]');
   await hostProfile.locator('[name=profileName]').fill('Alice at table');
   await hostProfile.locator('[name=removePicture]').check();
-  await hostProfile.getByRole('button',{name:'Save profile'}).click();
-  await a.getByRole('heading',{name:'Alice at table',exact:true}).waitFor();
+  const secondProfile=admin.locator('[data-profile-slot="1"]');
+  await secondProfile.locator('label').filter({has:admin.getByRole('radio',{name:'Glacier ice',exact:true})}).click();
+  await admin.getByRole('button',{name:'Save all changes'}).click();
+  await main.getByRole('img',{name:'Glacier ice dice'}).first().waitFor();
+  await a.locator('.score-hero h2').filter({hasText:'Alice at table'}).waitFor();
   await main.locator('.standings-table img.player-avatar').waitFor({state:'detached'});
   console.log('PASS Physical profile image upload, propagation, reload, host rename and image removal in independent sessions.');
   await a.locator('input[data-category="8"]').fill('0');
@@ -146,7 +149,7 @@ try {
   await b.locator('td [data-action="assisted"][data-id="11"]').click();
   await a.locator('input[data-category="12"]').waitFor();
   assert.equal((await readGame(columnId)).players[1].cards[1][2].crossed,true);
-  assert.equal(await submit(admin,'advance').isEnabled(),false);
+  assert.equal(await submit(admin,'advance').count(),0);
   console.log('PASS new Physical columns: Alice and Bo alternate, a crossed box locks, the next score stays in R1, assisted scoring works.');
 
   // Continue the original recovery and link-rotation regression on an actual legacy room.
@@ -165,7 +168,7 @@ try {
   const name = '<b>Alice</b>';
   await a.locator('.profile-editor summary').click();
   await field(a, 'profileName').fill(name);
-  await a.getByRole('button', {name:'Save profile'}).click();
+  await a.getByRole('button', {name:'Save all changes'}).click();
   await main.getByRole('button', { name, exact: false }).first().waitFor();
   await submit(admin, 'advance').click();
   const input = a.locator('input[data-category="0"]');
