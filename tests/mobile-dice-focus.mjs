@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {chromium} from 'playwright';
+
+const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+try {
+  for (const flat of [false,true]) {
+    const page = await browser.newPage({viewport:{width:390,height:844},reducedMotion:flat ? 'reduce' : 'no-preference'});
+    await page.route('https://test.invalid/**', async route => {
+      const name = new URL(route.request().url()).pathname.slice(1);
+      if (!name) return route.fulfill({contentType:'text/html',body:'<link rel="stylesheet" href="dice-table.css"><link rel="stylesheet" href="dice-focus.css"><button class="dice-focus-open">Show dice</button>'});
+      if (flat && name === 'dice-scene.js') return route.abort();
+      const file = await readFile(new URL('../'+name,import.meta.url)).catch(()=>null);
+      return file ? route.fulfill({contentType:name.endsWith('.css') ? 'text/css':'text/javascript',body:file}) : route.fulfill({status:404,body:''});
+    });
+    await page.goto('https://test.invalid/');
+    await page.evaluate(async()=>{
+      const {mountDiceFocus} = await import('./dice-focus.js');
+      window.requests=[];
+      window.widget=mountDiceFocus(document.querySelector('button'),{
+        onThrow:()=>requests.push('roll'), onSelect:index=>requests.push(index)
+      });
+      window.state={active:true,turnId:'A',rollId:'',dice:[],held:[],rollsRemaining:3,canRoll:true,canHold:false};
+      widget.render(state);
+    });
+    const opener=page.getByRole('button',{name:'Show dice'});
+    assert.ok((await opener.boundingBox()).y>700);
+    await opener.click();
+    const dialog=page.getByRole('dialog');
+    // Wait for the chosen renderer before timing real pointer input. GPU startup
+    // on a busy test runner can consume the entire long-press interval.
+    await dialog.locator('.dice-focus-stage[data-scene="'+(flat?'flat':'webgl')+'"]').waitFor();
+    const roll=dialog.getByRole('button',{name:/Roll dice/});
+    await roll.click({button:'right'});
+    await dialog.getByRole('button',{name:'Reset button position'}).click();
+    const box=await roll.boundingBox();
+    await page.mouse.move(box.x+32,box.y+32);
+    await page.mouse.down();
+    await page.mouse.move(60,180,{steps:4});
+    await page.mouse.up();
+    const moved = await roll.boundingBox();
+    assert.ok(moved.x < 100 && moved.y < 220,'drag moved the Roll button before the long press');
+    await roll.hover();
+    await page.mouse.down();
+    const hide = dialog.getByRole('button',{name:'Hide dice'});
+    await hide.waitFor();
+    await page.mouse.up();
+    await hide.click();
+    await opener.click();
+    assert.ok((await roll.boundingBox()).x<100);
+    assert.deepEqual(await page.evaluate(()=>requests),[]);
+    await roll.click();
+    assert.deepEqual(await page.evaluate(()=>requests),['roll']);
+    await page.evaluate(()=>widget.render(Object.assign(state,{dice:[2,5,4,1,6],held:Array(5).fill(false),rollsRemaining:2,rollId:'A/1',rollAt:Date.now(),settlesAt:Date.now()+700,canRoll:false})));
+    if (!flat) await page.locator('.dice-focus-stage[data-scene="webgl"]').waitFor();
+    await page.waitForTimeout(850);
+    await page.evaluate(()=>widget.render(Object.assign(state,{canRoll:true,canHold:true})));
+    const die=dialog.getByRole('button',{name:'Hold die 2, 5'});
+    const before=await die.boundingBox();
+    await die.click();
+    assert.deepEqual(await page.evaluate(()=>requests),['roll',1]);
+    await page.evaluate(()=>{state.held[1]=true; widget.render(state);});
+    const kept=dialog.getByRole('button',{name:'Release die 2, 5'});
+    assert.equal(await kept.getAttribute('aria-pressed'),'true');
+    assert.deepEqual(await kept.boundingBox(),before);
+    if (!flat) assert.deepEqual(await dialog.locator('[data-face]').evaluateAll(ds=>ds.map(d=>Number(d.dataset.face))),[2,5,4,1,6]);
+    await page.mouse.move(8,210); await page.mouse.down(); await page.mouse.move(8,330); await page.mouse.up();
+    assert.equal(await dialog.count(),0);
+    await opener.click();
+    assert.deepEqual(await kept.boundingBox(),before);
+    await page.evaluate(()=>widget.render(Object.assign(state,{active:false,turnId:'B'})));
+    assert.equal(await dialog.count(),0);
+    assert.equal(await opener.count(),0);
+    await page.evaluate(()=>widget.destroy());
+    assert.equal(await page.locator('dialog').count(),0);
+    await page.close();
+    console.log('PASS mobile dice gestures, authority, stationary hold, reopen and cleanup, '+(flat?'flat reduced motion':'WebGL'));
+  }
+} finally { await browser.close(); }

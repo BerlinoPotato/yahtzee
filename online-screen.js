@@ -1,3 +1,4 @@
+import {mountDiceFocus} from './dice-focus.js';
 import {soloSeats} from './lobby.js';
 import {roundPodium} from './podium.js';
 import {profileEditor,rosterChanges} from './profile.js';
@@ -62,7 +63,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
   };
   let closed = false, authEpoch = 0, shareEpoch = 0, refreshing = false, capturedSeq = 0;
   let tableNode, renderer, renderPromise, silentSnapshot = true, cues = [], lastDice, nextPolicyCheck = '';
-  let lastFallback = '';
+  let lastFallback = '', focusOpener, focusTray;
   let lastHTML = '', hadConnection = false, initialLive = false;
   let latestWhileChecking, retryHandle, retryDelay = 1500, composing = false;
   let pulseRoll, keyboardChoice, profileDialog;
@@ -94,13 +95,14 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
     const player = turn && game.players.find(p => p.id === turn.slot);
     const waitingPlayer = player && !turn.rolls && game.status === 'playing'
       ? {name:player.name || 'Player ' + (Number(player.id)+1),avatar:player.avatar,own:controls.active} : null;
-    return {...lastDice,waitingPlayer,version:game.version,canRoll:controls.roll,canHold:controls.hold,cues,silent:silentSnapshot,
+    return {...lastDice,waitingPlayer,active:controls.active && s.online && !s.denied,version:game.version,canRoll:controls.roll,canHold:controls.hold,cues,silent:silentSnapshot,
       timerId:turn?.deadlineAt ? turn.id + ':' + turn.deadlineAt : '',
       secondsLeft:turn?.deadlineAt ? Math.max(0,Math.ceil((turn.deadlineAt-s.now)/1000)) : null};
   }
 
   function updateDice() {
     const state = tableState();
+    if (focusTray && state) focusTray.render(state);
     if (!tableNode || !state) return;
     if (renderer) {
       try {
@@ -142,7 +144,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
     if (renderPromise || !tableNode) return;
     renderPromise = import('./dice-table.js').then(({mountDiceTable}) => {
       if (!current() || !tableNode) return;
-      renderer = mountDiceTable(tableNode,{
+      renderer = mountDiceTable(tableNode,{focusOpener:false,
         onThrow:() => play('roll'), onSelect:index => play('hold',index),
         onRollingChange:rolling => {
           if (current() && s.rolling !== rolling) { s.rolling = rolling; queueMicrotask(draw); }
@@ -271,6 +273,12 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
         s.hadTable = true;
       } else if (tableNode) {
         renderer?.destroy(); renderer = null; tableNode = null; renderPromise = null;
+      }
+      const opener = root.querySelector('[data-open-dice]');
+      if (opener !== focusOpener) {
+        focusTray?.destroy();
+        focusOpener = opener;
+        focusTray = opener && mountDiceFocus(opener,{onThrow:()=>play('roll'),onSelect:index=>play('hold',index)});
       }
       const newReview = root.querySelector('[data-score-review]');
       if (newReview && review !== undefined) newReview.open = review;
@@ -566,40 +574,10 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
   on(root,'input',input); on(root,'change',input);
   on(root,'compositionstart',() => { composing = true; });
   on(root,'compositionend',event => { composing = false; input(event); requestAnimationFrame(draw); });
-  let drag, suppressRollClick = false;
-  on(root,'pointerdown',event => {
-    const button = event.target.closest('[data-floating-roll]');
-    if (!button || button.disabled || !event.isPrimary || event.button !== 0) return;
-    const rect = button.getBoundingClientRect();
-    suppressRollClick = false;
-    drag = {button,id:event.pointerId,x:event.clientX,y:event.clientY,offsetX:event.clientX-rect.left,offsetY:event.clientY-rect.top};
-    button.setPointerCapture(event.pointerId);
-  });
-  function moveRoll(event) {
-    if (drag?.id !== event.pointerId) return;
-    if (Math.hypot(event.clientX-drag.x,event.clientY-drag.y) >= 8) suppressRollClick = true;
-    if (!suppressRollClick || !drag.button.isConnected) return;
-    const area = drag.button.parentElement.getBoundingClientRect();
-    root.style.setProperty('--roll-x', (event.clientX-area.left-drag.offsetX)+'px');
-    root.style.setProperty('--roll-y', (event.clientY-area.top-drag.offsetY)+'px');
-  }
-  on(root,'pointermove',moveRoll);
-  on(root,'pointerup',event => {
-    if (drag?.id !== event.pointerId) return;
-    moveRoll(event);
-    drag = null;
-  });
-  function cancelDrag(event) {
-    if (drag?.id === event.pointerId) { suppressRollClick = true; drag = null; }
-  }
-  on(root,'pointercancel',cancelDrag);
-  on(root,'lostpointercapture',cancelDrag);
   on(root,'click',event => {
     if (event.target.closest('[data-score-review] > summary')) requestAnimationFrame(()=>revealScorecardColumn(root));
     const button = event.target.closest('button[data-online]');
     if (!button || button.disabled) return;
-    if (button.hasAttribute('data-floating-roll') && (button.getAttribute('aria-disabled') === 'true' ||
-        (suppressRollClick && event.detail))) return;
     const {online:action,id} = button.dataset;
     if (action === 'export-result' || action === 'share-result') {
       if (route.kind === 'admin' && s.role === 'admin' && s.game && !s.denied) {
@@ -644,9 +622,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
   refresh();
   const timer = setInterval(tick,250);
   return () => {
-    closed = true; clearInterval(podiumCountdown); podiumDialog?.remove(); profileDialog?.close(); clearInterval(timer); clearTimeout(retryHandle); clearConfirmation(); events.abort(); renderer?.destroy(); service?.close();
+    closed = true; clearInterval(podiumCountdown); podiumDialog?.remove(); profileDialog?.close(); clearInterval(timer); clearTimeout(retryHandle); clearConfirmation(); events.abort(); focusTray?.destroy(); renderer?.destroy(); service?.close();
     root.classList.remove('online-screen');
-    root.style.removeProperty('--roll-x');
-    root.style.removeProperty('--roll-y');
   };
 }

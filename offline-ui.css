@@ -1,0 +1,20 @@
+﻿.offline-app [hidden] {display:none!important}
+.offline-mast,.offline-hero {display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.offline-mast a {font-weight:650}
+#offline-readiness {color:var(--muted);font-size:.84rem;margin:.4rem 0}
+#offline-error {color:#812b27;background:#fff0ed;padding:.8rem;border-radius:.65rem}
+.offline-hero {align-items:end}
+.offline-hero h2 {margin:0 0 .2rem;color:inherit}
+.offline-hero > div:last-child {text-align:right}
+#offline-score {display:block;font-size:clamp(2.8rem,9vw,5rem);line-height:1;font-variant-numeric:tabular-nums}
+#offline-round form {display:flex;align-items:end;gap:.6rem;flex-wrap:wrap}
+#offline-round form label {max-width:11rem}
+#offline-round p {margin:.4rem 0 .8rem}
+#offline-round .controls {margin-top:.65rem}
+#offline-round ol {padding-inline-start:1.5rem}
+#offline-round li {margin:.25rem 0}
+#offline-card .controls button {min-height:44px}
+@media (max-width:700px),(pointer:coarse) {.offline-app {padding-bottom:calc(5.5rem + env(safe-area-inset-bottom))!important}}
+/* Offline turns have no clock or post-confirmation replay. */
+.offline-app .dice-settings label:has([name="dice-timer-sound"]),
+.offline-app .dice-settings label:has([name="score-recap"]) {display:none}

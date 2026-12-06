@@ -1,0 +1,239 @@
+﻿import {FACE_PIPS, rollTiming} from './dice-model.js';
+import {diceSetFor} from './js/dice-sets.mjs';
+
+export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
+  const doc = opener.ownerDocument, win = doc.defaultView;
+  const events = new AbortController();
+  const listen = (el, type, handler, capture = false) =>
+    el.addEventListener(type, handler, {capture, signal:events.signal});
+  const motion = win.matchMedia('(prefers-reduced-motion: reduce)');
+  const mobile = win.matchMedia('(max-width:720px), (any-pointer:coarse)');
+  const tray = doc.createElement('dialog');
+  tray.className = 'dice-focus';
+  tray.setAttribute('aria-label','Dice tray');
+  tray.innerHTML = '<div class="dice-focus-stage"></div><p class="dice-focus-caption" role="status"></p>' +
+    '<button type="button" class="dice-focus-grip" title="Tap to roll. Drag to move. Hold for options." aria-expanded="false">Roll</button>' +
+    '<div class="dice-focus-options" role="group" aria-label="Dice options" hidden><button type="button">Hide dice</button><button type="button">Reset button position</button></div>' +
+    '<button type="button" class="dice-focus-dismiss">Back to scorecard</button>';
+  const stage = tray.querySelector('.dice-focus-stage'), grip = tray.querySelector('.dice-focus-grip');
+  const caption = tray.querySelector('.dice-focus-caption'), menu = tray.querySelector('.dice-focus-options');
+  opener.setAttribute('aria-haspopup','dialog');
+  opener.hidden = true;
+  let state, scene, requestedScene = false, sceneGeneration = 0, lastPose, lastRoll, placement;
+  let gesture, swipe, holdTimer, suppressTap, swipeUntil = 0;
+  try {
+    const saved = JSON.parse(win.localStorage.getItem('dice-focus.controls'));
+    if (Array.isArray(saved) && saved.length === 2 && saved.every(Number.isFinite)) placement = saved;
+  } catch { /* Position storage is optional. */ }
+
+  function closeMenu() { menu.hidden = true; grip.setAttribute('aria-expanded','false'); }
+  function cancelGesture() {
+    win.clearTimeout(holdTimer);
+    gesture = null;
+    swipe = null;
+  }
+  function close() {
+    cancelGesture();
+    closeMenu();
+    if (tray.open) tray.close();
+  }
+  const limits = () => [tray.clientWidth - grip.offsetWidth - 8,tray.clientHeight - grip.offsetHeight - 8];
+  function place(x,y) {
+    const [right,bottom] = limits();
+    grip.style.left = Math.max(8,Math.min(right,x)) + 'px';
+    grip.style.top = Math.max(8,Math.min(bottom,y)) + 'px';
+  }
+  function restore() {
+    if (!tray.open) return;
+    const [right,bottom] = limits();
+    if (placement) place(8+placement[0]*(right-8),8+placement[1]*(bottom-8));
+    else place(right,tray.clientHeight*.52 + stage.offsetHeight*.33);
+  }
+  function save() {
+    const [right,bottom] = limits();
+    placement = [(grip.offsetLeft-8)/Math.max(1,right-8),(grip.offsetTop-8)/Math.max(1,bottom-8)];
+    try { win.localStorage.setItem('dice-focus.controls',JSON.stringify(placement)); } catch {}
+  }
+  function openMenu() {
+    win.clearTimeout(holdTimer);
+    suppressTap = true;
+    menu.hidden = false;
+    grip.setAttribute('aria-expanded','true');
+    menu.style.left = Math.max(8,Math.min(grip.offsetLeft,tray.clientWidth-menu.offsetWidth-8))+'px';
+    const above = grip.offsetTop-menu.offsetHeight-6;
+    menu.style.top = (above>=8 ? above : grip.offsetTop+grip.offsetHeight+6)+'px';
+    menu.firstElementChild.focus({preventScroll:true});
+  }
+  listen(grip,'contextmenu',event=>{event.preventDefault(); openMenu();});
+  listen(grip,'pointerdown',event=>{
+    if (!event.isPrimary || event.button !== 0) return;
+    suppressTap = false;
+    gesture = {id:event.pointerId,x:event.clientX,y:event.clientY,left:grip.offsetLeft,top:grip.offsetTop};
+    grip.setPointerCapture(event.pointerId);
+    holdTimer = win.setTimeout(openMenu,500);
+  });
+  listen(grip,'pointermove',event=>{
+    if (gesture?.id !== event.pointerId || !menu.hidden) return;
+    const dx = event.clientX-gesture.x, dy = event.clientY-gesture.y;
+    if (!gesture.moved && Math.hypot(dx,dy)<7) return;
+    win.clearTimeout(holdTimer);
+    gesture.moved = suppressTap = true;
+    place(gesture.left+dx,gesture.top+dy);
+  });
+  listen(grip,'pointercancel',()=>{suppressTap = true; cancelGesture(); restore();});
+  listen(grip,'lostpointercapture',()=>{
+    win.clearTimeout(holdTimer);
+    if (gesture?.moved) save();
+    gesture = null;
+  });
+  listen(grip,'keydown',event=>{
+    if (event.key === 'ContextMenu' || event.shiftKey && event.key === 'F10') {
+      event.preventDefault(); openMenu(); return;
+    }
+    const move = {ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,-12],ArrowDown:[0,12]}[event.key];
+    if (move) { event.preventDefault(); place(grip.offsetLeft+move[0],grip.offsetTop+move[1]); save(); }
+  });
+  listen(grip,'click',event=>{
+    if (event.detail && suppressTap) return;
+    if (!menu.hidden) { closeMenu(); return; }
+    if (state?.active && state.canRoll && Date.now() >= (state.settlesAt || 0)) onThrow?.();
+  });
+  listen(menu.firstElementChild,'click',close);
+  listen(tray.querySelector('.dice-focus-dismiss'),'click',close);
+  listen(menu.lastElementChild,'click',()=>{
+    placement = null;
+    try { win.localStorage.removeItem('dice-focus.controls'); } catch {}
+    restore(); closeMenu(); grip.focus();
+  });
+  listen(tray,'cancel',event=>{
+    event.preventDefault();
+    if (menu.hidden) close(); else { closeMenu(); grip.focus(); }
+  });
+  listen(tray,'click',event=>{
+    if (!menu.hidden && !menu.contains(event.target) && event.target !== grip) {
+      event.stopImmediatePropagation(); closeMenu(); grip.focus();
+    }
+  },true);
+  listen(tray,'pointerdown',event=>{
+    if (event.isPrimary && menu.hidden && event.target !== grip && !event.target.closest('.dice-focus-options,.dice-focus-dismiss'))
+      swipe = {id:event.pointerId,x:event.clientX,y:event.clientY};
+  });
+  listen(win,'pointercancel',()=>{swipe = null;});
+  listen(win,'pointerup',event=>{
+    if (swipe?.id !== event.pointerId) return;
+    const dx = Math.abs(event.clientX-swipe.x), dy = event.clientY-swipe.y;
+    swipe = null;
+    if (dy > 50 && dy > dx*1.5) { swipeUntil = Date.now()+250; close(); }
+  });
+  listen(win,'click',event=>{
+    if (swipeUntil && event.detail && Date.now()<swipeUntil) {
+      swipeUntil = 0; event.preventDefault(); event.stopImmediatePropagation();
+    }
+  },true);
+
+  const dice = Array.from({length:5},(_,index)=>{
+    const die = doc.createElement('button');
+    die.type = 'button'; die.className = 'dice-focus-die';
+    die.style.setProperty('--slot',(10+index*20)+'%');
+    die.style.setProperty('--rest-y',[40,65,34,58,46][index]+'%');
+    const face = doc.createElement('span');
+    face.className = 'dice-focus-face';
+    for (let n=0;n<9;n++) face.append(doc.createElement('i'));
+    const check = doc.createElement('span');
+    check.className = 'dice-held-check'; check.setAttribute('aria-hidden','true');
+    die.append(face,check); stage.append(die);
+    listen(die,'click',()=>{
+      if (state?.active && state.canHold && Date.now() >= (state.settlesAt || 0)) onSelect?.(index);
+    });
+    return die;
+  });
+
+  function paint() {
+    if (!tray.open || !state) return;
+    const faces = state.dice || [], held = state.held || [];
+    const moving = Date.now() < (state.settlesAt || 0);
+    const theme = diceSetFor(state.diceSet);
+    stage.style.setProperty('--focus-body',theme.body);
+    stage.style.setProperty('--focus-pip',theme.pip);
+    for (const [index,die] of dice.entries()) {
+      const value = faces[index];
+      die.hidden = !value;
+      if (!value) continue;
+      const unsettled = moving && !held[index];
+      die.disabled = !state.canHold || moving;
+      die.dataset.moving = unsettled;
+      die.setAttribute('aria-label',unsettled ? 'Die '+(index+1)+' is rolling' :
+        (held[index]?'Release':'Hold')+' die '+(index+1)+', '+value);
+      die.setAttribute('aria-pressed',String(Boolean(held[index])));
+      const face = die.firstElementChild;
+      if (face.dataset.value !== String(value)) {
+        face.dataset.value = value;
+        Array.from(face.children).forEach((pip,n)=>pip.classList.toggle('is-pip',FACE_PIPS[value]?.includes(n)));
+      }
+    }
+    grip.setAttribute('aria-disabled',String(!state.canRoll || moving));
+    grip.setAttribute('aria-label','Roll dice, '+state.rollsRemaining+' left');
+    caption.textContent = moving ? 'Rolling dice…' : !faces.length ? 'Roll to begin your turn' :
+      state.rollsRemaining ? 'Tap dice to keep · '+state.rollsRemaining+' '+(state.rollsRemaining===1?'roll':'rolls')+' left' : 'Choose a score on your scorecard';
+    if (!scene) return;
+    const key = [state.turnId,state.rollId,faces.join(),held.join(),state.diceSet].join('/');
+    if (key === lastPose) return;
+    lastPose = key;
+    const newRoll = state.rollId && state.rollId !== lastRoll;
+    lastRoll = state.rollId;
+    scene.setDiceSet(state.diceSet);
+    const timing = rollTiming(state);
+    if (timing.duration === 0) timing.duration = 900;
+    const roll = newRoll ? faces.flatMap((_,i)=>held[i] ? [] : [i]) : [];
+    // Reconstruct completed landings when reopening or joining a turn late.
+    if (motion.matches || !moving) timing.elapsed = timing.duration;
+    try { scene.show(faces,held,{roll,seed:state.rollId,timing}); }
+    catch { flat(); }
+  }
+
+  function flat() {
+    scene?.destroy(); scene = null;
+    stage.dataset.scene = 'flat';
+    for (const die of dice) { die.style.removeProperty('left'); die.style.removeProperty('top'); delete die.dataset.face; }
+  }
+  function open() {
+    if (!state?.active || !mobile.matches || tray.open) return;
+    if (!tray.isConnected) doc.body.append(tray);
+    tray.showModal(); restore(); paint(); grip.focus({preventScroll:true});
+    if (requestedScene) return;
+    requestedScene = true;
+    const generation = sceneGeneration;
+    import('./dice-scene.js').then(({createDiceScene})=>{
+      if (generation !== sceneGeneration) return;
+      if (events.signal.aborted || !tray.open) { requestedScene = false; return; }
+      scene = createDiceScene(stage,{focus:true,onUnavailable:flat,onFrame:points=>{
+        points.forEach((point,index)=>{
+          if (!point) return;
+          const die = dice[index];
+          die.style.left = point.x+'px'; die.style.top = point.y+'px';
+          die.style.setProperty('--hit',point.hitSize+'px');
+          die.dataset.face = point.face;
+        });
+      }});
+      stage.dataset.scene = 'webgl'; paint();
+    }).catch(()=>{ if (generation === sceneGeneration && !events.signal.aborted) flat(); });
+  }
+  listen(opener,'click',open);
+  listen(doc,'visibilitychange',()=>{if (doc.hidden) close();});
+  listen(win,'resize',()=>{if (!mobile.matches) close(); else if (tray.open) { closeMenu(); restore(); }});
+  listen(motion,'change',()=>{ lastPose = lastRoll = null; paint(); });
+  return {
+    render(next) {
+      if (!next.active || state && state.turnId !== next.turnId) close();
+      if (state && state.turnId !== next.turnId) {
+        sceneGeneration++;
+        scene?.destroy(); scene = null; requestedScene = false;
+        lastPose = lastRoll = null; flat();
+      }
+      state = next;
+      opener.hidden = !next.active;
+      paint();
+    },
+    destroy() { close(); events.abort(); scene?.destroy(); tray.remove(); opener.hidden = true; }
+  };
+}

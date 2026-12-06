@@ -113,8 +113,10 @@ export function modeMenu(online, enabled) {
   return '<nav class="mode-menu" aria-label="Game mode"><a class="button" href="#"' +
     (!online ? ' aria-current="page"' : '') + '>Physical dice</a>' +
     (enabled ? '<a class="button" href="#online"' + (online ? ' aria-current="page"' : '') + '>Online dice</a><a class="button" href="#solo">Play alone</a>' :
-      '<button type="button" disabled title="Online play is unavailable on this site">Online dice</button>') + '</nav>';
+      '<button type="button" disabled title="Online play is unavailable on this site">Online dice</button>') + offlineSoloLink + '</nav>';
 }
+
+const offlineSoloLink = '<a class="button" href="./offline.html">Offline Solo</a>';
 
 export function gameCatalog(games, busy = false) {
   if (!games.length) return '<p>No games yet.</p>';
@@ -155,7 +157,7 @@ export function loginView(status, message, local = false, solo = false, onlineEn
       '<p class="note">Start Google sign-in in your default browser. If LINE stays open, choose Open in browser from its menu.</p>' :
     '<button type="button" class="primary" data-auth="login">' + (local ? 'Sign in locally' : 'Sign in with Google') + '</button>') +
     (status === 'denied' ? '<button type="button" data-auth="logout">Sign out</button>' : '') +
-    (onlineEnabled && !solo ? '<a class="button" href="#solo">Play alone</a>' : '') + '</div></section>';
+    (onlineEnabled && !solo ? '<a class="button" href="#solo">Play alone</a>' : '') + offlineSoloLink + '</div></section>';
 }
 
 export function gameLengthField(value) {

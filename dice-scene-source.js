@@ -158,7 +158,7 @@ function buildDice(scene, resources) {
   });
 }
 
-function setupWorld() {
+function setupWorld(focus) {
   const world = new World({ gravity: new Vec3(0, -22, 0) });
   world.defaultContactMaterial.friction = 0.34;
   world.defaultContactMaterial.restitution = 0.39;
@@ -175,11 +175,11 @@ function setupWorld() {
     ground(0.32, 2, 6.45, side * 4.94, 0.6, 0);
     ground(10.2, 2, 0.33, 0, 0.6, side * 3.05);
   }
-  ground(9.65, 2.12, 0.055, 0, 0.66, railZ);
+  if (!focus) ground(9.65, 2.12, 0.055, 0, 0.66, railZ);
   return { world, floor };
 }
 
-export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding, onUnavailable }) {
+export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImpact, onLanding, onUnavailable }) {
   const renderer = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.setClearColor(0x000000, 0);
@@ -198,7 +198,7 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
   scene.add(sun);
   const resources = new Set();
   const compact = Boolean(host.closest('[data-player-rail]'));
-  if (!compact) tray(scene, resources);
+  if (!compact && !focus) tray(scene, resources);
   const pieces = buildDice(scene, resources);
   const upperPip = new Color(0x101713), sidePip = new Color(0x937a60);
   const finishes = new Map();
@@ -207,7 +207,13 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
   const artRotation = new Matrix4(), artQuaternion = new Quaternion();
   const hiddenPip = new Matrix4().makeScale(0,0,0);
   let activeTheme;
-  const { world, floor } = setupWorld();
+  if (focus) {
+    const shell = pieces[0].mesh.children[0].material;
+    shell.transparent = true;
+    shell.opacity = 0.78;
+    shell.color.set(0xd3efdf);
+  }
+  const { world, floor } = setupWorld(focus);
   const unit = new Box(new Vec3(edge / 2, edge / 2, edge / 2));
   const project = new Vector3();
   const mid = new Vector3();
@@ -223,9 +229,35 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
   let stopped = false;
   const onContextLost = event => { event.preventDefault(); onUnavailable('context'); };
 
+  // Separate the projected cube bounds as well as the rigid bodies. An angled
+  // camera can otherwise show two non-intersecting bodies covering each other.
+  function arrangeFocusDice() {
+    const screenUp = new Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+    const lane = (camera.right - camera.left) / pieces.length;
+    for (const [index, piece] of pieces.entries()) {
+      const mesh = piece.mesh;
+      if (!mesh.visible) continue;
+      mesh.position.copy(piece.focusPose);
+      const rotation = rotationMatrix.makeRotationFromQuaternion(mesh.quaternion).elements;
+      const radius = edge * mesh.scale.x / 2;
+      const halfWidth = piece.span / 2 + 0.025;
+      const projectedAxis = offset => Math.abs(screenUp.y * rotation[offset + 1] + screenUp.z * rotation[offset + 2]);
+      const halfHeight = radius * (projectedAxis(0) + projectedAxis(4) + projectedAxis(8)) + 0.025;
+      const left = camera.left + index * lane;
+      mesh.position.x = Math.max(left + halfWidth, Math.min(left + lane - halfWidth, mesh.position.x));
+      const y = mesh.position.dot(screenUp);
+      const restingY = Math.max(camera.bottom + halfHeight, Math.min(camera.top - halfHeight, y));
+      mesh.position.addScaledVector(screenUp, restingY - y);
+      piece.focusBounds = { halfWidth, halfHeight };
+      piece.shadow.position.x = mesh.position.x;
+      piece.shadow.position.z = mesh.position.z;
+    }
+  }
+
   function draw() {
     if (stopped || !width || !height || document.hidden) return;
     camera.getWorldDirection(viewDirection).negate();
+    if (focus) arrangeFocusDice();
     const positions = pieces.map(piece => {
       const { mesh, dots, dotFaces } = piece;
       if (!mesh.visible) return null;
@@ -257,6 +289,7 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
         dots.instanceColor.needsUpdate = true;
       }
       return { x: (project.x + 1) * width / 2, y: (1 - project.y) * height / 2,
+        bounds: focus ? [piece.focusBounds.halfWidth, piece.focusBounds.halfHeight].map(v => v * 2 * width / (camera.right - camera.left)) : undefined,
         face, scale:mesh.scale.x, hitSize:piece.span * width / (camera.right - camera.left), phase:piece.phase };
     });
     renderer.render(scene, camera);
@@ -269,7 +302,7 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
     if (!nextWidth || !nextHeight) return;
     width = nextWidth;
     height = nextHeight;
-    const halfHeight = compact ? Math.max(1.35, laneWidth * 2.5 * height / width) : Math.max(3.4, 5.3 * height / width);
+    const halfHeight = focus ? Math.max(4.0, 5.3 * height / width) : compact ? Math.max(1.35, laneWidth * 2.5 * height / width) : Math.max(3.4, 5.3 * height / width);
     const halfWidth = halfHeight * width / height;
     camera.left = -halfWidth;
     camera.right = halfWidth;
@@ -300,11 +333,11 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
     const m = rotationMatrix.makeRotationFromQuaternion(rotation).elements;
     const span = edge * (Math.abs(m[0]) + Math.abs(m[4]) + Math.abs(m[8]));
     // Leave a visible gap even when a tumbling cube faces the camera diagonally.
-    const visualScale = Math.min(scale, (laneWidth - 0.12) / span);
+    const visualScale = focus ? 1.14 : Math.min(scale, (laneWidth - 0.12) / span);
     piece.span = visualScale * span;
     piece.mesh.scale.setScalar(visualScale);
     piece.mesh.position.y += (visualScale - 1) * edge / 2;
-    if (piece.phase === 'rolling' || piece.phase === 'landing') {
+    if (!focus && (piece.phase === 'rolling' || piece.phase === 'landing')) {
       const halfWidth = span * visualScale / 2;
       const travel = Math.max(0.001, laneWidth / 2 - halfWidth - 0.05);
       piece.mesh.position.x = piece.centerX + travel * Math.tanh((position.x - piece.centerX) / travel);
@@ -316,6 +349,7 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
       piece.mesh.position.z = position.z * 0.11 + visualScale * level * (10.4 / 12);
       piece.mesh.position.y = visualScale * level + (position.y - level) * 0.18;
     }
+    if (focus) (piece.focusPose ??= new Vector3()).copy(piece.mesh.position);
     piece.shadow.position.set(piece.mesh.position.x, 0.034, piece.mesh.position.z);
     piece.shadow.material.opacity = Math.max(0.11, 0.43 - (position.y - level) * 0.135);
     piece.shadow.scale.setScalar(1 + Math.max(0, position.y - level) * 0.2);
@@ -328,6 +362,10 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
       velocity: new Vec3((next() - 0.5) * 6.2, 0.42 + next() * 0.7, 4.6 + next() * 2.3),
       angularVelocity: new Vec3(7 + next() * 8, (next() - 0.5) * 15, (next() - 0.5) * 22),
     });
+    if (focus) {
+      body.position.set(homeX[index], 1.4 + next() * 0.5, (next() - 0.5) * 3.8);
+      body.velocity.set((next() - 0.5) * 8, 1 + next() * 2, (next() - 0.5) * 7);
+    }
     body.quaternion.setFromEuler(next() * 4, next() * 5, next() * 4);
     body.addEventListener('collide', ({ contact, body: other }) => {
       const impact = Math.abs(contact.getImpactVelocityAlongNormal());
@@ -356,7 +394,7 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
       const body = launch(index, next, (strength, surface) => contacts.push({ step, strength, surface }));
       paths.set(index, { body, contacts, lastMotion: 0, samples: [physicsFrame(body)] });
     }
-    const steps = Math.ceil(Math.max(0.66, Math.min(2.2, duration * 0.00072)) / stepSeconds);
+    const steps = Math.ceil((focus ? 3 : Math.max(0.66, Math.min(2.2, duration * 0.00072))) / stepSeconds);
     for (step = 1; step <= steps; step++) {
       world.step(stepSeconds);
       for (const path of paths.values()) {
@@ -411,8 +449,9 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
     piece.phase = progress === 1 ? 'settled' : 'landing';
     const from = path.samples[path.samples.length - 1];
     mid.lerpVectors(from.position, position, cubicOut(progress));
+    if (focus) orientation.copy(rotation);
     // Level the nearest numbered face first, then turn only around the upward axis.
-    if (progress < 0.4) orientation.copy(from.rotation).slerp(path.upright, cubicOut(progress / 0.4));
+    else if (progress < 0.4) orientation.copy(from.rotation).slerp(path.upright, cubicOut(progress / 0.4));
     else orientation.copy(path.upright).slerp(rotation, cubicOut((progress - 0.4) / 0.6));
     pose(piece, mid, orientation);
     if (progress === 1 && !move.landed) {
@@ -427,7 +466,7 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
     const moves = [];
     const duration = timing?.duration ?? 900;
     const elapsed = timing?.elapsed || 0;
-    const tail = Math.min(950, duration * 0.34);
+    const tail = focus ? 1 : Math.min(950, duration * 0.34);
     const stagger = Math.min(95, duration * 0.042);
     const paths = captureRoll(roll, dice, seed, duration);
     for (const [index, piece] of pieces.entries()) {
@@ -443,8 +482,22 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
       body.material = scoring?.[index] === false ? piece.dimBody : piece.normalBody;
       piece.mesh.visible = piece.shadow.visible = Boolean(dice[index]);
       if (!dice[index]) continue;
-      const position = new Vector3(homeX[index], level, held[index] ? -2.03 : homeZ[index]);
-      const rotation = new Quaternion(...faceUp(dice[index], (index - 2) * 0.13));
+      if (focus) {
+        piece.rest ??= new Vector3(homeX[index], level, [-0.8, 1.3, -1.4, 0.75, -0.4][index]);
+        const path = paths.get(index);
+        if (path) {
+          const last = path.samples[path.samples.length - 1];
+          piece.rest.copy(last.position);
+          piece.restRotation = last.rotation.clone();
+        } else if (piece.restRotation && topFace(piece.restRotation.toArray()) !== dice[index]) {
+          // A silent catch-up may include a die rolled and then held while the tray was closed.
+          piece.restRotation.multiply(new Quaternion(...rollFaceOffset(piece.restRotation.toArray(),dice[index])));
+        }
+      }
+      const position = focus
+        ? piece.rest.clone()
+        : new Vector3(homeX[index], level, held[index] ? -2.03 : homeZ[index]);
+      const rotation = (focus && piece.restRotation) || new Quaternion(...faceUp(dice[index], (index - 2) * 0.13));
       piece.phase = held[index] ? 'held' : 'settled';
       const order = roll.indexOf(index);
       if (order >= 0) {

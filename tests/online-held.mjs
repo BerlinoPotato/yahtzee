@@ -30,7 +30,7 @@ for (const index of [1,3]) await action(alice,'hold',{index,held:true});
 const first = [...game.turn.dice];
 const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || undefined});
 try {
-  const actor = await browser.newPage(), watcher = await browser.newPage(), fallback = await browser.newPage();
+  const actor = await browser.newPage({viewport:{width:390,height:844},hasTouch:true}), watcher = await browser.newPage(), fallback = await browser.newPage();
   if (process.env.TEST_API_PORT) {
     for (const page of [actor,watcher,fallback]) await page.route('**/config.js',async route => {
       const response = await route.fetch();
@@ -82,7 +82,11 @@ try {
     await delayed;
     await route.fulfill({response});
   });
-  await actor.locator('[data-dice-action="roll"]').click();
+  assert.equal(await watcher.locator('[data-open-dice]').count(),0);
+  assert.equal(await fallback.locator('[data-open-dice]').count(),0);
+  await actor.getByRole('button',{name:'Show dice'}).tap();
+  const tray = actor.getByRole('dialog',{name:'Dice tray'});
+  await tray.getByRole('button',{name:/Roll dice/}).tap();
   await received;
   assert.equal(game.event.durationMs,900);
   assert.equal(game.turn.settlesAt-game.event.at,900);

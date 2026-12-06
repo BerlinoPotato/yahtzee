@@ -30,10 +30,11 @@ test('each seat highlights its latest confirmed turn independently of the curren
   assert.match(table,/data-cross-out/);
 });
 
-test('floating Roll belongs to the active player and obeys the normal roll limit', () => {
-  assert.match(render(),/data-floating-roll/);
-  assert.doesNotMatch(render({}, {slot:'1'}),/data-floating-roll/);
-  assert.match(render({turn:{slot:'0',rolls:3,dice:[1,2,3,4,5]}}),/data-floating-roll[^>]*aria-disabled="true"/);
+test('dice overlay opens for the active connected player including the final hand', () => {
+  assert.match(render(),/data-open-dice/);
+  assert.doesNotMatch(render({}, {slot:'1'}),/data-open-dice/);
+  assert.doesNotMatch(render({}, {online:false}),/data-open-dice/);
+  assert.match(render({turn:{slot:'0',rolls:3,dice:[1,2,3,4,5]}}),/data-open-dice/);
 });
 
 test('locked upper scores compare with three matching dice, and lower scores have no badge',()=>{

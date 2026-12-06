@@ -1,5 +1,8 @@
 // Only these browser assets may be served locally or published to Pages.
 export const assets = [
+  'offline.html', 'offline-ui.js', 'offline-ui.css', 'offline-game.js', 'offline-install.js',
+  'offline-sw.js', 'offline.webmanifest', 'offline-icon-192.png', 'offline-icon-512.png',
+  'dice-focus.js', 'dice-focus.css', 'js/score-compare.js',
   'lobby.js',
   'podium.js', 'podium.css', 'mobile-layouts.html', 'index.html', 'style.css', 'app.js', 'views.js', 'result-export.js', 'client-state.js', 'profile.js', 'js/html.js',
   'admin-auth.js', 'firebase-provider.js', 'firebase-model.js', 'firebase-sdk.js', 'js/dice-scoring.mjs', 'js/dice-sets.mjs',

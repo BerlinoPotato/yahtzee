@@ -1,0 +1,180 @@
+import { scoreOptions, scoresForRound, scoreTotals } from './js/dice-scoring.mjs';
+
+const robots = ['Pip', 'Dot', 'Ace'];
+const check = (condition, message) => { if (!condition) throw new Error(message); };
+const validRounds = count => Number.isInteger(count) && count >= 1 && count <= 50;
+
+function beginTurn(game, slot) {
+  game.turn = {slot: String(slot), rolls: 0, dice: [], held: Array(5).fill(false)};
+}
+
+export function newOfflineGame({playerName, robotCount, rounds}) {
+  check(typeof playerName === 'string' && playerName.trim() && playerName.trim().length <= 60,
+    'Enter a name of 1–60 characters.');
+  check(validRounds(rounds), 'Choose 1–50 whole rounds.');
+  check(Number.isInteger(robotCount) && robotCount >= 1 && robotCount <= robots.length,
+    'Choose one, two or three robots.');
+  const roster = [playerName.trim(), ...robots.slice(0, robotCount)];
+  const game = {
+    id: crypto.randomUUID(), version: 1, ruleset: 'column13', status: 'playing',
+    round: 1, rounds, ordinal: 1, history: [],
+    players: roster.map((name, index) => ({id: String(index), name, robot: index > 0, scores: []}))
+  };
+  beginTurn(game, 0);
+  return game;
+}
+
+export function offlineScoreOptions(game) {
+  if (!game.turn?.rolls) return [];
+  const player = game.players[Number(game.turn.slot)];
+  return scoreOptions(game.turn.dice, scoresForRound(game, player.scores));
+}
+
+function randomFace() {
+  const sample = new Uint8Array(1);
+  do { crypto.getRandomValues(sample); } while (sample[0] >= 252);
+  return 1 + sample[0] % 6;
+}
+
+function robotAction(game) {
+  const {turn} = game;
+  if (!turn.rolls) return {type: 'roll'};
+  // Match hosted Solo's immediate gain, category tie-break and matching-face holds.
+  const scores = scoresForRound(game, game.players[Number(turn.slot)].scores);
+  const [best] = offlineScoreOptions(game).map(option => ({option, total: scoreTotals([...scores, option]).grand}))
+    .sort((a, b) => b.total - a.total || a.option.category - b.option.category);
+  if (turn.rolls === 3 || best.option.value >= 25 || turn.dice.every(face => face === turn.dice[0])) {
+    return {type: 'score', category: best.option.category};
+  }
+  const counts = Array(7).fill(0);
+  for (const face of turn.dice) counts[face]++;
+  const target = counts.lastIndexOf(Math.max(...counts));
+  const index = turn.dice.findIndex((face, i) => turn.held[i] !== (face === target));
+  return index < 0 ? {type: 'roll'} : {type: 'hold', index};
+}
+
+function lockScore(game, category) {
+  const option = offlineScoreOptions(game).find(entry => entry.category === category);
+  check(option, 'Choose an available category after rolling.');
+  const slot = Number(game.turn.slot);
+  game.players[slot].scores.push({round: game.round, ordinal: game.ordinal, ...option,
+    ...(option.value === 0 ? {crossed: true} : {})});
+  if (slot + 1 < game.players.length) return beginTurn(game, slot + 1);
+  if (game.ordinal < 13) {
+    game.ordinal++;
+    return beginTurn(game, 0);
+  }
+  const prior = game.history.at(-1);
+  const standings = game.players.map(({id, scores}, i) => {
+    const total = scoreTotals(scoresForRound(game, scores)).grand;
+    return {id, total, runningTotal: (prior?.standings[i].runningTotal ?? 0) + total};
+  });
+  game.history.push({round: game.round, standings});
+  game.turn = null;
+  game.status = 'round-complete';
+}
+
+function betweenRounds(game, action) {
+  check(game.status === 'round-complete', 'Complete the current round first.');
+  if (action.type === 'finish') {
+    const {standings} = game.history.at(-1);
+    const best = Math.max(...standings.map(entry => entry.runningTotal));
+    game.winners = standings.filter(entry => entry.runningTotal === best).map(entry => entry.id);
+    game.status = 'finished';
+    return;
+  }
+  if (action.type === 'extend') {
+    check(game.round === game.rounds && validRounds(action.rounds), 'At the planned endpoint add 1–50 whole rounds.');
+    game.rounds += action.rounds;
+  } else {
+    check(game.round < game.rounds, 'Choose how many rounds to add or finish the match.');
+  }
+  game.round++;
+  game.ordinal = 1;
+  game.status = 'playing';
+  beginTurn(game, 0);
+}
+
+// Mutates the private working copy retrieved inside an IndexedDB transaction.
+export function advanceOfflineGame(game, action, face = randomFace) {
+  if (['extend', 'next', 'finish'].includes(action.type)) {
+    betweenRounds(game, action);
+  } else {
+    check(game.status === 'playing', 'There is no active turn.');
+    const {turn} = game;
+    const isRobot = game.players[Number(turn.slot)].robot;
+    check(isRobot === (action.type === 'robot'), 'This action belongs to another player.');
+    const move = isRobot ? robotAction(game) : action;
+    if (move.type === 'roll') {
+      check(turn.rolls < 3, 'All three rolls have been used.');
+      check(turn.held.some(held => !held), 'Release a die before rolling again.');
+      turn.dice = turn.held.map((held, i) => held ? turn.dice[i] : face());
+      turn.rolls++;
+    } else if (move.type === 'hold') {
+      check(turn.rolls > 0 && turn.rolls < 3 && Number.isInteger(move.index) && move.index >= 0 && move.index < 5,
+        'Choose a die between rolls.');
+      turn.held[move.index] = !turn.held[move.index];
+    } else if (move.type === 'score') {
+      lockScore(game, move.category);
+    } else throw new Error('Unknown offline action.');
+  }
+  game.version++;
+  return game;
+}
+
+function openDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('yahtzee-offline-solo', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('games');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => resolve(request.result);
+  });
+}
+
+async function transact(update) {
+  const db = await openDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction('games', update ? 'readwrite' : 'readonly');
+      const store = tx.objectStore('games');
+      const request = store.get('current');
+      let game, failure;
+      tx.oncomplete = () => resolve(game);
+      tx.onabort = () => reject(failure ?? tx.error ?? new Error('Could not save the offline match.'));
+      request.onsuccess = () => {
+        game = request.result ?? null;
+        if (!update) return;
+        try {
+          game = update(game);
+          store.put(game, 'current');
+        } catch (error) {
+          failure = error;
+          tx.abort();
+        }
+      };
+    });
+  } finally { db.close(); }
+}
+
+function checkVersion(saved, expected) {
+  check(saved?.id === expected?.id && saved?.version === expected?.version,
+    'The saved match changed in another tab. Reload the latest turn.');
+}
+
+export function loadOfflineGame() { return transact(); }
+
+export function createOfflineGame(options, expected = null) {
+  return transact(saved => {
+    checkVersion(saved, expected);
+    check(!saved || saved.status === 'finished', 'Finish the saved match before starting another.');
+    return newOfflineGame(options);
+  });
+}
+
+export function applyOfflineAction(expected, action) {
+  return transact(saved => {
+    check(saved, 'There is no saved offline match.');
+    checkVersion(saved, expected);
+    return advanceOfflineGame(saved, action);
+  });
+}

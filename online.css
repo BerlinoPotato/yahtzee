@@ -31,20 +31,6 @@
 .choice-key { color:var(--muted); font-size:.8rem; margin:.45rem 0; }
 .choice-key b { color:#19567f; }
 .choice-key span { margin-inline-start:.65rem; }
-.roll-float-area { display:none; }
-@media (max-width:720px), (any-pointer:coarse) {
-  .roll-float-area { display:block; position:fixed; z-index:7; pointer-events:none;
-    inset:max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
-      max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
-  [data-floating-roll] { position:absolute; width:60px; height:60px; padding:0;
-    left:clamp(0px,var(--roll-x,100%),calc(100% - 60px)); top:clamp(0px,var(--roll-y,100%),calc(100% - 60px));
-    pointer-events:auto; touch-action:none; user-select:none; -webkit-user-select:none;
-    display:grid; align-content:center; justify-items:center; gap:2px; line-height:1;
-    border-radius:50%; background:rgb(255 217 132 / 84%); color:#30260e; border:1px solid #926e28;
-    box-shadow:0 2px 6px #182d2333; font-size:1.06rem; font-weight:750; }
-  [data-floating-roll] small { font-size:.7rem; }
-  [data-floating-roll][aria-disabled="true"] { opacity:.52; }
-}
 .personal-card { margin:1rem 0; }
 .personal-card > summary { font-weight:700; }
 .inline-confirm { height:48px; width:4rem; padding:0; font-size:.75rem; line-height:1; white-space:nowrap; }

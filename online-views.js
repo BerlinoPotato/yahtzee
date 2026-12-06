@@ -296,9 +296,8 @@ export function renderOnline(s) {
   }
   const previous = completedRound(game);
   const controls = onlineControls(game,s,s.now);
-  const floatingRoll = play && controls.active ? '<div class="roll-float-area"><button type="button" data-floating-roll data-online="roll"' +
-    ' aria-disabled="' + !controls.roll + '" aria-label="Roll dice, ' + (3-game.turn.rolls) + ' left (floating)">Roll<small>' +
-    (3 - game.turn.rolls) + ' left</small></button></div>' : '';
+  const focusButton = play && controls.active && s.online ?
+    '<button type="button" class="dice-focus-open" data-open-dice aria-haspopup="dialog">Show dice</button>' : '';
   const summary = previous ?
     '<div class="controls">' + button('Round ' + previous + ' results','round-results') + '</div>' : '';
   return head + readyPanel(s) + summary + (game.status === 'playing' && game.turn ? table(s) : '') +
@@ -307,5 +306,5 @@ export function renderOnline(s) {
     (!admin && !play ? '<div class="controls online-share">' + linkActions(button,'main') + '</div>' : '') + history(s) +
     (play && game.status === 'finished' && s.profiles ? button('Player profiles','profiles') : '') +
     (s.route.solo ? '<details class="panel"><summary>Google account</summary>' + soloAccount(s) +
-      '</details><a class="button" href="#solo">Start another game</a>' : '') + floatingRoll;
+      '</details><a class="button" href="#solo">Start another game</a>' : '') + focusButton;
 }

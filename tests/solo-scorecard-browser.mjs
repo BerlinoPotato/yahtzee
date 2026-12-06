@@ -51,24 +51,29 @@ try {
     return {page,card,frame:card.locator('.score-scroll')};
   }
   const [mobile,desktop] = await Promise.all([open(360),open(1200)]);
-  const floating = mobile.page.locator('[data-floating-roll]');
-  await floating.waitFor();
-  assert.equal(await desktop.page.locator('[data-floating-roll]').isVisible(),false);
+  const opener = mobile.page.locator('[data-open-dice]');
+  const tray = mobile.page.getByRole('dialog',{name:'Dice tray'});
+  const floating = tray.getByRole('button',{name:/Roll dice/});
+  await opener.waitFor();
+  assert.equal(await desktop.page.locator('[data-open-dice]').isVisible(),false);
   await mobile.page.setViewportSize({width:980,height:1450});
   await mobile.page.evaluate(()=>window.scrollTo(0,450));
-  const wideTouch = await floating.boundingBox();
-  assert.ok(wideTouch && wideTouch.x >= 900 && wideTouch.y >= 1370 &&
+  const wideTouch = await opener.boundingBox();
+  assert.ok(wideTouch && wideTouch.x >= 800 && wideTouch.y >= 1370 &&
     wideTouch.x + wideTouch.width <= 980 && wideTouch.y + wideTouch.height <= 1450,
-    'floating Roll stays at the visible bottom right in a wide touch layout');
+    'Dice opener stays at the visible bottom right in a wide touch layout');
   await mobile.page.setViewportSize({width:360,height:800});
-  const initial = await floating.boundingBox();
-  assert.ok(initial.x > 270 && initial.y > 710);
+  assert.ok((await opener.boundingBox()).y > 710);
   const fallback = await browser.newPage({viewport:{width:360,height:800}});
   await fallback.route('**/dice-table.js',request=>request.abort());
   await fallback.goto(mobile.page.url());
   await fallback.locator('.online-fallback [data-online="roll"]:enabled').waitFor();
-  assert.ok(await fallback.locator('[data-floating-roll][aria-disabled="false"]').isVisible());
+  await fallback.getByRole('button',{name:'Show dice'}).click();
+  await fallback.getByRole('dialog').getByRole('button',{name:/Roll dice/}).waitFor();
   await fallback.close();
+  await opener.tap();
+  await tray.waitFor();
+  const initial = await floating.boundingBox();
   const touch = await mobile.page.context().newCDPSession(mobile.page);
   const touchEvent = (type,x,y) => touch.send('Input.dispatchTouchEvent',{type,
     touchPoints:x == null ? [] : [{x,y}]});
@@ -81,12 +86,18 @@ try {
   const readGame = async () => (await (await fetch(gameUrl,{headers})).json()).public;
   assert.equal((await readGame()).turn.rolls,1);
   await mobile.page.setViewportSize({width:320,height:450});
-  assert.ok((await floating.boundingBox()).y + 60 <= 450);
+  assert.ok((await floating.boundingBox()).y + 66 <= 450);
   await mobile.page.setViewportSize({width:360,height:800});
   const cross = mobile.card.locator('[data-cross-out] .score-square').first();
   assert.equal(await cross.evaluate(el=>getComputedStyle(el).color),'rgb(174, 32, 54)');
+  const hold = tray.getByRole('button',{name:'Hold die 2, 2'});
+  await hold.tap();
+  await tray.getByRole('button',{name:'Release die 2, 2'}).waitFor();
+  await desktop.page.waitForFunction(()=>document.querySelector('[data-dice-index="1"]')?.dataset.diceHeld === 'true');
   await floating.tap();
-  await desktop.page.waitForFunction(()=>document.querySelector('[data-floating-roll]')?.textContent.includes('1 left'));
+  await desktop.page.waitForFunction(()=>document.querySelector('.rail-rolls')?.textContent.includes('1'));
+  await touchEvent('touchStart',10,220); await touchEvent('touchMove',10,330); await touchEvent('touchEnd');
+  await tray.waitFor({state:'hidden'});
   await desktop.card.locator('[data-online="select"]:enabled').first().waitFor();
   assert.equal((await readGame()).turn.rolls,2);
   for (const {card,page,frame} of [mobile,desktop]) {

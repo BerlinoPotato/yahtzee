@@ -2,9 +2,15 @@
 
 Yahtzee Live supports a shared physical scorecard. The Online expansion adds a virtual table with trusted dice and live spectators. See the release status for current availability. The host creates a 6-, 10- or 13-round game and shares a private link with each player. In the published v0.3.0 game, players enter one score per round. The host opens the next round after everyone confirms. MAIN is the read-only scoreboard.
 
+## Offline Solo on your phone
+
+Open **Offline Solo** from the start screen while connected. Wait for **Ready for offline play**, then bookmark that page or add it to your home screen. On iPhone, open it in Safari, choose Share, then Add to Home Screen. On Android, use your browser's install or add-to-home-screen action. Open the saved Offline Solo page once in that browsing context before disconnecting.
+
+Choose one to three bots and 1–50 rounds. Rolls, holds, scores and bot turns are saved on this device. Reopen the same page in the same browser or installed app to resume. Clearing site data removes the save. At the planned last round, choose how many rounds to add (1–50 at a time) or finish the game. Each extension keeps the players, completed rounds and running scores.
+
 ## Run locally
 
-Use Node.js 24, Java 21, npm and a local Chrome installation. Run `npm ci` and `npm run build:sdk`. Start `npm run emulators` and `npm run site:local` in separate terminals, then open http://127.0.0.1:4173/yahtzee/. The Firebase emulators use a local demo project.
+Use Node.js 24, Java 21, npm and a local Chrome installation. Run `npm ci`, `npm run build:sdk` and `npm run build:dice`. Start `npm run emulators` and `npm run site:local` in separate terminals, then open http://127.0.0.1:4173/yahtzee/. The Firebase emulators use a local demo project.
 
 Run `npm test` for focused checks, `npm run test:rules` for database authorization, and `npm run test:browser` for independent browser sessions. Run the last two with the emulators online. Browser tests also need the static server.
 
@@ -12,7 +18,7 @@ Run `npm test` for focused checks, `npm run test:rules` for database authorizati
 
 Admins can create games of 1 to 50 rounds, export or share a standalone HTML scorecard, and delete a game immediately after confirmation. Once scheduled cleanup is enabled, games become eligible for automatic deletion 72 hours after creation. Deleting a room removes its saved scores and invalidates invitations. The production rollout and account setup are tracked in [deployment](docs/DEPLOYMENT.md).
 
-During your Online or Solo turn, use **Roll** beside the dice. On phones you can also tap the translucent Roll button at the bottom right. Drag it to uncover a score. Pale-blue squares show available points or a red × for a cross-out. Each player's latest confirmed score has a dark-green circle with white text.
+During your Online or Solo turn, tap **Show dice** at the bottom of the phone screen. Tap a die to keep it in place with a green check. Tap the floating **Roll** button to throw the remaining dice, or drag the button to a comfortable spot. Swipe down to return to scoring. Long-press or right-click Roll for **Hide dice** and **Reset button position**. Pale-blue squares show available points or a red × for a cross-out. Each player's latest confirmed score has a dark-green circle with white text.
 
 Open **Settings** for M, L and XL dice, sound, volume and timer sound. The browser remembers your choices. Solo games show each robot beside the human in the detailed scorecard. Scroll the scorecard horizontally on smaller screens. **Play alone** accepts existing admins and Google accounts approved specifically for solo play. Choose one to three robots or ask an admin for a private solo invitation. See [solo account setup](docs/DEPLOYMENT.md#approving-solo-players).
 

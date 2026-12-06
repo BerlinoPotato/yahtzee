@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as model from '../offline-game.js';
+
+const setup = { playerName: 'Sam', robotCount: 1, rounds: 50 };
+const start = options => model.newOfflineGame({ ...setup, ...options });
+const act = (game, type, fields = {}, face = () => 6) =>
+  model.advanceOfflineGame(game, { type, ...fields }, face);
+
+test('setup limits apply to each chosen block of rounds and the robot roster', () => {
+  for (const rounds of [0, 51, 1.5]) assert.throws(() => start({ rounds }), /round/i);
+  for (const robotCount of [0, 4, 1.5]) assert.throws(() => start({ robotCount }), /robot/i);
+  assert.throws(() => start({ playerName: ' ' }), /name/i);
+  assert.deepEqual(start({ robotCount: 3 }).players.map(p => p.name), ['Sam','Pip','Dot','Ace']);
+});
+
+test('independent holds survive rerolls, three throws exhaust the turn, invalid actors cannot play', () => {
+  const game = start();
+  const faces = [1,2,3,4,5];
+  assert.throws(() => act(game, 'hold', {index: 0}));
+  assert.throws(() => act(game, 'robot'));
+  act(game, 'roll', {}, () => faces.shift());
+  act(game, 'hold', {index: 1});
+  act(game, 'hold', {index: 4});
+  act(game, 'roll');
+  assert.deepEqual(game.turn.dice, [6,2,6,6,5]);
+  act(game, 'roll');
+  assert.throws(() => act(game, 'roll'));
+  act(game, 'score', {category: 0});
+  assert.equal(game.players[0].scores[0].crossed, true);
+  assert.throws(() => act(game, 'roll'));
+  act(game, 'robot');
+  assert.equal(game.turn.rolls, 1);
+  act(game, 'robot');
+  assert.equal(game.players[1].scores[0].value, 50);
+  assert.equal(game.ordinal, 2);
+});
+
+test('holding all five dice preserves the next throw until a die is released', () => {
+  const game = start();
+  act(game, 'roll');
+  for (let index = 0; index < 5; index++) act(game, 'hold', {index});
+  assert.throws(() => act(game, 'roll'), /release/i);
+  assert.equal(game.turn.rolls, 1);
+  act(game, 'hold', {index: 2});
+  act(game, 'roll', {}, () => 1);
+  assert.deepEqual(game.turn.dice, [6,6,1,6,6]);
+});
+
+test('57 complete rounds retain every column, joker bonuses and running totals across repeated extensions', () => {
+  const game = start();
+  const id = game.id;
+  for (let round = 1; round <= 58; round++) {
+    while (game.status === 'playing') {
+      if (game.turn.slot === '0') {
+        act(game, 'roll');
+        const choices = model.offlineScoreOptions(game);
+        const category = choices.find(option => option.category === 11)?.category ?? choices[0].category;
+        act(game, 'score', {category});
+      } else act(game, 'robot');
+    }
+    assert.equal(game.status, 'round-complete');
+    const entry = game.history.at(-1);
+    assert.equal(entry.round, round);
+    for (const player of game.players) {
+      const column = player.scores.slice(-13);
+      assert.equal(new Set(column.map(score => score.category)).size, 13);
+      assert.equal(column.filter(score => score.extra === 1).length, 12);
+      assert.equal(player.scores.length, 13 * round);
+    }
+    const [human] = entry.standings;
+    // Five sixes every throw: 30 upper, 50 Yahtzee, 30+30+25+30+40+30 lower and twelve bonuses.
+    assert.equal(human.total, 1465);
+    assert.equal(human.runningTotal, 1465 * round);
+    if (round === 50 || round === 57) {
+      assert.throws(() => act(game, 'next'));
+      assert.throws(() => act(game, 'extend', {rounds: 51}));
+      act(game, 'extend', {rounds: round === 50 ? 7 : 1});
+    } else if (round < 58) act(game, 'next');
+  }
+  act(game, 'finish');
+  assert.equal(game.status, 'finished');
+  assert.equal(game.rounds, 58);
+  assert.equal(game.id, id);
+  assert.deepEqual(game.winners, ['0','1']);
+  assert.throws(() => act(game, 'extend', { rounds: 1 }));
+});

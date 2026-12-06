@@ -3,8 +3,9 @@ import { createDiceAudio, createTimerAudio } from './dice-audio.js';
 import { avatarMarkup } from './profile.js';
 import {diceSetFor,dicePattern,portraitImage} from './js/dice-sets.mjs';
 import { createDicePresentation, FACE_PIPS, scoringDice, scoreRecapEnabled } from './dice-model.js';
+import {mountDiceFocus} from './dice-focus.js';
 
-export function mountDiceTable(container, { onThrow, onSelect, onRollingChange } = {}) {
+export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, focusOpener = true } = {}) {
   const doc = container.ownerDocument;
   const window = doc.defaultView;
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -44,6 +45,15 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
     '<label><input name="score-recap" type="checkbox"> Score recap</label>' +
     scorePreferenceControl(storage) + '</div></details>';
   container.replaceChildren(root);
+  let focusTray;
+  if (focusOpener) {
+    const opener = doc.createElement('button');
+    opener.type = 'button';
+    opener.className = 'dice-focus-open';
+    opener.textContent = 'Show dice';
+    root.append(opener);
+    focusTray = mountDiceFocus(opener,{onThrow,onSelect});
+  }
   const stage = root.querySelector('.dice-tray');
   const celebration = root.querySelector('.dice-celebration');
   const confirmed = root.querySelector('.dice-confirmed');
@@ -294,6 +304,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
     const audible = Boolean(state) && !doc.hidden && !newState.silent;
     const next = present(newState, !doc.hidden);
     if (next.stale) return;
+    focusTray?.render({...newState,dice:next.dice,held:next.held});
     const unchanged = model && model.dice.join() === next.dice.join() && model.held.join() === next.held.join();
     const changedTurn = state && state.turnId !== newState.turnId;
     if (recapFaces && next.dice.length && (changedTurn || !unchanged || next.animate.length)) clearRecap(false);
@@ -483,6 +494,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
     },
     destroy() {
       disposed = true;
+      focusTray?.destroy();
       window.clearTimeout(fallbackTimer);
       window.clearTimeout(confirmationTimer);
       doc.removeEventListener('click', restoreAudio, true);
