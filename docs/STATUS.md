@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## Hold to compare, frontend 0.11.1
+
+Locked scores hide differences by default. Hold to compare reveals the existing upper-section targets and signed differences beside every affected score. The control appears beside the round on the Solo table and in the sticky mobile player rail. A read-only browser fixture verified touch release and cancellation after scrolling, mouse release outside the control, keyboard release, unchanged row heights and cell fit at 320 and 1000 px. All 18 focused scorecard view tests passed. This change is entirely in Pages.
+
 ## Live Render and cleanup configuration verified
 
 Render health now reports release 0.11.0. GitHub has the repository secret YAHTZEE_RETENTION_SECRET and the repository variable YAHTZEE_RETENTION_ENABLED equals true. At verification the latest cleanup run (47574024329) was skipped. The first successful hourly run will verify the shared secret end to end. Production Firebase rules publication has not been independently verified.

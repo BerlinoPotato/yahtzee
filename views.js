@@ -303,9 +303,12 @@ function scoringCell(entry, category, round, game, draft, busy, currentCell) {
     rules.label + ' score" value="' + escape(value) + '"' + (busy ? ' disabled' : '') + '></td>';
 }
 
-function categoryHeading(rules) {
+export const compareButton = '<button type="button" class="hold-compare" data-compare>Hold to compare</button>';
+
+function categoryHeading(rules,category) {
   return '<th scope="row"><span class="category">' + rules.label + '</span>' + dice(rules.dice) +
-    '<span class="rule">' + rules.rule + '</span></th>';
+    '<span class="rule">' + rules.rule +
+    (category < 6 ? '<span class="compare-target">Target ' + 3 * (category + 1) + '</span>' : '') + '</span></th>';
 }
 
 export function soloScorecard(game, human, round, navigation, currentCell) {
@@ -317,7 +320,7 @@ export function soloScorecard(game, human, round, navigation, currentCell) {
   });
   const headings = columns.map(({player}) => '<th scope="col">' + diceSetIcon(player) + avatarMarkup(player) + escape(playerName(player)) +
     '<small>' + (player.id === human.id ? 'You' : 'Robot') + '</small></th>').join('');
-  const rows = CATEGORIES.map((rules,category) => '<tr>' + categoryHeading(rules) +
+  const rows = CATEGORIES.map((rules,category) => '<tr>' + categoryHeading(rules,category) +
     columns.map(({player,entries}) => scoringCell(entries.find(entry => entry.category === category),
       category,round,game,null,false,player.id === human.id && currentCell)).join('') + '</tr>');
   const sum = (label,value,style = '') => '<tr class="sum ' + style + '"><th scope="row">' + label +
@@ -327,7 +330,7 @@ export function soloScorecard(game, human, round, navigation, currentCell) {
     rows.slice(6).join('') + sum('Lower subtotal',c => c.total.lower) + sum('Yahtzee bonus',c => c.total.extra) +
     sum('Round total',c => c.total.grand) + sum('Running total',c => c.running,'grand-total') + '</tbody>';
   return '<section class="panel card-panel solo-scorecards"><h2>Table scorecards</h2><div class="controls">' +
-    '<strong>Round ' + round + ' of ' + game.max_rounds + '</strong>' + navigation + '</div>' +
+    '<strong>Round ' + round + ' of ' + game.max_rounds + '</strong>' + compareButton + navigation + '</div>' +
     (currentCell ? '<p class="choice-key">' + scoreChoiceHint() + ' <b>★</b> Highest score including bonuses.</p>' : '') +
     scrollTable('Table scorecards, round ' + round,table,'solo-score-table') + '</section>';
 }
@@ -361,7 +364,7 @@ function scorecard(game, player, model, editable = false) {
     '<td colspan="' + (rounds.length + 1) + '"></td></tr>';
   const rows = CATEGORIES.map((rules, category) => {
     const entries = player.scores.filter(score => score.category === category);
-    return '<tr>' + categoryHeading(rules) +
+    return '<tr>' + categoryHeading(rules,category) +
       rounds.map(round => scoringCell(column ? entries.find(entry=>entry.round === round) : entries[0], category, round, game,
         open && !faces ? model.draft : null, model.busy, !atRound && currentCell)).join('') +
       (entries.length ? '<td>' + entries.reduce((sum,entry)=>sum+Number(entry.value),0) + '</td>' : emptyCell) + '</tr>';
@@ -400,7 +403,7 @@ function scorecard(game, player, model, editable = false) {
     '<span>Yahtzee bonus +' + cardTotals.extra + '</span></div>' +
     '<progress max="' + (column ? 13 : escape(game.max_rounds)) + '" value="' + (column ? completed : player.scores.length) +
       '" aria-label="' + (column ? 'Categories scored this round' : 'Rounds scored') + '"></progress></section>';
-  return summary + '<section class="panel card-panel"><div class="panel-head"><h2>Scorecard</h2>' + viewOptions + '</div>' +
+  return summary + '<section class="panel card-panel"><div class="panel-head"><h2>Scorecard</h2>' + compareButton + viewOptions + '</div>' +
     (hint ? '<p class="note">' + escape(hint) + '</p>' : '') +
     (scope === 'all' ? '<p class="note">Scroll sideways to see every round.</p>' : '') +
     (currentCell ? '<p class="choice-key"><b>★</b> Highest score including bonuses <span>' +

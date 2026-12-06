@@ -255,10 +255,21 @@ progress::-moz-progress-bar { background: var(--gold); }
 }
 .score-table .crossed .locked-mark { background: var(--score-cross); color:#491222; font-size: 1.55rem; }
 .locked-result { position:relative; display:inline-flex; vertical-align:middle; }
-.score-delta { position:absolute; right:-4px; bottom:-2px; border-radius:1rem; border:1px solid white;
-  padding:1px 4px; color:white; font-size:.68rem; line-height:1.1; font-weight:750; white-space:nowrap; }
-.score-delta.below { background:#C42121; }
-.score-delta.above { background:#1A4B41; }
+.score-delta, .compare-target { display:none; }
+.score-table td:has(.score-delta) { min-width:7.25rem; }
+[data-comparing] .score-delta { display:inline; position:absolute; left:calc(100% + 2px); top:50%;
+  transform:translateY(-50%); white-space:nowrap; font-size:.82rem; font-weight:700; }
+.score-delta::before { content:"("; }
+.score-delta::after { content:")"; }
+.score-delta.below { color:#C42121; }
+.score-delta.above { color:#1A4B41; }
+[data-comparing] .score-table .rule:has(.compare-target) { position:relative; visibility:hidden; }
+[data-comparing] .compare-target { display:block; position:absolute; inset:0; visibility:visible; color:var(--muted); }
+.hold-compare { touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+[data-comparing] .hold-compare { background:#193e33; color:white; }
+@media (max-width:720px) {
+  .card-panel > .panel-head, .solo-scorecards > .controls { position:sticky; top:0; z-index:3; background:var(--paper); }
+}
 .score-table .empty { color: var(--muted); }
 .score-table .section-heading { background: var(--page); font-size: .8rem; }
 .score-table .section-heading > th:first-child { background: var(--page); }

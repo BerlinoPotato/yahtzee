@@ -67,6 +67,12 @@
 .solo-score-table thead small { font-size:.75rem; display:block; font-weight:500; color:var(--muted); }
 .solo-score-table .grand-total td { font-size:1.2rem; }
 
+[data-player-rail] .hold-compare { display:none; }
+@media (max-width:720px) {
+  [data-player-rail] .hold-compare { display:block; max-width:5.4rem; min-height:44px; padding:.2rem .4rem;
+    background:transparent; border:1px solid #91b2a3; color:white; line-height:1.1; font-size:.78rem; }
+  #app:has([data-player-rail] .hold-compare) .card-panel .hold-compare { display:none; }
+}
 .rail-scores, .rail-rolls { display:none; }
 #app:has([data-player-rail]) { position:relative; padding-top:0; padding-inline:max(.25rem,env(safe-area-inset-left)); }
 #app:has([data-player-rail]) .masthead { margin:0; padding:.15rem 3rem .15rem .4rem; }

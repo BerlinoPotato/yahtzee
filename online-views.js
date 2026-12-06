@@ -1,7 +1,7 @@
 import {avatarMarkup} from './profile.js';
 import {soloSeats,tableSeats} from './lobby.js';
 import { CATEGORIES, choiceCells, escape as e, gameLengthField, scoreChoiceHint, linkActions, masthead, modeMenu, optionLabel, personalReview, scorecard, standings } from './views.js';
-import {resultActions, soloScorecard} from './views.js';
+import {resultActions, soloScorecard, compareButton} from './views.js';
 import { scoreOptions, scoresForRound, gameTotals } from './js/dice-scoring.mjs';
 
 const list = value => Object.values(value || {}).filter(item => item != null);
@@ -203,7 +203,7 @@ function table(s) {
   return '<section class="online-turn"' + (playerView ? ' data-player-rail' : '') + '><div class="online-hud"><div><p>Round ' + game.round + ' of ' + game.max_rounds +
     (game.ruleset === 'column13' ? ' · Turn ' + Number(turn.ordinal) + ' of 13' : '') + '</p><h2>' +
     avatarMarkup(active) + e(label) + '</h2><p>' + (controls.active ? e(display(active)) + ' · ' : '') + (next ? 'Next · ' + e(display(next)) : 'Final turn') +
-    '</p></div><div class="online-clock"><time data-online-clock>' + timerText(turn.deadlineAt,s.now) + '</time>' +
+    '</p></div>' + (playerView ? compareButton : '') + '<div class="online-clock"><time data-online-clock>' + timerText(turn.deadlineAt,s.now) + '</time>' +
     '<small data-clock-label>Turn time</small></div>' + railScores + '</div><progress data-clock-progress' + (turn.deadlineAt ? '' : ' hidden') + ' max="1" value="1" aria-label="Time remaining"></progress>' +
     '<div data-online-table></div></section>' + (playerView ? '' :
       compactScores(game) + proposed(game,turn));
