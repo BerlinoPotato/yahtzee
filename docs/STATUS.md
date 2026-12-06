@@ -6,6 +6,8 @@ Player profiles now have one Save all changes action. Names, dice sets and photo
 
 Verified 36 focused unit tests, independent Solo player sessions with multi-profile changes and validation recovery, the Physical multiplayer browser suite, and computed score-choice colors in Solo and at 360 px in Online and Physical. Online multi-profile saving requires Render 0.10.2.
 
+Frontend commit `e83c587` was deployed in [Pages run 47593510413](https://github.com/BerlinoPotato/yahtzee/actions/runs/47593510413). Isolated Playwright verified the shared Save all button and the matching blue square backgrounds on the published site. Render still reported 0.10.0 immediately after Pages deployment. Owner deployment of the new backend was requested.
+
 ## Visual dice picker, frontend 0.10.1
 
 Each player profile shows all ten named dice previews as a responsive radio group. The preview uses the same body, pip colors and motifs as the player's dice. Two focused profile tests passed. Isolated Chromium verified the ten previews at widths of 360, 390 and 1100 px, changing a human and a robot independently, saving, reopening and synchronizing the change to a second browser session. This release uses the existing 0.10.0 server.
