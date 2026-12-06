@@ -8,11 +8,11 @@
 
 **Verification and delivery**
 
-- [ ] Add a failing mobile browser check for entry from the bottom, gesture disambiguation and live dice selection.
-- [ ] Integrate the overlay and controls, preserve fallback and reduced motion, and dispose on turn or route change.
-- [ ] Verify separate active player and observer sessions, Hold and Roll, scorecard continuity, changing turns and reopening. Exercise the Firebase emulators and existing affected checks.
-- [ ] Bump the frontend version, review the release diff, push the verified increment and dispatch GitHub Pages. Check the public game URL and deployed version.
-- [ ] Implement device-only Solo with IndexedDB transactions, bot turns and scoring, restore after closure, and an explicit choice to finish or extend the same match by a user-chosen number of rounds.
-- [ ] Add an installable offline entry with a cached local shell. Test cold launch without network, bot progression, mid-turn recovery and repeated extensions past round 50. Cloud sessions retain their existing access controls.
+- [x] Add a failing mobile browser check for entry from the bottom, gesture disambiguation and live dice selection.
+- [x] Integrate the overlay and controls, preserve fallback and reduced motion, and dispose on turn or route change.
+- [x] Verify separate active player and observer sessions, Hold and Roll, scorecard continuity, changing turns and reopening. Exercise the Firebase emulators and existing affected checks.
+- [x] Bump the frontend version, review the release diff, push the verified increment and dispatch GitHub Pages. Check the public game URL and deployed version.
+- [x] Implement device-only Solo with IndexedDB transactions, bot turns and scoring, restore after closure, and an explicit choice to finish or extend the same match by a user-chosen number of rounds.
+- [x] Add an installable offline entry with a cached local shell. Test cold launch without network, bot progression, mid-turn recovery and repeated extensions past round 50. Cloud sessions retain their existing access controls.
 
 **Review focus.** Late roll acknowledgement, route changes while the menu is open, touch cancellation, unavailable WebGL, and access changes while viewing the dice.

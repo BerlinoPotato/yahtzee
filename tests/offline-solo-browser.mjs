@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 
-const site = 'http://127.0.0.1:' + (process.env.SITE_PORT || 4173) + '/yahtzee/offline.html';
+const site = process.env.OFFLINE_SITE || 'http://127.0.0.1:' + (process.env.SITE_PORT || 4173) + '/yahtzee/offline.html';
 const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || undefined});
 try {
   const ctx = await browser.newContext({viewport:{width:390,height:840}, hasTouch:true, reducedMotion:'reduce'});
@@ -13,6 +13,9 @@ try {
   });
   const open = await page.goto(site);
   assert.equal(open.status(),200,'offline entry must be served');
+  await page.getByText('Ready for offline play',{exact:true}).waitFor();
+  await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
+  await ctx.setOffline(true);
   const setup = page.locator('#offline-setup');
   await setup.getByLabel('Your name').fill('A <B>');
   await setup.getByLabel('Robot opponents').selectOption('3');

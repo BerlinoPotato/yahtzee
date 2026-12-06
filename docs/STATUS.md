@@ -2,6 +2,8 @@
 
 ## Frontend 0.12.0 · Offline Solo and mobile dice
 
+Published commit `c4d887a` in [Pages run 47630173335](https://github.com/BerlinoPotato/yahtzee/actions/runs/47630173335). At the public Offline Solo URL, fresh simulated phone sessions downloaded the app, disconnected, cold-launched, and retained checked dice through a tab close and reroll. A separate disconnected session played a complete four-player round with 52 scores, extended its schedule from 1 to 51, reloaded and reviewed round-one history. The full online browser check also passed six rounds with two private player invitations and a separate host and scoreboard on the local emulators.
+
 December 6. Local verification completed for the Offline Solo entry, device-only saves, one to three bots, user-selected round extensions, and the stationary-check mobile dice overlay. The Pages worker caches the offline shell and verifies the release asset hashes. It never saves cloud commands or account responses.
 
 The unit suite passed 149 tests. Six server emulator checks passed. Browser checks exercised active-player and spectator permissions, delayed acknowledgments, fallback rendering, drag and long press, full Solo scoring with three robots, and IndexedDB conflicts across tabs. The rules test played through round 50, continued to 57, and continued again to 58. The built Pages artifact passed a cold offline launch and mid-turn resume test on a simulated 390px phone. Real-device testing remains open. The release plan is in docs/superpowers/plans/2026-12-06-mobile-dice-focus.md.
