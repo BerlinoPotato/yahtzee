@@ -73,3 +73,16 @@ test('past rounds and robot turns stay read-only and multiplayer keeps personal 
   assert.match(ordinary,/My scorecard/);
   assert.doesNotMatch(ordinary,/aria-label="Table scorecards/);
 });
+test('Solo combines past scorecards and its latest podium in one round history control', () => {
+  const current = render();
+  assert.equal((current.match(/data-round-history/g) || []).length,1);
+  assert.equal((current.match(/Round 2 of 3/g) || []).length,1);
+  assert.match(current,/Round history<select[^>]*>.*Current scorecard.*Round 1 scorecard.*Round 1 results/s);
+  assert.doesNotMatch(current,/Previous round|Next round|data-online="round-results"/);
+  const past = render({}, {tab:'round-1'});
+  assert.match(past,/<option value="round-1" selected>Round 1 scorecard/);
+  assert.doesNotMatch(grid(past),/data-online="confirm"/);
+  assert.doesNotMatch(render({round:1}),/data-round-history/);
+  assert.match(render({solo:false}),/data-online="round-results"/);
+  assert.doesNotMatch(render({solo:false}),/data-round-history/);
+});

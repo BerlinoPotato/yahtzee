@@ -8,7 +8,7 @@ try {
     const page = await browser.newPage({viewport:{width:390,height:844},reducedMotion:flat ? 'reduce' : 'no-preference'});
     await page.route('https://test.invalid/**', async route => {
       const name = new URL(route.request().url()).pathname.slice(1);
-      if (!name) return route.fulfill({contentType:'text/html',body:'<link rel="stylesheet" href="dice-table.css"><link rel="stylesheet" href="dice-focus.css"><button class="dice-focus-open">Show dice</button>'});
+      if (!name) return route.fulfill({contentType:'text/html',body:'<link rel="stylesheet" href="dice-table.css"><link rel="stylesheet" href="dice-focus.css"><main id="app"><button class="dice-focus-open">Show dice</button><div class="dice-play-area">Rail dice</div><div class="online-fallback">Fallback dice</div></main>'});
       if (flat && name === 'dice-scene.js') return route.abort();
       const file = await readFile(new URL('../'+name,import.meta.url)).catch(()=>null);
       return file ? route.fulfill({contentType:name.endsWith('.css') ? 'text/css':'text/javascript',body:file}) : route.fulfill({status:404,body:''});
@@ -26,6 +26,9 @@ try {
     const opener=page.getByRole('button',{name:'Show dice'});
     assert.ok((await opener.boundingBox()).y>700);
     await opener.click();
+    for (const selector of ['.dice-play-area','.online-fallback','.dice-focus-open']) {
+      assert.equal(await page.locator(selector).isVisible(),false,'hidden background control '+selector);
+    }
     const dialog=page.getByRole('dialog');
     // Wait for the chosen renderer before timing real pointer input. GPU startup
     // on a busy test runner can consume the entire long-press interval.
@@ -34,6 +37,9 @@ try {
     await roll.click({button:'right'});
     await dialog.getByRole('button',{name:'Reset button position'}).click();
     const box=await roll.boundingBox();
+    assert.ok(box.width>=120 && box.height>=70,'large floating Roll target');
+    assert.equal(await roll.locator('small').textContent(),'3 left');
+    assert.match(await dialog.evaluate(d=>getComputedStyle(d,'::backdrop').backgroundImage),/gradient/);
     await page.mouse.move(box.x+32,box.y+32);
     await page.mouse.down();
     await page.mouse.move(60,180,{steps:4});
@@ -66,6 +72,7 @@ try {
     if (!flat) assert.deepEqual(await dialog.locator('[data-face]').evaluateAll(ds=>ds.map(d=>Number(d.dataset.face))),[2,5,4,1,6]);
     await page.mouse.move(8,210); await page.mouse.down(); await page.mouse.move(8,330); await page.mouse.up();
     assert.equal(await dialog.count(),0);
+    assert.ok(await page.locator('.dice-play-area').isVisible() && await opener.isVisible());
     await opener.click();
     assert.deepEqual(await kept.boundingBox(),before);
     await page.evaluate(()=>widget.render(Object.assign(state,{active:false,turnId:'B'})));

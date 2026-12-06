@@ -1,7 +1,7 @@
 import {avatarMarkup} from './profile.js';
 import {soloSeats,tableSeats} from './lobby.js';
 import { CATEGORIES, choiceCells, escape as e, gameLengthField, scoreChoiceHint, linkActions, masthead, modeMenu, optionLabel, personalReview, scorecard, standings } from './views.js';
-import {resultActions, soloScorecard, compareButton} from './views.js';
+import {resultActions, soloScorecard, soloRoundHistory, compareButton} from './views.js';
 import { scoreOptions, scoresForRound, gameTotals } from './js/dice-scoring.mjs';
 
 const list = value => Object.values(value || {}).filter(item => item != null);
@@ -217,12 +217,10 @@ function history(s) {
     if (game.solo) {
       const selected = Number(/^round-(\d+)$/.exec(s.tab)?.[1]);
       const round = selected >= 1 && selected < game.round ? selected : game.round;
-      const navigation = (round > 1 ? button('Previous round','tab',{id:'round-' + (round - 1)}) : '') +
-        (round < game.round - 1 ? button('Next round','tab',{id:'round-' + (round + 1)}) : '') +
-        (round < game.round ? button('Current round','tab',{id:'main'}) : '');
       const currentCell = round === game.round && controls.active ? activeChoices(s,player,controls) : null;
       return (game.status === 'finished' ? standings(game,game.players) : '') +
-        soloScorecard(game,player,round,navigation,currentCell);
+        soloRoundHistory(game.round,round,completedRound(game)) +
+        soloScorecard(game,player,round,currentCell,game.status !== 'playing' && round === game.round);
     }
     const card = controls.active ? activeCard(s,player,controls) : scorecard(game,player,{scope:'all',tableOnly:true,draft:{}});
     const finished = game.status === 'finished' ? '<p>Game finished</p>' : '';
@@ -298,7 +296,7 @@ export function renderOnline(s) {
   const controls = onlineControls(game,s,s.now);
   const focusButton = play && controls.active && s.online ?
     '<button type="button" class="dice-focus-open" data-open-dice aria-haspopup="dialog">Show dice</button>' : '';
-  const summary = previous ?
+  const summary = previous && !(game.solo && play) ?
     '<div class="controls">' + button('Round ' + previous + ' results','round-results') + '</div>' : '';
   return head + readyPanel(s) + summary + (game.status === 'playing' && game.turn ? table(s) : '') +
     (game.status === 'finished' && s.hadTable ? '<div data-online-table></div>' : '') +

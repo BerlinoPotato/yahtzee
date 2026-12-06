@@ -98,8 +98,16 @@ try {
   await page.getByText('Round 2 of 51',{exact:false}).first().waitFor();
   await page.reload();
   await page.getByText('Round 2 of 51',{exact:false}).first().waitFor();
-  await page.getByRole('button',{name:'Previous round'}).click();
+  await roll.click();
+  await choice.click();
+  const currentSelection = await card.locator('[data-online="confirm"]').getAttribute('data-id');
+  const history = page.getByRole('combobox',{name:'Round history',exact:true});
+  await history.selectOption('round-1');
   assert.equal(await card.locator('[data-score-key]').count(),52);
+  await history.selectOption('main');
+  assert.equal(await card.locator('[data-score-key]').count(),0);
+  assert.equal(await card.locator('[data-online="confirm"]').getAttribute('data-id'),currentSelection);
+  assert.equal(await page.getByText('Round 2 of 51',{exact:false}).count(),1);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.deepEqual(errors,[]);
   assert.deepEqual(cloud,[]);

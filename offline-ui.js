@@ -1,7 +1,7 @@
 import './js/score-compare.js';
 import {createOfflineGame, loadOfflineGame, applyOfflineAction, offlineScoreOptions} from './offline-game.js';
 import {mountDiceTable} from './dice-table.js';
-import {choiceCells, soloScorecard} from './views.js';
+import {choiceCells, soloScorecard, soloRoundHistory} from './views.js';
 import {getOneTapScoring} from './client-state.js';
 import {gameTotals, scoresForRound} from './js/dice-scoring.mjs';
 import {escape} from './js/html.js';
@@ -40,13 +40,18 @@ function setGame(next, localAction = false) {
 }
 
 function drawCard(available) {
-  const navigation = (viewRound > 1 ? '<button data-nav="-1">Previous round</button>' : '') +
-    (viewRound < game.round ? '<button data-nav="1">Next round</button>' : '');
+  const history = el('offline-history');
+  if (history.dataset.round !== String(game.round)) {
+    history.innerHTML = soloRoundHistory(game.round,viewRound);
+    history.dataset.round = String(game.round);
+  }
+  const picker = history.querySelector('select');
+  if (picker) picker.value = viewRound === game.round ? 'main' : 'round-' + viewRound;
   const human = game.players[0];
   const choose = available && viewRound === game.round && game.turn?.rolls ?
     choiceCells(game, scoresForRound(game,human.scores), offlineScoreOptions(game), selected,{online:true,disabled:busy}) : null;
   const scroll = card.querySelector('.score-scroll')?.scrollLeft || 0;
-  card.innerHTML = soloScorecard({...game,max_rounds:game.rounds},human,viewRound,navigation,choose);
+  card.innerHTML = soloScorecard({...game,max_rounds:game.rounds},human,viewRound,choose);
   card.querySelector('.score-scroll').scrollLeft = scroll;
 }
 
@@ -175,13 +180,15 @@ roundPanel.addEventListener('click',event=>{
 tableHost.addEventListener('change',event=>{
   if (event.target.matches('[data-one-tap-scoring]')) { selected=undefined; draw(); }
 });
+el('offline-history').addEventListener('change',event=>{
+  const value = event.target.value;
+  viewRound = value === 'main' ? game.round : Number(value.slice(6));
+  draw();
+});
 card.addEventListener('click',event=>{
   const button = event.target.closest('button');
   if (!button || busy) return;
-  if (button.dataset.nav) {
-    viewRound = Math.min(game.round,Math.max(1,viewRound+Number(button.dataset.nav)));
-    draw();
-  } else if (button.dataset.online === 'select') {
+  if (button.dataset.online === 'select') {
     selected = Number(button.dataset.id);
     if (getOneTapScoring()) act({type:'score',category:selected});
     else { draw(); card.querySelector('[data-online="confirm"]')?.focus({preventScroll:true}); }

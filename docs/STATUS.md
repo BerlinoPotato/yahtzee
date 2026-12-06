@@ -1,5 +1,11 @@
 # Yahtzee Live status
 
+## Frontend 0.12.1 · Mobile dice focus and round history
+
+The focus overlay shows a single hand above a dark, softly blurred scorecard. Five larger 3D dice settle across two staggered rows. The movable Roll control includes its remaining count. Dismissing the overlay restores the scorecard and its original dice controls. Hosted and Offline Solo use Round history for past scorecards.
+
+Local checks passed 150 unit tests, both WebGL and flat focus interactions, per-frame die separation and held-die continuity through rotation and resize. Firebase emulator checks covered a held reroll and a separate spectator. Simulated phone checks at 320, 390 and 980 CSS pixels covered duplicate-hand suppression, larger touch targets and dismissal. Production and hardware evidence are recorded separately.
+
 ## Frontend 0.12.0 · Offline Solo and mobile dice
 
 Published commit `c4d887a` in [Pages run 47630173335](https://github.com/BerlinoPotato/yahtzee/actions/runs/47630173335). At the public Offline Solo URL, fresh simulated phone sessions downloaded the app, disconnected, cold-launched, and retained checked dice through a tab close and reroll. A separate disconnected session played a complete four-player round with 52 scores, extended its schedule from 1 to 51, reloaded and reviewed round-one history. The full online browser check also passed six rounds with two private player invitations and a separate host and scoreboard on the local emulators.

@@ -111,11 +111,17 @@ try {
       page:document.documentElement.scrollWidth,viewport:innerWidth}));
     assert.ok(dimensions.page <= dimensions.viewport);
     assert.equal(dimensions.scroll > 1,dimensions.viewport === 360);
-    await page.getByRole('button',{name:'Previous round'}).click();
-    await card.getByText('Round 1 of 2').waitFor();
+    const history = page.getByRole('combobox',{name:'Round history',exact:true});
+    await history.selectOption('round-1');
+    await card.getByRole('region',{name:'Table scorecards, round 1',exact:true}).waitFor();
     assert.equal(await card.locator('td.locked').count(),52);
     assert.equal(await card.locator('[data-online="select"],[data-online="confirm"]').count(),0);
-    await page.getByRole('button',{name:'Current round'}).click();
+    await history.selectOption('results');
+    const podium = page.getByRole('dialog');
+    await podium.getByText('Round 1 results',{exact:true}).waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await history.inputValue(),'round-1');
+    await history.selectOption('main');
     await card.locator('[data-online="select"]:enabled').first().waitFor();
   }
   const left = await mobile.frame.evaluate(el=>{
@@ -128,6 +134,11 @@ try {
   await desktop.card.locator('[data-online="select"][data-id="12"]').click();
   const selected = '[data-online="confirm"][data-id="12"]:enabled';
   await mobile.card.locator(selected).waitFor();
+  const picker = desktop.page.getByRole('combobox',{name:'Round history'});
+  await picker.selectOption('round-1');
+  assert.equal(await desktop.card.locator(selected).count(),0);
+  await picker.selectOption('main');
+  await desktop.card.locator(selected).waitFor();
   await desktop.page.waitForTimeout(3200);
   assert.ok(await desktop.card.locator(selected).isVisible(),'default selection waits for explicit confirmation');
   assert.equal(await mobile.frame.evaluate(el=>el.scrollLeft),left);

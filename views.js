@@ -351,7 +351,18 @@ function categoryHeading(rules,category) {
     (category < 6 ? '<span class="compare-target">Target ' + 3 * (category + 1) + '</span>' : '') + '</span></th>';
 }
 
-export function soloScorecard(game, human, round, navigation, currentCell) {
+export function soloRoundHistory(round, viewed, results = 0) {
+  if (round === 1 && !results) return '';
+  const options = ['<option value="main"' + (viewed === round ? ' selected' : '') + '>Current scorecard</option>'];
+  for (let past = round - 1; past >= 1; past--) {
+    options.push('<option value="round-' + past + '"' + (viewed === past ? ' selected' : '') + '>Round ' + past + ' scorecard</option>');
+  }
+  if (results) options.push('<option value="results">Round ' + results + ' results</option>');
+  return '<label class="solo-round-history">Round history<select name="round-history" data-round-history>' +
+    options.join('') + '</select></label>';
+}
+
+export function soloScorecard(game, human, round, currentCell, showRound = false) {
   const players = [human, ...game.players.filter(player => player.id !== human.id)];
   const columns = players.map(player => {
     const entries = player.scores.filter(score => score.round === round);
@@ -370,7 +381,7 @@ export function soloScorecard(game, human, round, navigation, currentCell) {
     rows.slice(6).join('') + sum('Lower subtotal',c => c.total.lower) + sum('Yahtzee bonus',c => c.total.extra) +
     sum('Round total',c => c.total.grand) + sum('Running total',c => c.running,'grand-total') + '</tbody>';
   return '<section class="panel card-panel solo-scorecards"><h2>Table scorecards</h2><div class="controls">' +
-    '<strong>Round ' + round + ' of ' + game.max_rounds + '</strong>' + compareButton + navigation + '</div>' +
+    (showRound ? '<strong>Round ' + round + ' of ' + game.max_rounds + '</strong>' : '') + compareButton + '</div>' +
     (currentCell ? '<p class="choice-key">' + scoreChoiceHint() + ' <b>★</b> Highest score including bonuses.</p>' : '') +
     scrollTable('Table scorecards, round ' + round,table,'solo-score-table') + '</section>';
 }

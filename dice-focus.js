@@ -12,11 +12,12 @@ export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
   tray.className = 'dice-focus';
   tray.setAttribute('aria-label','Dice tray');
   tray.innerHTML = '<div class="dice-focus-stage"></div><p class="dice-focus-caption" role="status"></p>' +
-    '<button type="button" class="dice-focus-grip" title="Tap to roll. Drag to move. Hold for options." aria-expanded="false">Roll</button>' +
+    '<button type="button" class="dice-focus-grip" title="Tap to roll. Drag to move. Hold for options." aria-expanded="false">Roll<small></small></button>' +
     '<div class="dice-focus-options" role="group" aria-label="Dice options" hidden><button type="button">Hide dice</button><button type="button">Reset button position</button></div>' +
     '<button type="button" class="dice-focus-dismiss">Back to scorecard</button>';
   const stage = tray.querySelector('.dice-focus-stage'), grip = tray.querySelector('.dice-focus-grip');
   const caption = tray.querySelector('.dice-focus-caption'), menu = tray.querySelector('.dice-focus-options');
+  const remaining = grip.querySelector('small');
   opener.setAttribute('aria-haspopup','dialog');
   opener.hidden = true;
   let state, scene, requestedScene = false, sceneGeneration = 0, lastPose, lastRoll, placement;
@@ -47,7 +48,7 @@ export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
     if (!tray.open) return;
     const [right,bottom] = limits();
     if (placement) place(8+placement[0]*(right-8),8+placement[1]*(bottom-8));
-    else place(right,tray.clientHeight*.52 + stage.offsetHeight*.33);
+    else place(right,(tray.clientHeight + stage.offsetHeight)/2 + 8);
   }
   function save() {
     const [right,bottom] = limits();
@@ -134,8 +135,8 @@ export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
   const dice = Array.from({length:5},(_,index)=>{
     const die = doc.createElement('button');
     die.type = 'button'; die.className = 'dice-focus-die';
-    die.style.setProperty('--slot',(10+index*20)+'%');
-    die.style.setProperty('--rest-y',[40,65,34,58,46][index]+'%');
+    die.style.setProperty('--slot',[18,50,82,32,68][index]+'%');
+    die.style.setProperty('--rest-y',[30,25,34,70,76][index]+'%');
     const face = doc.createElement('span');
     face.className = 'dice-focus-face';
     for (let n=0;n<9;n++) face.append(doc.createElement('i'));
@@ -173,8 +174,9 @@ export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
     }
     grip.setAttribute('aria-disabled',String(!state.canRoll || moving));
     grip.setAttribute('aria-label','Roll dice, '+state.rollsRemaining+' left');
+    remaining.textContent = state.rollsRemaining+' left';
     caption.textContent = moving ? 'Rolling dice…' : !faces.length ? 'Roll to begin your turn' :
-      state.rollsRemaining ? 'Tap dice to keep · '+state.rollsRemaining+' '+(state.rollsRemaining===1?'roll':'rolls')+' left' : 'Choose a score on your scorecard';
+      state.rollsRemaining ? 'Tap dice to keep · Swipe down to score' : 'Swipe down to choose a score';
     if (!scene) return;
     const key = [state.turnId,state.rollId,faces.join(),held.join(),state.diceSet].join('/');
     if (key === lastPose) return;

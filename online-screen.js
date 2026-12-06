@@ -203,7 +203,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
         dialog.close();
         dialog.remove();
         podiumDialog = null;
-        root.querySelector('[data-online="round-results"]')?.focus();
+        root.querySelector('[data-round-history], [data-online="round-results"]')?.focus({preventScroll:true});
       };
       dialog.addEventListener('cancel',event => {event.preventDefault(); dismiss();});
       dialog.addEventListener('click',event => {
@@ -561,6 +561,18 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
   });
   function input(event) {
     const field = event.target;
+    if (event.type === 'change' && field.matches('[data-round-history]')) {
+      if (field.value === 'results') {
+        field.value = field.querySelector('option[selected]')?.value || 'main';
+        s.replayRound = completedRound(s.game);
+        dismissedPodium = null;
+        syncPodium();
+      } else {
+        s.tab = field.value;
+        draw();
+      }
+      return;
+    }
     if (event.type === 'change' && field.matches('[data-one-tap-scoring]')) draw();
     if (field.form?.dataset.onlineForm && field.name) {
       s.form[field.name] = field.value;

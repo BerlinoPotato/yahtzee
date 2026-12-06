@@ -108,3 +108,6 @@
   [data-player-rail] .online-hud h2 { font-size:1.05rem; }
   [data-player-rail] .online-hud p { font-size:.78rem; }
 }
+
+.solo-round-history { display:flex; align-items:center; gap:.65rem; margin:.65rem 0; font-weight:650; }
+.solo-round-history select { width:auto; max-width:60%; }

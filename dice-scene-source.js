@@ -197,7 +197,7 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
   sun.position.set(-4, 8, 2);
   scene.add(sun);
   const resources = new Set();
-  const compact = Boolean(host.closest('[data-player-rail]'));
+  const compact = !focus && Boolean(host.closest('[data-player-rail]'));
   if (!compact && !focus) tray(scene, resources);
   const pieces = buildDice(scene, resources);
   const upperPip = new Color(0x101713), sidePip = new Color(0x937a60);
@@ -229,11 +229,11 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
   let stopped = false;
   const onContextLost = event => { event.preventDefault(); onUnavailable('context'); };
 
-  // Separate the projected cube bounds as well as the rigid bodies. An angled
-  // camera can otherwise show two non-intersecting bodies covering each other.
+  // Contain projected bounds within three upper cells and two centered lower cells.
+  // Within each cell, retain the direction and rotation of the physical landing.
   function arrangeFocusDice() {
     const screenUp = new Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
-    const lane = (camera.right - camera.left) / pieces.length;
+    const lane = (camera.right - camera.left) / 3;
     for (const [index, piece] of pieces.entries()) {
       const mesh = piece.mesh;
       if (!mesh.visible) continue;
@@ -243,10 +243,16 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
       const halfWidth = piece.span / 2 + 0.025;
       const projectedAxis = offset => Math.abs(screenUp.y * rotation[offset + 1] + screenUp.z * rotation[offset + 2]);
       const halfHeight = radius * (projectedAxis(0) + projectedAxis(4) + projectedAxis(8)) + 0.025;
-      const left = camera.left + index * lane;
-      mesh.position.x = Math.max(left + halfWidth, Math.min(left + lane - halfWidth, mesh.position.x));
+      const upper = index < 3;
+      const column = upper ? index : index - 2.5;
+      const left = camera.left + column * lane;
+      const x = left + lane / 2 + (mesh.position.x - piece.centerX) * 0.55;
+      mesh.position.x = Math.max(left + halfWidth, Math.min(left + lane - halfWidth, x));
       const y = mesh.position.dot(screenUp);
-      const restingY = Math.max(camera.bottom + halfHeight, Math.min(camera.top - halfHeight, y));
+      const bottom = upper ? 0 : camera.bottom;
+      const top = upper ? camera.top : 0;
+      const rowY = (upper ? camera.top : camera.bottom) * 0.49 + y * 0.68;
+      const restingY = Math.max(bottom + halfHeight, Math.min(top - halfHeight, rowY));
       mesh.position.addScaledVector(screenUp, restingY - y);
       piece.focusBounds = { halfWidth, halfHeight };
       piece.shadow.position.x = mesh.position.x;
@@ -312,7 +318,7 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
     widthDpr = Math.min(dprCap, globalThis.devicePixelRatio || 1, width < 650 ? 1.3 : 1.65);
     renderer.setPixelRatio(widthDpr);
     renderer.setSize(width, height, false);
-    if (compact) for (const piece of pieces) {
+    if (compact || focus) for (const piece of pieces) {
       if (piece.rawPosition) pose(piece, piece.rawPosition, piece.mesh.quaternion);
     }
     draw();
@@ -333,7 +339,14 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
     const m = rotationMatrix.makeRotationFromQuaternion(rotation).elements;
     const span = edge * (Math.abs(m[0]) + Math.abs(m[4]) + Math.abs(m[8]));
     // Leave a visible gap even when a tumbling cube faces the camera diagonally.
-    const visualScale = focus ? 1.14 : Math.min(scale, (laneWidth - 0.12) / span);
+    let visualScale = Math.min(scale, (laneWidth - 0.12) / span);
+    if (focus) {
+      const up = camera.matrixWorld.elements;
+      const projectedY = offset => Math.abs(up[5] * m[offset + 1] + up[6] * m[offset + 2]);
+      const verticalSpan = edge * (projectedY(0) + projectedY(4) + projectedY(8));
+      visualScale = Math.min(2.55, ((camera.right - camera.left) / 3 - 0.12) / span,
+        (camera.top - 0.12) / verticalSpan);
+    }
     piece.span = visualScale * span;
     piece.mesh.scale.setScalar(visualScale);
     piece.mesh.position.y += (visualScale - 1) * edge / 2;
