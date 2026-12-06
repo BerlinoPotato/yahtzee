@@ -1,6 +1,12 @@
 # Yahtzee Live status
 
-## Frontend 0.12.2 ¬∑ Mobile throw and scorecard return
+## Frontend 0.12.3 ∑ Ready dice and score confirmation
+
+The tray shows five gently moving decorative dice before the first roll. Reduced-motion mode shows them at rest. Held checks cover about half the die width with a bright-green fill. In hosted and Offline Solo, a score or cross-out is saved only after the player taps Confirm in the selected cell. Existing games and their scoring history are compatible.
+
+Local verification passed all 151 unit tests, first-roll and held-reroll checks, cold offline launch and resume, an offline three-bot round, hosted Solo confirmation, and Physical and multiplayer scoring preference checks.
+
+## Frontend 0.12.2 ∑ Mobile throw and scorecard return
 
 Published commit 59937f6 in [Pages run 47633221899](https://github.com/BerlinoPotato/yahtzee/actions/runs/47633221899). On the published Offline Solo page, a simulated 390px phone measured 83 to 96px of travel on 3D rerolls, 71px with the flat fallback, and zero movement for the checked die. Cold offline launch and resume with three bots passed. Physical iPhone testing remains open.
 
@@ -8,15 +14,15 @@ Loose dice follow a more visible arc through the focus tray and tumble into thei
 
 Local verification covered the WebGL and flat renderer through Offline Solo, per-frame layout and held positions, hosted Solo gestures, active-player and spectator reconciliation against the emulators, and offline cold launch and resume. All 150 unit tests passed.
 
-## Frontend 0.12.1 ¬∑ Mobile dice focus and round history
+## Frontend 0.12.1 ∑ Mobile dice focus and round history
 
-Published commit `5bd81b5` in [Pages run 47631814187](https://github.com/BerlinoPotato/yahtzee/actions/runs/47631814187). The public entry served 0.12.1. Simulated touch browsers verified a single visible hand on opening and restoration on dismissal at 320, 390 and 980 CSS pixels. At 390 px the measured held die was 109 px wide and Roll was 125 √ó 76 px. The public Offline Solo also passed cold launch, offline resume, a complete three-bot round, extension and round-history navigation. These are browser simulations; hardware testing remains open.
+Published commit `5bd81b5` in [Pages run 47631814187](https://github.com/BerlinoPotato/yahtzee/actions/runs/47631814187). The public entry served 0.12.1. Simulated touch browsers verified a single visible hand on opening and restoration on dismissal at 320, 390 and 980 CSS pixels. At 390 px the measured held die was 109 px wide and Roll was 125 ◊ 76 px. The public Offline Solo also passed cold launch, offline resume, a complete three-bot round, extension and round-history navigation. These are browser simulations; hardware testing remains open.
 
 The focus overlay shows a single hand above a dark, softly blurred scorecard. Five larger 3D dice settle across two staggered rows. The movable Roll control includes its remaining count. Dismissing the overlay restores the scorecard and its original dice controls. Hosted and Offline Solo use Round history for past scorecards.
 
 Local checks passed 150 unit tests, both WebGL and flat focus interactions, per-frame die separation and held-die continuity through rotation and resize. Firebase emulator checks covered a held reroll and a separate spectator. Simulated phone checks at 320, 390 and 980 CSS pixels covered duplicate-hand suppression, larger touch targets and dismissal. Production and hardware evidence are recorded separately.
 
-## Frontend 0.12.0 ¬∑ Offline Solo and mobile dice
+## Frontend 0.12.0 ∑ Offline Solo and mobile dice
 
 Published commit `c4d887a` in [Pages run 47630173335](https://github.com/BerlinoPotato/yahtzee/actions/runs/47630173335). At the public Offline Solo URL, fresh simulated phone sessions downloaded the app, disconnected, cold-launched, and retained checked dice through a tab close and reroll. A separate disconnected session played a complete four-player round with 52 scores, extended its schedule from 1 to 51, reloaded and reviewed round-one history. The full online browser check also passed six rounds with two private player invitations and a separate host and scoreboard on the local emulators.
 
@@ -32,7 +38,7 @@ The new assertion in `tests/solo-scorecard-browser.mjs` failed on 0.11.3 and pas
 
 ## Scorecard and mobile Roll, frontend 0.11.3
 
-Calculated choices use pale blue, larger navy points and a red √ó for column cross-outs. Each player's newest confirmed score has a dark-green mark with white text. On confirmation, the previous mark fades for 850 ms, including across Physical redraws. Reduced-motion mode switches immediately. The active Online or Solo player can tap or drag a translucent Roll button on phones.
+Calculated choices use pale blue, larger navy points and a red ◊ for column cross-outs. Each player's newest confirmed score has a dark-green mark with white text. On confirmation, the previous mark fades for 850 ms, including across Physical redraws. Reduced-motion mode switches immediately. The active Online or Solo player can tap or drag a translucent Roll button on phones.
 
 Local verification on December 6 passed all 143 unit tests. Four Chromium scripts passed: `solo-scorecard-browser.mjs`, `scorecard-browser.mjs`, `score-badges-browser.mjs` and `profile-browser.mjs`. Independent sessions on the local Firebase emulators covered drag, cancellation, single-tap reroll, resize, fallback controls, confirmation, fade, peer synchronization and reload. Phone sizes were simulated.
 
@@ -196,7 +202,7 @@ The Online browser run committed all 156 turns; its final live MAIN assertion ti
 
 ## Local preview 0.3.6
 
-December 5, 19:46 Bangkok, checkpoint due by 20:16. Simplified the private Online player route. During play, the personal scorecard follows the turn header and dice controls directly. Opponents‚Äô totals, score announcements and proposals and the large personal score banner are omitted. Personal totals remain in the matrix. MAIN retains its public scoreboard and proposals.
+December 5, 19:46 Bangkok, checkpoint due by 20:16. Simplified the private Online player route. During play, the personal scorecard follows the turn header and dice controls directly. Opponentsí totals, score announcements and proposals and the large personal score banner are omitted. Personal totals remain in the matrix. MAIN retains its public scoreboard and proposals.
 
 All 28 Online and shared view tests passed. At 360px on the local preview, Chrome verified that the private scorecard immediately follows the dice section, the extra score panels are absent, and score selection and inline confirmation work through the handoff to the next player.
 
@@ -206,7 +212,7 @@ December 5, 19:44 Bangkok, checkpoint due by 20:14. Removed the extra synthesize
 
 ## Local preview 0.3.4
 
-Investigation began at 19:31 Bangkok, with a checkpoint due by 20:01. At the reported 528 √ó 303 tray size, a Chrome WebGL regression reproduced five tumbling dice appearing as three silhouettes at four timestamps. The camera projects depth across the same pixels, and the animation allows lateral travel and blends each die independently into its landing position. The updated renderer reserves horizontal clearance for the full tilted cube during both tumbling and landing. The live port 4175 preview served the rebuilt bundle.
+Investigation began at 19:31 Bangkok, with a checkpoint due by 20:01. At the reported 528 ◊ 303 tray size, a Chrome WebGL regression reproduced five tumbling dice appearing as three silhouettes at four timestamps. The camera projects depth across the same pixels, and the animation allows lateral travel and blends each die independently into its landing position. The updated renderer reserves horizontal clearance for the full tilted cube during both tumbling and landing. The live port 4175 preview served the rebuilt bundle.
 
 Chrome verified visible separation between all five dice across 72 sampled frames (eight seeded nine-second rolls). The mobile WebGL suite passed, including holding, landing faces, reduced motion and spectator behavior. All nine dice presentation checks passed.
 
@@ -316,12 +322,12 @@ Local acceptance passed on 5 December 2026. Production is pending Cloudflare acc
 
 - The backend passed 10 focused Worker/SQLite tests, including atomic round advance, role checks, rotation, simultaneous submissions, immutable scores, eligibility for extra Yahtzees and safe database error handling. The starter failed 9 of these 10 tests.
 - Wrangler 4.92.0 applied all 9 schema statements to local D1 and served the Worker on 127.0.0.1:8787. Node serves the frontend under the same /yahtzee/ path used on Pages.
-- The first browser run timed out waiting for a 50 on MAIN after an offline retry. The second player had no saved score. The retry had checked for an existing confirmation while the first request's outcome was unknown. The interface now labels this action ‚ÄúCheck saved score.‚Äù A subsequent four-context browser run passed after the test waited for the server read before explicitly retrying.
+- The first browser run timed out waiting for a 50 on MAIN after an offline retry. The second player had no saved score. The retry had checked for an existing confirmation while the first request's outcome was unknown. The interface now labels this action ìCheck saved score.î A subsequent four-context browser run passed after the test waited for the server read before explicitly retrying.
 - GitHub reports admin and push access, Pages disabled. The existing remote main matches the local handover commit 74f37cb. Wrangler reported no authenticated Cloudflare session. Interactive OAuth timed out waiting for the authorization code. No remote database or Worker was created.
 
 ### Product decisions and release gates
 
-- A host can start with 2‚Äì20 named players. Six- and ten-round games leave the remaining categories blank. Zero is valid for Chance, matching the reference. Finish is an explicit host action after the final confirmation.
+- A host can start with 2ñ20 named players. Six- and ten-round games leave the remaining categories blank. Zero is valid for Chance, matching the reference. Finish is an explicit host action after the final confirmation.
 - A player reports a physical roll. The server enforces prior Yahtzee eligibility, category values, and one bonus per turn. The interface explains Joker placement. Physical dice and Joker face are self-reported.
 - The browser retains recent MAIN game IDs and titles. Host and player secrets stay in page memory. Save the host link and share private player links on creation. The host can generate replacements after reloading. Public MAIN shows scores, standings and player tabs.
 - The local Worker uses local D1. The production origin and database identifier must be set after account authorization. Do not activate Pages with the empty production origin. Physical LINE/iOS and LINE/Android sharing and resume still need actual-device acceptance.

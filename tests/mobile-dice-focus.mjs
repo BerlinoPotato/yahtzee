@@ -77,6 +77,11 @@ try {
     const kept=dialog.getByRole('button',{name:'Release die 2, 5'});
     assert.equal(await kept.getAttribute('aria-pressed'),'true');
     assert.deepEqual(await kept.boundingBox(),before);
+    const badge = kept.locator('.dice-held-check');
+    const badgeBox = await badge.boundingBox();
+    assert.ok(badgeBox.width >= before.width * 0.44 && badgeBox.width >= 38,
+      'the held check is large enough to read on a full-size die');
+    assert.equal(await badge.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(57, 245, 117)');
     if (!flat) assert.deepEqual(await dialog.locator('[data-face]').evaluateAll(ds=>ds.map(d=>Number(d.dataset.face))),[2,5,4,1,6]);
     const touch=await page.context().newCDPSession(page);
     async function swipe(from,to) {

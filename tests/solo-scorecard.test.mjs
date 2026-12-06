@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {getOneTapScoring, setOneTapScoring} from '../client-state.js';
 import {normalizeOnline, renderOnline} from '../online-views.js';
 
 const players = [
@@ -85,4 +86,16 @@ test('Solo combines past scorecards and its latest podium in one round history c
   assert.doesNotMatch(render({round:1}),/data-round-history/);
   assert.match(render({solo:false}),/data-online="round-results"/);
   assert.doesNotMatch(render({solo:false}),/data-round-history/);
+});
+
+test('Solo always previews scores while multiplayer honors saved one-tap scoring', () => {
+  const previous = getOneTapScoring();
+  try {
+    setOneTapScoring(true);
+    const solo = render();
+    assert.ok(solo.includes('aria-label="Preview Ones'), 'Solo describes a score tap as a preview');
+    assert.ok(solo.includes('then confirm your choice'));
+    assert.ok(render({solo:false}).includes('aria-label="Lock Ones'));
+    assert.equal(getOneTapScoring(),true);
+  } finally { setOneTapScoring(previous); }
 });

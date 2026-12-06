@@ -35,6 +35,9 @@ try {
   await game.locator('.dice-focus-stage[data-scene="webgl"]').waitFor();
   await die.tap();
   await game.locator('.dice-focus-die[aria-pressed="true"]').waitFor();
+  const badge = die.locator('.dice-held-check');
+  assert.equal(await badge.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(57, 245, 117)');
+  assert.ok((await badge.boundingBox()).width >= (await die.boundingBox()).width * .44);
   const saved = await die.getAttribute('aria-label');
   await game.close();
   const resume = await launch();

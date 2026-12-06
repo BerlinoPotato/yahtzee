@@ -37,6 +37,7 @@ try {
   async function open(width) {
     const page = await browser.newPage({viewport:{width,height:800},hasTouch:width < 720,reducedMotion:'reduce'});
     await page.addInitScript(() => {
+      localStorage.setItem('yahtzee.oneTapScoring','true');
       localStorage.setItem('yahtzee.live.audio',JSON.stringify({enabled:true,volume:0.4,ticks:'off'}));
       window.playedTones = [];
       const start = OscillatorNode.prototype.start;
@@ -118,6 +119,7 @@ try {
   assert.equal((await readGame()).turn.rolls,2);
   for (const {card,page,frame} of [mobile,desktop]) {
     const header = card.locator('thead th');
+    assert.equal(await page.locator('[data-one-tap-scoring]').count(),0);
     assert.equal(await header.count(),5);
     assert.deepEqual(await header.allTextContents(),['Category / dice',...record.public.players.map(player =>
       'Ivory dice' + player.name + (player.robot ? 'Robot' : 'You'))]);
@@ -156,12 +158,18 @@ try {
   await picker.selectOption('main');
   await desktop.card.locator(selected).waitFor();
   await desktop.page.waitForTimeout(3200);
-  assert.ok(await desktop.card.locator(selected).isVisible(),'default selection waits for explicit confirmation');
+  assert.ok(await desktop.card.locator(selected).isVisible(),'Solo waits for explicit confirmation despite saved one-tap preference');
   assert.equal(await mobile.frame.evaluate(el=>el.scrollLeft),left);
   for (const {page,card} of [mobile,desktop]) {
     assert.equal(await card.locator('tr:has(.category:text-is("Ones")) td:nth-child(2)[data-latest-score]').count(),1);
     await page.evaluate(()=>{ window.playedTones.length=0; });
   }
+  const confirm = desktop.card.getByRole('button',{name:/^CONFIRM Chance,/});
+  assert.equal(await confirm.innerText(),'CONFIRM');
+  const box = await confirm.boundingBox();
+  assert.ok(box.width>=44 && box.height>=44,'Confirm is a full touch target in the selected cell');
+  assert.equal((await readGame()).turn.selection.category,12);
+  assert.equal(await desktop.page.evaluate(()=>localStorage.getItem('yahtzee.oneTapScoring')),'true');
   await desktop.card.locator(selected).click();
   for (const {page,card} of [mobile,desktop]) {
     await card.locator('tr:has(.category:text-is("Chance")) td:nth-child(2)[data-latest-score]').waitFor();

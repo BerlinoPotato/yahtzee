@@ -5,7 +5,7 @@ import {diceSetFor,dicePattern,portraitImage} from './js/dice-sets.mjs';
 import { createDicePresentation, FACE_PIPS, scoringDice, scoreRecapEnabled } from './dice-model.js';
 import {mountDiceFocus} from './dice-focus.js';
 
-export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, focusOpener = true } = {}) {
+export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, focusOpener = true, allowOneTap = true } = {}) {
   const doc = container.ownerDocument;
   const window = doc.defaultView;
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -43,7 +43,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
     '<option value="throughout">Always</option><option value="off">Off</option></select></label>' +
     (playerRail ? '<label>Roll button side <select name="roll-side"><option value="left">Left</option><option value="right">Right</option></select></label>' : '') +
     '<label><input name="score-recap" type="checkbox"> Score recap</label>' +
-    scorePreferenceControl(storage) + '</div></details>';
+    (allowOneTap ? scorePreferenceControl(storage) : '') + '</div></details>';
   container.replaceChildren(root);
   let focusTray;
   if (focusOpener) {
@@ -106,7 +106,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
     try { storage?.setItem('yahtzee.diceSize', size); } catch { /* Session only. */ }
   });
   const scoringMode = root.querySelector('[data-one-tap-scoring]');
-  scoringMode.addEventListener('change', () => setOneTapScoring(scoringMode.checked,storage));
+  scoringMode?.addEventListener('change', () => setOneTapScoring(scoringMode.checked,storage));
   const targets = [];
   let scene;
   let state;

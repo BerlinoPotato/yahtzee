@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, InstancedMesh,
+  BoxGeometry, CanvasTexture, Color, DirectionalLight, Euler, Group, HemisphereLight, InstancedMesh,
   Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, OrthographicCamera, PlaneGeometry,
   Quaternion, RepeatWrapping, Scene, SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three';
@@ -592,12 +592,42 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
     }
   }
 
+  // Decorative movement before the first throw. It shares mesh geometry and
+  // theme with rolled dice, but has no physics, game callbacks or sound cues.
+  function showIdle(faces, animated) {
+    clearMotion();
+    const start = performance.now();
+    let lastFrame = -Infinity;
+    const tilt = new Euler();
+    const orientations = faces.map(face => new Quaternion(...faceUp(face)));
+    function idleFrame(now) {
+      if (stopped) return;
+      if (now - lastFrame >= 1000 / 30) {
+        lastFrame = now;
+        for (const [index, piece] of pieces.entries()) {
+          const t = (now - start) * 0.0028 + index * 1.23;
+          piece.mesh.visible = piece.shadow.visible = true;
+          piece.phase = 'idle';
+          piece.flight = null;
+          mid.set(piece.centerX + 0.32*Math.sin(t),level + 0.5 + 0.45*Math.cos(t),
+            1.25*Math.sin(t));
+          orientation.setFromEuler(tilt.set(0.24*Math.sin(t),t*0.55,0.2*Math.cos(t))).multiply(orientations[index]);
+          pose(piece,mid,orientation);
+        }
+        draw();
+      }
+      if (animated && !stopped) frame = requestAnimationFrame(idleFrame);
+    }
+    idleFrame(start);
+  }
+
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(host);
   canvas.addEventListener('webglcontextlost', onContextLost, { passive: false });
   resize();
   return {
     show,
+    showIdle,
     setDiceSet(id) {
       const theme = diceSetFor(id);
       if (activeTheme === theme) return;

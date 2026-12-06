@@ -228,11 +228,11 @@ export function optionLabel(game,scores,option) {
   return points + (option.extra ? ' + 100 Yahtzee bonus' : '') + (upperBonus ? ' + 35 upper bonus' : '');
 }
 
-export function scoreChoiceHint() {
-  return getOneTapScoring() ? 'Tap a score or cross-out to lock it immediately.' : 'Select a score or cross-out, then confirm your choice.';
+export function scoreChoiceHint(oneTap = getOneTapScoring()) {
+  return oneTap ? 'Tap a score or cross-out to lock it immediately.' : 'Select a score or cross-out, then confirm your choice.';
 }
 
-export function choiceCells(game,scores,options,selected,{online = false, disabled = false,pending = false} = {}) {
+export function choiceCells(game,scores,options,selected,{online = false, disabled = false,pending = false, oneTap = getOneTapScoring()} = {}) {
   const before = totals(scores).grand;
   const choices = new Map(options.map(option=>[option.category,{
     option, gain:totals([...scores,option]).grand - before
@@ -247,7 +247,7 @@ export function choiceCells(game,scores,options,selected,{online = false, disabl
     const preview = String(selected ?? '') === String(category);
     const blocked = disabled || pending && !preview ? ' disabled' : '';
     const short = game.ruleset === 'column13' && option.value === 0 ? '×' : option.value;
-    const label = (getOneTapScoring() ? 'Lock ' : 'Preview ') + CATEGORIES[category].label + ', ' + points + (rank === 'best' ? ', highest immediate score' : '');
+    const label = (oneTap ? 'Lock ' : 'Preview ') + CATEGORIES[category].label + ', ' + points + (rank === 'best' ? ', highest immediate score' : '');
     const choose = (online ? 'data-online="select"' : 'data-action="assisted"') + ' data-id="'+category+'"';
     const confirm = online ? 'type="button" data-online="confirm" data-id="'+category+'"' : 'type="submit"';
     return '<td class="online-choice' + (preview ? ' selected' : '') + '" data-choice="'+category+'" data-rank="'+rank+'"' +
@@ -382,7 +382,7 @@ export function soloScorecard(game, human, round, currentCell, showRound = false
     sum('Round total',c => c.total.grand) + sum('Running total',c => c.running,'grand-total') + '</tbody>';
   return '<section class="panel card-panel solo-scorecards"><h2>Table scorecards</h2><div class="controls">' +
     (showRound ? '<strong>Round ' + round + ' of ' + game.max_rounds + '</strong>' : '') + compareButton + '</div>' +
-    (currentCell ? '<p class="choice-key">' + scoreChoiceHint() + ' <b>★</b> Highest score including bonuses.</p>' : '') +
+    (currentCell ? '<p class="choice-key">' + scoreChoiceHint(false) + ' <b>★</b> Highest score including bonuses.</p>' : '') +
     scrollTable('Table scorecards, round ' + round,table,'solo-score-table') + '</section>';
 }
 

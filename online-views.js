@@ -1,3 +1,4 @@
+import {getOneTapScoring} from './client-state.js';
 import {avatarMarkup} from './profile.js';
 import {soloSeats,tableSeats} from './lobby.js';
 import { CATEGORIES, choiceCells, escape as e, gameLengthField, scoreChoiceHint, linkActions, masthead, modeMenu, optionLabel, personalReview, scorecard, standings } from './views.js';
@@ -181,7 +182,7 @@ function activeChoices(s, active, controls) {
   const settled = turn.rolls && !s.rolling && s.now >= turn.settlesAt && turn.dice.length === 5;
   const scores = scoresForRound(game,active.scores);
   return settled ? choiceCells(game,scores,scoreOptions(turn.dice,scores),turn.selection?.category,
-    {online:true,disabled:!controls.score}) : null;
+    {online:true,disabled:!controls.score,oneTap:!game.solo && getOneTapScoring()}) : null;
 }
 function activeCard(s, active, controls) {
   const {game} = s, turn = game.turn;

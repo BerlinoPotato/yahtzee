@@ -2,7 +2,6 @@ import './js/score-compare.js';
 import {createOfflineGame, loadOfflineGame, applyOfflineAction, offlineScoreOptions} from './offline-game.js';
 import {mountDiceTable} from './dice-table.js';
 import {choiceCells, soloScorecard, soloRoundHistory} from './views.js';
-import {getOneTapScoring} from './client-state.js';
 import {gameTotals, scoresForRound} from './js/dice-scoring.mjs';
 import {escape} from './js/html.js';
 
@@ -49,7 +48,7 @@ function drawCard(available) {
   if (picker) picker.value = viewRound === game.round ? 'main' : 'round-' + viewRound;
   const human = game.players[0];
   const choose = available && viewRound === game.round && game.turn?.rolls ?
-    choiceCells(game, scoresForRound(game,human.scores), offlineScoreOptions(game), selected,{online:true,disabled:busy}) : null;
+    choiceCells(game, scoresForRound(game,human.scores), offlineScoreOptions(game), selected,{online:true,disabled:busy,oneTap:false}) : null;
   const scroll = card.querySelector('.score-scroll')?.scrollLeft || 0;
   card.innerHTML = soloScorecard({...game,max_rounds:game.rounds},human,viewRound,choose);
   card.querySelector('.score-scroll').scrollLeft = scroll;
@@ -91,7 +90,7 @@ function draw() {
   tableHost.hidden = !turn;
   roundPanel.hidden = Boolean(turn);
   if (turn) {
-    if (!table) table = mountDiceTable(tableHost,{
+    if (!table) table = mountDiceTable(tableHost,{allowOneTap:false,
       onThrow:()=>act({type:'roll'}), onSelect:index=>act({type:'hold',index})
     });
     table.render({version:game.version,active,turnId:turnId(game), rollId:turn.rolls ? turnId(game)+'/'+turn.rolls : '',
@@ -177,9 +176,6 @@ roundPanel.addEventListener('click',event=>{
   if (event.target.id === 'new-match') { replacing=true; draw(); }
   if (event.target.id === 'finish-match' && confirm('Finish this match with the current standings?')) act({type:'finish'});
 });
-tableHost.addEventListener('change',event=>{
-  if (event.target.matches('[data-one-tap-scoring]')) { selected=undefined; draw(); }
-});
 el('offline-history').addEventListener('change',event=>{
   const value = event.target.value;
   viewRound = value === 'main' ? game.round : Number(value.slice(6));
@@ -190,8 +186,8 @@ card.addEventListener('click',event=>{
   if (!button || busy) return;
   if (button.dataset.online === 'select') {
     selected = Number(button.dataset.id);
-    if (getOneTapScoring()) act({type:'score',category:selected});
-    else { draw(); card.querySelector('[data-online="confirm"]')?.focus({preventScroll:true}); }
+    draw();
+    card.querySelector('[data-online="confirm"]')?.focus({preventScroll:true});
   } else if (button.dataset.online === 'confirm') act({type:'score',category:Number(button.dataset.id)});
 });
 document.addEventListener('visibilitychange',()=>{ if (!document.hidden) refresh(); else clearTimeout(timer); });

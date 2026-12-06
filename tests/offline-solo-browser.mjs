@@ -5,6 +5,7 @@ const site = process.env.OFFLINE_SITE || 'http://127.0.0.1:' + (process.env.SITE
 const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || undefined});
 try {
   const ctx = await browser.newContext({viewport:{width:390,height:840}, hasTouch:true, reducedMotion:'reduce'});
+  await ctx.addInitScript(()=>localStorage.setItem('yahtzee.oneTapScoring','true'));
   const page = await ctx.newPage();
   const errors = [], cloud = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -72,8 +73,15 @@ try {
   const choice = card.locator('[data-online="select"]:enabled').first();
   await choice.waitFor();
   assert.equal(await die.getAttribute('data-dice-face'),face);
+  assert.equal(await page.locator('[data-one-tap-scoring]').count(),0);
   await choice.click();
   const preview = await card.locator('[data-online=confirm]').getAttribute('data-id');
+  const confirm = card.getByRole('button',{name:/^CONFIRM /});
+  const box = await confirm.boundingBox();
+  assert.equal(await confirm.innerText(),'CONFIRM');
+  assert.ok(box.width>=44 && box.height>=44);
+  assert.equal(await card.locator('[data-score-key]').count(),0);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('yahtzee.oneTapScoring')),'true');
   await page.evaluate(()=>new Promise(resolve=>{
     const observer = new MutationObserver(()=>{ observer.disconnect(); resolve(); });
     observer.observe(document.querySelector('#offline-card'),{childList:true});

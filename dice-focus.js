@@ -1,6 +1,8 @@
 ﻿import {FACE_PIPS, rollTiming} from './dice-model.js';
 import {diceSetFor} from './js/dice-sets.mjs';
 
+const idleFaces = [2,5,3,6,4];
+
 export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
   const doc = opener.ownerDocument, win = doc.defaultView;
   const events = new AbortController();
@@ -36,6 +38,11 @@ export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
   function close() {
     cancelGesture();
     closeMenu();
+    if (stage.dataset.idle) {
+      delete stage.dataset.idle;
+      lastPose = null;
+      scene?.show([],[]);
+    }
     if (tray.open) tray.close();
   }
   const limits = () => [tray.clientWidth - grip.offsetWidth - 8,tray.querySelector('.dice-focus-dismiss').offsetTop - grip.offsetHeight - 8];
@@ -154,6 +161,8 @@ export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
   function paint() {
     if (!tray.open || !state) return;
     const faces = state.dice || [], held = state.held || [];
+    const idle = !faces.length && !state.rollId && state.rollsRemaining === 3;
+    if (idle) stage.dataset.idle = 'true'; else delete stage.dataset.idle;
     const moving = Date.now() < (state.settlesAt || 0);
     if (state.rollId !== timedRoll) {
       timedRoll = state.rollId;
@@ -165,18 +174,29 @@ export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
     stage.style.setProperty('--focus-body',theme.body);
     stage.style.setProperty('--focus-pip',theme.pip);
     for (const [index,die] of dice.entries()) {
-      const value = faces[index];
+      const value = idle ? idleFaces[index] : faces[index];
+      if (idle) {
+        die.setAttribute('aria-hidden','true');
+        delete die.dataset.face;
+      } else die.removeAttribute('aria-hidden');
       die.hidden = !value;
       if (!value) continue;
       const unsettled = moving && !held[index];
-      die.disabled = !state.canHold || moving;
+      die.disabled = idle || !state.canHold || moving;
       die.dataset.moving = unsettled;
-      die.setAttribute('aria-label',unsettled ? 'Die '+(index+1)+' is rolling' :
-        (held[index]?'Release':'Hold')+' die '+(index+1)+', '+value);
-      die.setAttribute('aria-pressed',String(Boolean(held[index])));
+      if (idle) {
+        die.removeAttribute('aria-label');
+        die.removeAttribute('aria-pressed');
+      } else {
+        die.setAttribute('aria-label',unsettled ? 'Die '+(index+1)+' is rolling' :
+          (held[index]?'Release':'Hold')+' die '+(index+1)+', '+value);
+        die.setAttribute('aria-pressed',String(Boolean(held[index])));
+      }
       const face = die.firstElementChild;
-      if (face.dataset.value !== String(value)) {
-        face.dataset.value = value;
+      const visual = idle ? 'idleFace' : 'value';
+      delete face.dataset[idle ? 'value' : 'idleFace'];
+      if (face.dataset[visual] !== String(value)) {
+        face.dataset[visual] = value;
         Array.from(face.children).forEach((pip,n)=>pip.classList.toggle('is-pip',FACE_PIPS[value]?.includes(n)));
       }
     }
@@ -186,12 +206,16 @@ export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
     caption.textContent = moving ? 'Rolling dice…' : !faces.length ? 'Roll to begin your turn' :
       state.rollsRemaining ? 'Tap dice to keep · Swipe up to score' : 'Swipe up to choose a score';
     if (!scene) return;
-    const key = [state.turnId,state.rollId,faces.join(),held.join(),state.diceSet].join('/');
+    const key = [state.turnId,state.rollId,faces.join(),held.join(),state.diceSet,idle].join('/');
     if (key === lastPose) return;
     lastPose = key;
     const newRoll = state.rollId && state.rollId !== lastRoll;
     lastRoll = state.rollId;
     scene.setDiceSet(state.diceSet);
+    if (idle) {
+      scene.showIdle(idleFaces,!motion.matches);
+      return;
+    }
     const timing = rollTiming(state);
     if (timing.duration === 0) timing.duration = 900;
     const roll = newRoll ? faces.flatMap((_,i)=>held[i] ? [] : [i]) : [];
@@ -222,7 +246,7 @@ export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
           const die = dice[index];
           die.style.left = point.x+'px'; die.style.top = point.y+'px';
           die.style.setProperty('--hit',point.hitSize+'px');
-          die.dataset.face = point.face;
+          if (point.phase !== 'idle') die.dataset.face = point.face;
         });
       }});
       stage.dataset.scene = 'webgl'; paint();

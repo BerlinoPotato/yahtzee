@@ -144,7 +144,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
     if (renderPromise || !tableNode) return;
     renderPromise = import('./dice-table.js').then(({mountDiceTable}) => {
       if (!current() || !tableNode) return;
-      renderer = mountDiceTable(tableNode,{focusOpener:false,
+      renderer = mountDiceTable(tableNode,{focusOpener:false, allowOneTap:!s.game.solo,
         onThrow:() => play('roll'), onSelect:index => play('hold',index),
         onRollingChange:rolling => {
           if (current() && s.rolling !== rolling) { s.rolling = rolling; queueMicrotask(draw); }
@@ -481,7 +481,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
     if (action === 'hold' && controls.hold) act('hold',{index:Number(id),held:!s.game.turn.held[id]});
     if (action === 'select' && controls.score) {
       const category = Number(id), turnId = s.game.turn.id, hash = location.hash;
-      const oneTap = getOneTapScoring();
+      const oneTap = !s.game.solo && getOneTapScoring();
       const selected = await act('select',{category});
       if (oneTap && selected && current() && hash === location.hash && !document.hidden && navigator.onLine &&
           s.game?.version === selected.version && s.game.turn?.id === turnId &&
