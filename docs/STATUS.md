@@ -2,6 +2,8 @@
 
 ## Frontend 0.12.2 · Mobile throw and scorecard return
 
+Published commit 59937f6 in [Pages run 47633221899](https://github.com/BerlinoPotato/yahtzee/actions/runs/47633221899). On the published Offline Solo page, a simulated 390px phone measured 83 to 96px of travel on 3D rerolls, 71px with the flat fallback, and zero movement for the checked die. Cold offline launch and resume with three bots passed. Physical iPhone testing remains open.
+
 Loose dice follow a more visible arc through the focus tray and tumble into their landing spots. Checked dice stay still. The tray supports swipe up and a visible Back to scorecard button. Show dice has a larger bottom-right touch target.
 
 Local verification covered the WebGL and flat renderer through Offline Solo, per-frame layout and held positions, hosted Solo gestures, active-player and spectator reconciliation against the emulators, and offline cold launch and resume. All 150 unit tests passed.
