@@ -36,11 +36,13 @@
       </form>
     </section>
     <section id="offline-match" hidden>
-      <div class="hero offline-hero">
-        <div><span>Your score</span><strong id="offline-score">0</strong></div>
-        <div><h2 id="offline-title" aria-live="polite"></h2><span id="offline-progress"></span></div>
-      </div>
-      <div id="offline-table"></div>
+      <section id="offline-rail" class="online-turn">
+        <div class="online-hud">
+          <div><p id="offline-progress"></p><h2 id="offline-title" aria-live="polite"></h2></div>
+          <div class="offline-total"><strong id="offline-score">0</strong><small>Your score</small></div>
+        </div>
+        <div id="offline-table"></div>
+      </section>
       <section id="offline-round" class="panel" hidden></section>
       <div id="offline-history"></div>
       <div id="offline-card"></div>

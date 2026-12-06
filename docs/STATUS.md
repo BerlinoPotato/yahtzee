@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## Frontend 0.12.4 · Offline Solo dice row
+
+Offline Solo now mounts the same compact, sticky player dice row as hosted Solo during play. Local simulated-phone checks verified one Roll button, a compact tray that stays at the top while scrolling, background dice hidden during focus, and restored held dice after closing and reopening offline. A three-bot offline match passed score confirmation, round completion, extension and history.
+
 ## Frontend 0.12.3 · Ready dice and score confirmation
 
 Published commit 91769c4 in [Pages run 47634234491](https://github.com/BerlinoPotato/yahtzee/actions/runs/47634234491). Simulated phone checks on public Offline Solo passed for the waiting dance in WebGL and flat mode, reduced motion, larger bright-green held checks, cold offline resume, and explicit confirmation throughout a three-bot round. Physical iPhone testing remains open.

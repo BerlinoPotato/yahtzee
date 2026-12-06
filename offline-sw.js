@@ -1,6 +1,6 @@
 // This worker controls only offline.html. Never cache a game API or account response.
 const cachePrefix = 'yahtzee-solo:' + self.registration.scope + ':';
-const releaseCache = cachePrefix + 'development-0.12.3';
+const releaseCache = cachePrefix + 'development-0.12.4';
 // Replaced during publication; recovery must use bytes from this release.
 const integrityByFile = {};
 const files = [

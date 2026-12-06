@@ -87,6 +87,7 @@ function draw() {
   el('offline-score').textContent = gameTotals(game,human.scores).grand;
   el('offline-title').textContent = turn ? active ? 'Your turn' : player.name + ' is playing' : game.status === 'finished' ? 'Final score' : 'Round result';
   el('offline-progress').textContent = 'Round ' + game.round + ' of ' + game.rounds + (turn ? ' · Turn ' + game.ordinal + ' of 13' : '');
+  el('offline-rail').toggleAttribute('data-player-rail',Boolean(turn));
   tableHost.hidden = !turn;
   roundPanel.hidden = Boolean(turn);
   if (turn) {

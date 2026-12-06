@@ -1,12 +1,11 @@
 ﻿.offline-app [hidden] {display:none!important}
-.offline-mast,.offline-hero {display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.offline-mast {display:flex;align-items:center;justify-content:space-between;gap:1rem}
 .offline-mast a {font-weight:650}
 #offline-readiness {color:var(--muted);font-size:.84rem;margin:.4rem 0}
 #offline-error {color:#812b27;background:#fff0ed;padding:.8rem;border-radius:.65rem}
-.offline-hero {align-items:end}
-.offline-hero h2 {margin:0 0 .2rem;color:inherit}
-.offline-hero > div:last-child {text-align:right}
-#offline-score {display:block;font-size:clamp(2.8rem,9vw,5rem);line-height:1;font-variant-numeric:tabular-nums}
+.offline-total {text-align:right}
+.offline-total strong,.offline-total small {display:block;line-height:1.15}
+.offline-total small {font-size:.7rem}
 #offline-round form {display:flex;align-items:end;gap:.6rem;flex-wrap:wrap}
 #offline-round form label {max-width:11rem}
 #offline-round p {margin:.4rem 0 .8rem}
