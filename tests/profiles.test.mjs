@@ -5,8 +5,9 @@ import {avatarMarkup,profileEditor,profileChanges} from '../profile.js';
 test('profiles offer ten dice sets and submit only the changed set',async()=>{
   const player={id:'0',name:'A',diceSet:'navy'};
   const html=profileEditor([player]);
-  assert.equal((html.match(/<option /g)||[]).length,10);
-  assert.match(html,/<option value="navy" selected/);
+  assert.equal((html.match(/type="radio" name="diceSet"/g)||[]).length,10);
+  assert.equal((html.match(/class="dice-set-icon"/g)||[]).length,10);
+  assert.match(html,/value="navy" checked/);
   const oldRules = profileEditor([player],{diceSetsEnabled:false});
   assert.doesNotMatch(oldRules,/name="diceSet"/);
   assert.match(oldRules,/name="profilePicture"/);

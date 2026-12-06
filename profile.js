@@ -20,6 +20,15 @@ export function diceSetIcon(player) {
     '<circle cx="32" cy="32" r="6"/><circle cx="16" cy="48" r="6"/><circle cx="48" cy="48" r="6"/></g></svg>';
 }
 
+function diceSetPicker(player) {
+  const current = diceSetFor(player.diceSet);
+  const choices = Object.entries(diceSets).map(([id,theme]) =>
+    '<label class="dice-choice"><input type="radio" name="diceSet" value="' + id + '"' +
+    (theme === current ? ' checked' : '') + '><span class="dice-swatch">' +
+    '<span aria-hidden="true">' + diceSetIcon({diceSet:id}) + '</span>' + theme.name + '</span></label>');
+  return '<fieldset class="dice-gallery"><legend>Dice set</legend><div>' + choices.join('') + '</div></fieldset>';
+}
+
 export function profileEditor(players,{diceSetsEnabled=true}={}) {
   if (!players.length) return '';
   const forms = players.map(player => {
@@ -28,9 +37,7 @@ export function profileEditor(players,{diceSetsEnabled=true}={}) {
     return '<form data-profile-slot="' + escape(player.id) + '">' +
       '<strong>' + picture + escape(name) + (player.robot ? ' · Robot' : '') + '</strong>' +
       '<label>Display name<input name="profileName" maxlength="60" value="' + escape(player.name) + '"></label>' +
-      (diceSetsEnabled ? '<label>Dice set<select name="diceSet">' + Object.entries(diceSets).map(([id,theme]) =>
-        '<option value="' + id + '"' + (diceSetFor(player.diceSet) === theme ? ' selected' : '') + '>' +
-        theme.name + '</option>').join('') + '</select></label>' : '') +
+      (diceSetsEnabled ? diceSetPicker(player) : '') +
       '<label>Picture<input name="profilePicture" type="file" accept="image/jpeg,image/png,image/webp"></label>' +
       (picture ? '<label class="remove-picture"><input name="removePicture" type="checkbox"> Remove picture</label>' : '') +
       '<button type="submit" class="primary">Save profile</button></form>';

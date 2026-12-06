@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## Visual dice picker, frontend 0.10.1
+
+Each player profile shows all ten named dice previews as a responsive radio group. The preview uses the same body, pip colors and motifs as the player's dice. Two focused profile tests passed. Isolated Chromium verified the ten previews at widths of 360, 390 and 1100 px, changing a human and a robot independently, saving, reopening and synchronizing the change to a second browser session. This release uses the existing 0.10.0 server.
+
 ## Tabletop lobby and round changes, 0.10.0
 
 December 6. The owner selected a felt lobby with player portraits, dice previews and one Start button. Isolated Chromium verified live seat changes and a single Start action at 360 and 1100 px. Each human taps Ready between rounds and robots are ready automatically. Independent local browser profiles verified that an Online invitation can be recovered after reload and rotated by another admin. Google account restoration was verified across browser restarts using the same local browser profile. A full Solo round, a three-robot game, Physical round transitions, early podium dismissal, concurrent readiness and private invitation revocation passed locally. The Firebase CLI returned HTTP 403 when publishing the rules. The owner subsequently confirmed publishing them in Firebase Console.

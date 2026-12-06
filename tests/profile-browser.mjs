@@ -33,13 +33,20 @@ try {
     return player.locator('dialog[open] form[data-profile-slot="'+slot+'"]');
   }
   const form=await open();
+  for (const width of [360,1100,390]) {
+    await player.setViewportSize({width,height:820});
+    const gallery=form.locator('.dice-gallery');
+    assert.equal(await gallery.getByRole('radio').count(),10);
+    assert.equal(await gallery.locator('svg:visible').count(),10);
+    assert.ok(await gallery.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  }
   const image=await player.evaluate(()=>{
     const canvas=document.createElement('canvas');canvas.width=250;canvas.height=170;
     const c=canvas.getContext('2d');c.fillStyle='#276947';c.fillRect(0,0,250,170);
     return canvas.toDataURL('image/png').split(',')[1];
   });
   await form.locator('[name=profileName]').fill('Wanda');
-  await form.locator('[name=diceSet]').selectOption('egg');
+  await form.locator('label').filter({has:player.getByRole('radio',{name:'Speckled egg',exact:true})}).click();
   await form.locator('input[type=file]').setInputFiles({name:'robot.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')});
   await form.getByRole('button',{name:'Save profile'}).click();
   const heading=peer.locator('.solo-score-table th').filter({hasText:'Wanda'});
@@ -51,12 +58,12 @@ try {
   await player.reload();
   const again=await open();
   assert.equal(await again.locator('[name=profileName]').inputValue(),'Wanda');
-  assert.equal(await again.locator('[name=diceSet]').inputValue(),'egg');
+  assert.equal(await again.locator('[name=diceSet]:checked').inputValue(),'egg');
   await again.locator('[name=removePicture]').check();
   await again.getByRole('button',{name:'Save profile'}).click();
   await thumb.waitFor({state:'detached'});
   const own = await open('0');
-  await own.locator('[name=diceSet]').selectOption('jade');
+  await own.locator('label').filter({has:player.getByRole('radio',{name:'Jade',exact:true})}).click();
   await own.getByRole('button',{name:'Save profile'}).click();
   await peer.locator('.dice-table[data-dice-set="jade"]').waitFor();
   console.log('PASS game-scoped robot rename, PNG to 96px JPEG upload/removal, robot and human dice sets, peer scorecard and tray synchronization, reload.');
