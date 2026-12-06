@@ -111,6 +111,8 @@ function buildDice(scene, resources) {
   const ivory = new MeshStandardMaterial({ color: 0xfff0d5, roughness: 0.49 });
   const pips = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.64 });
   const beveled = new RoundedBoxGeometry(edge, edge, edge, 3, 0.095);
+  const artGeometry = new PlaneGeometry(edge * .92, edge * .92);
+  resources.add(artGeometry);
   const pipsGeometry = new SphereGeometry(1, 12, 8);
   const shadowMap = shadowTexture();
   const shadowGeometry = new PlaneGeometry(1.7, 1.7);
@@ -142,14 +144,17 @@ function buildDice(scene, resources) {
     const mesh = new Group();
     const dots = new InstancedMesh(pipsGeometry, pips, transforms.length);
     transforms.forEach((matrix, index) => dots.setMatrixAt(index, matrix));
-    mesh.add(new Mesh(beveled, ivory), dots);
+    const portrait = new Mesh(artGeometry,new MeshBasicMaterial({transparent:true,depthWrite:false}));
+    resources.add(portrait.material);
+    portrait.visible = false;
+    mesh.add(new Mesh(beveled, ivory), dots, portrait);
     const shadowMaterial = new MeshBasicMaterial({ map: shadowMap, transparent: true, depthWrite: false, opacity: 0.4 });
     resources.add(shadowMaterial);
     const shadow = new Mesh(shadowGeometry, shadowMaterial);
     shadow.rotation.x = -Math.PI / 2;
     scene.add(mesh, shadow);
     mesh.visible = shadow.visible = false;
-    return { mesh, shadow, dots, dotFaces, transforms, upperTransforms, centerX: homeX[index] };
+    return { mesh, portrait, shadow, dots, dotFaces, transforms, upperTransforms, centerX: homeX[index] };
   });
 }
 
@@ -197,6 +202,10 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
   const pieces = buildDice(scene, resources);
   const upperPip = new Color(0x101713), sidePip = new Color(0x937a60);
   const finishes = new Map();
+  const portraits = new Map();
+  const viewDirection = new Vector3(), normal = new Vector3(), origin = new Vector3();
+  const artRotation = new Matrix4(), artQuaternion = new Quaternion();
+  const hiddenPip = new Matrix4().makeScale(0,0,0);
   let activeTheme;
   const { world, floor } = setupWorld();
   const unit = new Box(new Vec3(edge / 2, edge / 2, edge / 2));
@@ -216,17 +225,33 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
 
   function draw() {
     if (stopped || !width || !height || document.hidden) return;
+    camera.getWorldDirection(viewDirection).negate();
     const positions = pieces.map(piece => {
       const { mesh, dots, dotFaces } = piece;
       if (!mesh.visible) return null;
       project.copy(mesh.position).project(camera);
       const face = topFace(mesh.quaternion.toArray());
-      if (piece.top !== face) {
+      let side = 0;
+      if (piece.portrait.visible) {
+        let best = -Infinity;
+        for (let candidate=1; candidate<=6; candidate++) {
+          if (candidate === face) continue;
+          normal.fromArray(FACE_NORMALS[candidate]).applyQuaternion(mesh.quaternion);
+          const visibility = normal.dot(viewDirection);
+          if (visibility > best) { best = visibility; side = candidate; }
+        }
+        normal.fromArray(FACE_NORMALS[side]);
+        piece.portrait.position.copy(normal).multiplyScalar(edge/2 + .003);
+        artRotation.lookAt(normal.applyQuaternion(mesh.quaternion),origin,upward);
+        piece.portrait.quaternion.copy(mesh.quaternion).invert().multiply(artQuaternion.setFromRotationMatrix(artRotation));
+      }
+      if (piece.top !== face || piece.side !== side) {
+        piece.side = side;
         piece.top = face;
         dotFaces.forEach((dotFace, index) => {
           const upper = dotFace === face;
           dots.setColorAt(index, upper ? upperPip : sidePip);
-          dots.setMatrixAt(index, (upper ? piece.upperTransforms : piece.transforms)[index]);
+          dots.setMatrixAt(index, dotFace === side ? hiddenPip : (upper ? piece.upperTransforms : piece.transforms)[index]);
         });
         dots.instanceMatrix.needsUpdate = true;
         dots.instanceColor.needsUpdate = true;
@@ -414,6 +439,7 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
         resources.add(piece.dimBody);
       }
       piece.dimBody.color.copy(piece.normalBody.color).multiplyScalar(0.23);
+      piece.portrait.material.color.setScalar(scoring?.[index] === false ? .23 : 1);
       body.material = scoring?.[index] === false ? piece.dimBody : piece.normalBody;
       piece.mesh.visible = piece.shadow.visible = Boolean(dice[index]);
       if (!dice[index]) continue;
@@ -497,6 +523,17 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
       activeTheme = theme;
       upperPip.set(theme.pip);
       sidePip.set(theme.side);
+      if (theme.portrait && !portraits.has(theme)) {
+        const map = texture(128,ctx => {
+          ctx.scale(2,2);
+          for (const [fill,path] of theme.portrait) {
+            ctx.fillStyle = fill;
+            ctx.fill(new Path2D(path));
+          }
+        });
+        portraits.set(theme,map);
+        resources.add(map);
+      }
       if (theme.motif && !finishes.has(theme)) {
         const map = texture(64,(ctx,size)=>{
           ctx.fillStyle = theme.body;
@@ -508,6 +545,9 @@ export function createDiceScene(host, { scale = 1, onFrame, onImpact, onLanding,
         resources.add(map);
       }
       for (const piece of pieces) {
+        piece.portrait.visible = Boolean(theme.portrait);
+        piece.portrait.material.map = portraits.get(theme) || null;
+        piece.portrait.material.needsUpdate = true;
         const normal = piece.normalBody || piece.mesh.children[0].material;
         normal.map = finishes.get(theme) || null;
         normal.color.set(normal.map ? '#ffffff' : theme.body);

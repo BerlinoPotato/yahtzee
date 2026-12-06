@@ -1,5 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
+import {diceSets} from '../js/dice-sets.mjs';
+
 // Realtime Database rules have no loops. Generate the bounded roster and round
 // predicates so every slot and round receives the same checks.
 const slots = Array.from({ length: 20 }, (_, index) => String(index));
@@ -295,7 +297,7 @@ const rules = {
           },
           diceSet: {
             '.write': all(signedIn,idValid,slotValid,profileAccess),
-            '.validate': all(noPriority,'newData.isString()',matches('newData.val()','/^(ivory|jade|navy|burgundy|ice|birch|egg|spark|calico|hound)$/'))
+            '.validate': all(noPriority,'newData.isString()',matches('newData.val()','/^(' + Object.keys(diceSets).join('|') + ')$/'))
           },
           avatar: {
             '.write': all(signedIn, idValid, slotValid, profileAccess),

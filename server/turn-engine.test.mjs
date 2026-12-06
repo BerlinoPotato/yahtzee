@@ -1,3 +1,4 @@
+import {diceSets} from '../js/dice-sets.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import jpeg from 'jpeg-js';
@@ -70,7 +71,7 @@ function score(record, actor, category, time = at()) {
 
 test('dice sets follow seat profile permissions and preserve the current roll',()=>{
   const room = move(lobby(),host,'start');
-  for (const diceSet of ['ivory','jade','navy','burgundy','ice','birch','egg','spark','calico','hound']) {
+  for (const diceSet of Object.keys(diceSets)) {
     const selected = move(room,alice,'profile',{slot:'0',diceSet});
     assert.equal(selected.public.players[0].diceSet,diceSet);
     assert.deepEqual(selected.public.turn,room.public.turn);

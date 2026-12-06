@@ -1,7 +1,7 @@
 import {scorePreferenceControl,setOneTapScoring} from './client-state.js';
 import { createDiceAudio, createTimerAudio } from './dice-audio.js';
 import { avatarMarkup } from './profile.js';
-import {diceSetFor,dicePattern} from './js/dice-sets.mjs';
+import {diceSetFor,dicePattern,portraitImage} from './js/dice-sets.mjs';
 import { createDicePresentation, FACE_PIPS, scoringDice, scoreRecapEnabled } from './dice-model.js';
 
 export function mountDiceTable(container, { onThrow, onSelect, onRollingChange } = {}) {
@@ -56,6 +56,8 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange }
       root.dataset.diceSet = selected;
       root.style.setProperty('--tray-ivory',theme.body);
       root.style.setProperty('--dice-pip',theme.pip);
+      root.toggleAttribute('data-character', Boolean(theme.portrait));
+      root.style.setProperty('--dice-portrait',portraitImage(theme));
       root.style.setProperty('--dice-pattern',dicePattern(theme));
     }
     scene?.setDiceSet(selected);

@@ -1,3 +1,4 @@
+import {diceSets} from '../js/dice-sets.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -87,15 +88,22 @@ try {
   for (const flat of [true,false]) {
     const page = await open(390,'reduce',flat,true);
     const faces = new Set();
-    for (const [i,diceSet] of ['ivory','jade','navy','burgundy','ice','birch','egg','spark','calico','hound'].entries()) {
+    for (const [i,diceSet] of Object.keys(diceSets).entries()) {
       await display(page,{...base,version:10+i,diceSet,silent:true});
       await page.locator('[data-dice-scene="'+(flat?'flat':'webgl')+'"]').waitFor();
       await page.locator('[data-dice-set="'+diceSet+'"]').waitFor();
       const die = dice(page).first();
       assert.equal(await die.getAttribute('data-dice-face'),'1');
+      if (flat && diceSets[diceSet].portrait) {
+        const side = await die.locator('.dice-fallback-face').evaluate(face => {
+          const style = getComputedStyle(face,'::after');
+          return style.content !== 'none' && style.backgroundImage.includes('data:image/svg+xml') && parseFloat(style.height) > 10;
+        });
+        assert.ok(side, diceSet + ' has a visible illustrated side');
+      }
       faces.add((await die.screenshot()).toString('base64'));
     }
-    assert.equal(faces.size,10,'All sets produce distinct rendered dice.');
+    assert.equal(faces.size,Object.keys(diceSets).length,'All sets produce distinct rendered dice.');
     await page.close();
   }
   for (const width of [360, 1000]) {
@@ -180,7 +188,8 @@ try {
       const bright = (await tray.screenshot()).toString('base64');
       await page.evaluate(() => window.widget.showConfirmedDice([6,2,3,4,1],30000,{category:5,value:6,label:'Sixes'}));
       assert.ok(await page.getByText('Sixes · 6 points').isVisible());
-      const dim = (await tray.screenshot()).toString('base64');
+      // Measure the dice beneath the score caption, which spans the tray.
+      const dim = (await tray.screenshot({style:'.dice-recap-caption { visibility:hidden !important; }'})).toString('base64');
       const changes = await page.evaluate(async images => {
         async function pixels(encoded) {
           const bitmap = await createImageBitmap(await (await fetch('data:image/png;base64,' + encoded)).blob());

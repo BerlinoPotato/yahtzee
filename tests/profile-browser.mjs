@@ -36,8 +36,8 @@ try {
   for (const width of [360,1100,390]) {
     await player.setViewportSize({width,height:820});
     const gallery=form.locator('.dice-gallery');
-    assert.equal(await gallery.getByRole('radio').count(),10);
-    assert.equal(await gallery.locator('svg:visible').count(),10);
+    assert.equal(await gallery.getByRole('radio').count(),18);
+    assert.equal(await gallery.locator('svg:visible').count(),18);
     assert.ok(await gallery.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   }
   const image=await player.evaluate(()=>{
@@ -52,25 +52,25 @@ try {
   await player.locator('.profile-status').filter({hasText:'Enter a name'}).waitFor();
   assert.equal(await form.locator('[name=profileName]').inputValue(),'Wanda');
   await ownerForm.locator('[name=profileName]').fill('Alex');
-  await ownerForm.locator('label').filter({has:player.getByRole('radio',{name:'Jade',exact:true})}).click();
-  await form.locator('label').filter({has:player.getByRole('radio',{name:'Speckled egg',exact:true})}).click();
+  await ownerForm.locator('label').filter({has:player.getByRole('radio',{name:'Pikachu',exact:true})}).click();
+  await form.locator('label').filter({has:player.getByRole('radio',{name:'Tabby Cat',exact:true})}).click();
   await form.locator('input[type=file]').setInputFiles({name:'robot.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')});
   await player.getByRole('button',{name:'Save all changes'}).click();
   await peer.locator('.solo-score-table th').filter({hasText:'Alex'}).waitFor();
   const heading=peer.locator('.solo-score-table th').filter({hasText:'Wanda'});
   const thumb=heading.locator('img');
   await thumb.waitFor();
-  await heading.getByRole('img',{name:'Speckled egg dice'}).waitFor();
+  await heading.getByRole('img',{name:'Tabby Cat dice'}).waitFor();
   await peer.waitForFunction(()=>[...document.querySelectorAll('.solo-score-table img')].some(img=>img.complete&&img.naturalWidth===96));
   assert.ok((await thumb.getAttribute('src')).startsWith('data:image/jpeg;base64,'));
   await player.reload();
   const again=await open();
   assert.equal(await again.locator('[name=profileName]').inputValue(),'Wanda');
-  assert.equal(await again.locator('[name=diceSet]:checked').inputValue(),'egg');
+  assert.equal(await again.locator('[name=diceSet]:checked').inputValue(),'tabby');
   await again.locator('[name=removePicture]').check();
   await player.getByRole('button',{name:'Save all changes'}).click();
   await thumb.waitFor({state:'detached'});
-  await peer.locator('.dice-table[data-dice-set="jade"]').waitFor();
+  await peer.locator('.dice-table[data-dice-set="pikachu"]').waitFor();
   const openScores=player.locator('details.rail-scores[open] > summary');
   if (await openScores.count()) await openScores.click();
   await player.locator('[data-dice-action="roll"]').click();

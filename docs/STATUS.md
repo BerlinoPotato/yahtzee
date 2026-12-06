@@ -1,5 +1,11 @@
 # Yahtzee Live status
 
+## Illustrated character dice, release 0.11.0
+
+Eight sets join the ten original finishes. The gallery and scorecard icons use the same vector portraits as the visible dice side. The upper face continues to show the rolled value. Two independent Playwright sessions verified that Pikachu and Tabby Cat saved together and synchronized after reload. The Physical emulator verified dice-set ownership with Totoro. All 36 profile and Online engine tests passed. Renderer checks distinguished all 18 sets in both WebGL and fallback mode.
+
+Production requires Pages, Render 0.11.0 and the matching Realtime Database rules for Physical games. Before publication, Render health reported 0.10.0. Production profile writes require a signed-in game or private player link.
+
 ## Locked-score badges, frontend 0.10.5
 
 Locked scores and cross-outs use larger light green and light red circles. A signed lower-right badge shows the difference from three matching dice in Ones through Sixes. Cross-outs count as zero. Exact-standard scores and lower-section categories have no badge. The display uses existing scores without changing game totals. All 36 focused view tests passed. Isolated Chromium checked both circle colors, both badge colors and cell fit at 320 and 1000 px.

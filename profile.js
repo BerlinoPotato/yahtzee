@@ -1,5 +1,5 @@
 import {escape} from './js/html.js';
-import {diceSets,diceSetFor,isDiceSet} from './js/dice-sets.mjs';
+import {diceSets,diceSetFor,isDiceSet,portraitMarkup} from './js/dice-sets.mjs';
 
 const maxAvatarLength = 16384;
 const jpegPrefix = 'data:image/jpeg;base64,';
@@ -15,9 +15,9 @@ export function diceSetIcon(player) {
   const theme = diceSetFor(player?.diceSet);
   return '<svg class="dice-set-icon" role="img" aria-label="' + theme.name + ' dice" viewBox="0 0 64 64" width="20" height="20">' +
     '<title>' + theme.name + ' dice</title><rect width="64" height="64" rx="10" fill="' + theme.body + '"/>' +
-    (theme.motif ? '<path d="' + theme.motif + '" fill="' + theme.accent + '"/>' : '') +
+    (theme.portrait ? portraitMarkup(theme) : (theme.motif ? '<path d="' + theme.motif + '" fill="' + theme.accent + '"/>' : '') +
     '<g fill="' + theme.pip + '"><circle cx="16" cy="16" r="6"/><circle cx="48" cy="16" r="6"/>' +
-    '<circle cx="32" cy="32" r="6"/><circle cx="16" cy="48" r="6"/><circle cx="48" cy="48" r="6"/></g></svg>';
+    '<circle cx="32" cy="32" r="6"/><circle cx="16" cy="48" r="6"/><circle cx="48" cy="48" r="6"/></g>') + '</svg>';
 }
 
 function diceSetPicker(player) {

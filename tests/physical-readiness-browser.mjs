@@ -70,8 +70,8 @@ try {
   const accounts=await Promise.all(seeds.map(seed=>identity(seed,'signInWithPassword')));
   await database('/physicalInvites/'+id,{account:accounts[0],denied:true});
   await database('/physicalInvites/'+id+'/0',{account:accounts[0],denied:true});
-  await database(base+'/players/1/diceSet',{method:'PUT',body:'jade',account:accounts[0],denied:true});
-  await database(base+'/players/0/diceSet',{method:'PUT',body:'jade',account:accounts[0]});
+  await database(base+'/players/1/diceSet',{method:'PUT',body:'totoro',account:accounts[0],denied:true});
+  await database(base+'/players/0/diceSet',{method:'PUT',body:'totoro',account:accounts[0]});
   await database(base+'/players/0/diceSet',{method:'PUT',body:'invalid',account:accounts[0],denied:true});
   assert.ok(seeds.every(seed=>!JSON.stringify(admin.url()).includes(seed)));
   const publicCard=await database(base,{account:accounts[0]});
