@@ -20,7 +20,16 @@ try {
   const game = await launch();
   await game.getByLabel('Robot opponents').selectOption('3');
   await game.getByRole('button', {name:'Start match'}).click();
-  await game.locator('.dice-focus-open').tap();
+  const openDice = game.getByRole('button',{name:'Show dice'});
+  const entry = await openDice.boundingBox();
+  assert.ok(entry.width>=120 && entry.height>=70 && entry.y+entry.height<=844);
+  await openDice.tap();
+  const back = game.getByRole('button',{name:/^Back\b/i});
+  const backBox = await back.boundingBox();
+  assert.ok(backBox.width>=44 && backBox.height>=44);
+  await back.tap();
+  await game.getByRole('dialog',{name:'Dice tray'}).waitFor({state:'hidden'});
+  await openDice.tap();
   await game.locator('.dice-focus-grip').tap();
   const die = game.locator('.dice-focus-die').first();
   await game.locator('.dice-focus-stage[data-scene="webgl"]').waitFor();

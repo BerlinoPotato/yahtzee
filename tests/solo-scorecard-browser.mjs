@@ -59,11 +59,13 @@ try {
   await mobile.page.setViewportSize({width:980,height:1450});
   await mobile.page.evaluate(()=>window.scrollTo(0,450));
   const wideTouch = await opener.boundingBox();
-  assert.ok(wideTouch && wideTouch.x >= 800 && wideTouch.y >= 1370 &&
+  assert.ok(wideTouch && wideTouch.x + wideTouch.width >= 948 && wideTouch.y + wideTouch.height >= 1418 &&
     wideTouch.x + wideTouch.width <= 980 && wideTouch.y + wideTouch.height <= 1450,
     'Dice opener stays at the visible bottom right in a wide touch layout');
   await mobile.page.setViewportSize({width:360,height:800});
-  assert.ok((await opener.boundingBox()).y > 710);
+  const phoneEntry = await opener.boundingBox();
+  assert.ok(phoneEntry.width>=112 && phoneEntry.height>=64 && phoneEntry.y+phoneEntry.height<=800,
+    'Expected a large phone opener inside the viewport, measured ' + JSON.stringify(phoneEntry));
   const fallback = await browser.newPage({viewport:{width:360,height:800}});
   await fallback.route('**/dice-table.js',request=>request.abort());
   await fallback.goto(mobile.page.url());
@@ -73,6 +75,12 @@ try {
   await fallback.close();
   await opener.tap();
   await tray.waitFor();
+  const back = tray.getByRole('button',{name:/^Back\b/i});
+  const backBox = await back.boundingBox();
+  assert.ok(backBox && backBox.width>=44 && backBox.height>=44);
+  await back.tap();
+  await tray.waitFor({state:'hidden'});
+  await opener.tap();
   const initial = await floating.boundingBox();
   const touch = await mobile.page.context().newCDPSession(mobile.page);
   const touchEvent = (type,x,y) => touch.send('Input.dispatchTouchEvent',{type,
@@ -86,7 +94,10 @@ try {
   const readGame = async () => (await (await fetch(gameUrl,{headers})).json()).public;
   assert.equal((await readGame()).turn.rolls,1);
   await mobile.page.setViewportSize({width:320,height:450});
-  assert.ok((await floating.boundingBox()).y + 66 <= 450);
+  await mobile.page.waitForFunction(()=>{
+    const bounds=document.querySelector('.dice-focus-grip').getBoundingClientRect();
+    return bounds.left>=0 && bounds.top>=0 && bounds.right<=innerWidth && bounds.bottom<=innerHeight;
+  });
   await mobile.page.setViewportSize({width:360,height:800});
   const cross = mobile.card.locator('[data-cross-out] .score-square').first();
   assert.equal(await cross.evaluate(el=>getComputedStyle(el).color),'rgb(174, 32, 54)');
@@ -97,7 +108,12 @@ try {
   await floating.tap();
   await desktop.page.waitForFunction(()=>document.querySelector('.rail-rolls')?.textContent.includes('1'));
   await touchEvent('touchStart',10,220); await touchEvent('touchMove',10,330); await touchEvent('touchEnd');
+  assert.ok(await tray.isVisible(),'downward swipe leaves the hosted hand open');
+  await touchEvent('touchStart',10,330); await touchEvent('touchMove',10,220); await touchEvent('touchEnd');
   await tray.waitFor({state:'hidden'});
+  await opener.tap();
+  await tray.waitFor({timeout:2000});
+  await back.tap();
   await desktop.card.locator('[data-online="select"]:enabled').first().waitFor();
   assert.equal((await readGame()).turn.rolls,2);
   for (const {card,page,frame} of [mobile,desktop]) {

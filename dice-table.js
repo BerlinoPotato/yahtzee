@@ -273,6 +273,10 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
     if (!currentRoll) return;
     const { id, duration, endsAt, indices } = currentRoll;
     const remaining = Math.max(0, endsAt - Date.now());
+    if (doc.querySelector("dialog.dice-focus[open]")) {
+      waitForSettlement(currentRoll);
+      return;
+    }
     if (scene && !doc.hidden && !motionPreference.matches && remaining > 0) {
       try {
         scene.show(model.dice, model.held, { roll: indices, seed: id, timing: {
@@ -429,6 +433,10 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
     }
   };
   const motionChanged = () => { if (activeRoll) animateActiveRoll(); };
+  const focusClosed = event => {
+    if (activeRoll && event.target.matches?.('dialog.dice-focus')) animateActiveRoll();
+  };
+  doc.addEventListener('close', focusClosed, true);
   doc.addEventListener('visibilitychange', visibility);
   motionPreference.addEventListener?.('change', motionChanged);
   syncSound();
@@ -501,6 +509,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
       doc.removeEventListener('keydown', restoreAudio, true);
       sound.dispose();
       scene?.destroy();
+      doc.removeEventListener('close', focusClosed, true);
       doc.removeEventListener('visibilitychange', visibility);
       motionPreference.removeEventListener?.('change', motionChanged);
       root.remove();

@@ -1,5 +1,11 @@
 # Yahtzee Live status
 
+## Frontend 0.12.2 · Mobile throw and scorecard return
+
+Loose dice follow a more visible arc through the focus tray and tumble into their landing spots. Checked dice stay still. The tray supports swipe up and a visible Back to scorecard button. Show dice has a larger bottom-right touch target.
+
+Local verification covered the WebGL and flat renderer through Offline Solo, per-frame layout and held positions, hosted Solo gestures, active-player and spectator reconciliation against the emulators, and offline cold launch and resume. All 150 unit tests passed.
+
 ## Frontend 0.12.1 · Mobile dice focus and round history
 
 Published commit `5bd81b5` in [Pages run 47631814187](https://github.com/BerlinoPotato/yahtzee/actions/runs/47631814187). The public entry served 0.12.1. Simulated touch browsers verified a single visible hand on opening and restoration on dismissal at 320, 390 and 980 CSS pixels. At 390 px the measured held die was 109 px wide and Roll was 125 × 76 px. The public Offline Solo also passed cold launch, offline resume, a complete three-bot round, extension and round-history navigation. These are browser simulations; hardware testing remains open.

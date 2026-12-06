@@ -5,10 +5,10 @@ import {chromium} from 'playwright';
 const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try {
   for (const flat of [false,true]) {
-    const page = await browser.newPage({viewport:{width:390,height:844},reducedMotion:flat ? 'reduce' : 'no-preference'});
+    const page = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,reducedMotion:flat ? 'reduce' : 'no-preference'});
     await page.route('https://test.invalid/**', async route => {
       const name = new URL(route.request().url()).pathname.slice(1);
-      if (!name) return route.fulfill({contentType:'text/html',body:'<link rel="stylesheet" href="dice-table.css"><link rel="stylesheet" href="dice-focus.css"><main id="app"><button class="dice-focus-open">Show dice</button><div class="dice-play-area">Rail dice</div><div class="online-fallback">Fallback dice</div></main>'});
+      if (!name) return route.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="dice-table.css"><link rel="stylesheet" href="dice-focus.css"><main id="app"><button class="dice-focus-open">Show dice</button><div class="dice-play-area">Rail dice</div><div class="online-fallback">Fallback dice</div></main>'});
       if (flat && name === 'dice-scene.js') return route.abort();
       const file = await readFile(new URL('../'+name,import.meta.url)).catch(()=>null);
       return file ? route.fulfill({contentType:name.endsWith('.css') ? 'text/css':'text/javascript',body:file}) : route.fulfill({status:404,body:''});
@@ -24,7 +24,9 @@ try {
       widget.render(state);
     });
     const opener=page.getByRole('button',{name:'Show dice'});
-    assert.ok((await opener.boundingBox()).y>700);
+    const entry = await opener.boundingBox();
+    assert.ok(entry.width>=120 && entry.height>=70,'Show dice has a large touch target on a 390px phone');
+    assert.ok(entry.y>700 && entry.y+entry.height<=844 && entry.x>=0 && entry.x+entry.width<=390);
     await opener.click();
     for (const selector of ['.dice-play-area','.online-fallback','.dice-focus-open']) {
       assert.equal(await page.locator(selector).isVisible(),false,'hidden background control '+selector);
@@ -33,6 +35,12 @@ try {
     // Wait for the chosen renderer before timing real pointer input. GPU startup
     // on a busy test runner can consume the entire long-press interval.
     await dialog.locator('.dice-focus-stage[data-scene="'+(flat?'flat':'webgl')+'"]').waitFor();
+    const back=dialog.getByRole('button',{name:/^Back\b/i});
+    const backBox=await back.boundingBox();
+    assert.ok(backBox && backBox.width>=44 && backBox.height>=44,'Back is visible at touch size before keyboard focus');
+    await back.click();
+    assert.equal(await dialog.count(),0);
+    await opener.click();
     const roll=dialog.getByRole('button',{name:/Roll dice/});
     await roll.click({button:'right'});
     await dialog.getByRole('button',{name:'Reset button position'}).click();
@@ -70,10 +78,19 @@ try {
     assert.equal(await kept.getAttribute('aria-pressed'),'true');
     assert.deepEqual(await kept.boundingBox(),before);
     if (!flat) assert.deepEqual(await dialog.locator('[data-face]').evaluateAll(ds=>ds.map(d=>Number(d.dataset.face))),[2,5,4,1,6]);
-    await page.mouse.move(8,210); await page.mouse.down(); await page.mouse.move(8,330); await page.mouse.up();
-    assert.equal(await dialog.count(),0);
+    const touch=await page.context().newCDPSession(page);
+    async function swipe(from,to) {
+      await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:375,y:from}]});
+      await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:375,y:to}]});
+      await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    }
+    await swipe(110,230);
+    assert.ok(await dialog.isVisible(),'downward swipe leaves the hand open');
+    await swipe(230,110);
+    await dialog.waitFor({state:'hidden'});
     assert.ok(await page.locator('.dice-play-area').isVisible() && await opener.isVisible());
-    await opener.click();
+    await opener.tap();
+    await dialog.waitFor({timeout:2000});
     assert.deepEqual(await kept.boundingBox(),before);
     await page.evaluate(()=>widget.render(Object.assign(state,{active:false,turnId:'B'})));
     assert.equal(await dialog.count(),0);

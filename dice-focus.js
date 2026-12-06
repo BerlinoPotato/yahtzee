@@ -38,7 +38,7 @@ export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
     closeMenu();
     if (tray.open) tray.close();
   }
-  const limits = () => [tray.clientWidth - grip.offsetWidth - 8,tray.clientHeight - grip.offsetHeight - 8];
+  const limits = () => [tray.clientWidth - grip.offsetWidth - 8,tray.querySelector('.dice-focus-dismiss').offsetTop - grip.offsetHeight - 8];
   function place(x,y) {
     const [right,bottom] = limits();
     grip.style.left = Math.max(8,Math.min(right,x)) + 'px';
@@ -116,16 +116,17 @@ export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
     }
   },true);
   listen(tray,'pointerdown',event=>{
-    if (event.isPrimary && menu.hidden && event.target !== grip && !event.target.closest('.dice-focus-options,.dice-focus-dismiss'))
+    if (event.isPrimary && menu.hidden && !event.target.closest('.dice-focus-grip,.dice-focus-options,.dice-focus-dismiss'))
       swipe = {id:event.pointerId,x:event.clientX,y:event.clientY};
   });
   listen(win,'pointercancel',()=>{swipe = null;});
   listen(win,'pointerup',event=>{
     if (swipe?.id !== event.pointerId) return;
-    const dx = Math.abs(event.clientX-swipe.x), dy = event.clientY-swipe.y;
+    const dx = Math.abs(event.clientX-swipe.x), dy = swipe.y-event.clientY;
     swipe = null;
     if (dy > 50 && dy > dx*1.5) { swipeUntil = Date.now()+250; close(); }
   });
+  listen(win,'pointerdown',()=>{ swipeUntil = 0; },true);
   listen(win,'click',event=>{
     if (swipeUntil && event.detail && Date.now()<swipeUntil) {
       swipeUntil = 0; event.preventDefault(); event.stopImmediatePropagation();
@@ -149,10 +150,17 @@ export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
     return die;
   });
 
+  let timedRoll;
   function paint() {
     if (!tray.open || !state) return;
     const faces = state.dice || [], held = state.held || [];
     const moving = Date.now() < (state.settlesAt || 0);
+    if (state.rollId !== timedRoll) {
+      timedRoll = state.rollId;
+      const timing = rollTiming(state);
+      stage.style.setProperty('--focus-throw-duration',timing.duration+'ms');
+      stage.style.setProperty('--focus-throw-delay',-timing.elapsed+'ms');
+    }
     const theme = diceSetFor(state.diceSet);
     stage.style.setProperty('--focus-body',theme.body);
     stage.style.setProperty('--focus-pip',theme.pip);
@@ -176,7 +184,7 @@ export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
     grip.setAttribute('aria-label','Roll dice, '+state.rollsRemaining+' left');
     remaining.textContent = state.rollsRemaining+' left';
     caption.textContent = moving ? 'Rolling dice…' : !faces.length ? 'Roll to begin your turn' :
-      state.rollsRemaining ? 'Tap dice to keep · Swipe down to score' : 'Swipe down to choose a score';
+      state.rollsRemaining ? 'Tap dice to keep · Swipe up to score' : 'Swipe up to choose a score';
     if (!scene) return;
     const key = [state.turnId,state.rollId,faces.join(),held.join(),state.diceSet].join('/');
     if (key === lastPose) return;
@@ -220,6 +228,20 @@ export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
       stage.dataset.scene = 'webgl'; paint();
     }).catch(()=>{ if (generation === sceneGeneration && !events.signal.aborted) flat(); });
   }
+  // Some touch browsers omit click on the first tap after a modal swipe.
+  // Open on a completed finger tap as well. open() is idempotent for the
+  // following compatibility click, and keyboard activation still uses click.
+  let openerTouch;
+  listen(opener,'pointerdown',event=>{
+    if (event.isPrimary && event.pointerType === 'touch')
+      openerTouch = {id:event.pointerId,x:event.clientX,y:event.clientY};
+  });
+  listen(opener,'pointercancel',()=>{ openerTouch = null; });
+  listen(opener,'pointerup',event=>{
+    const start = openerTouch;
+    openerTouch = null;
+    if (start?.id === event.pointerId && Math.hypot(event.clientX-start.x,event.clientY-start.y)<8) open();
+  });
   listen(opener,'click',open);
   listen(doc,'visibilitychange',()=>{if (doc.hidden) close();});
   listen(win,'resize',()=>{if (!mobile.matches) close(); else if (tray.open) { closeMenu(); restore(); }});

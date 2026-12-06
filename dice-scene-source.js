@@ -252,7 +252,18 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
       const bottom = upper ? 0 : camera.bottom;
       const top = upper ? camera.top : 0;
       const rowY = (upper ? camera.top : camera.bottom) * 0.49 + y * 0.68;
-      const restingY = Math.max(bottom + halfHeight, Math.min(top - halfHeight, rowY));
+      let restingY = Math.max(bottom + halfHeight, Math.min(top - halfHeight, rowY));
+      if (piece.flight != null) {
+        // The die travels from the near edge into the cell, arcs up, then
+        // rejoins its simulated bounce. The hold position is never displaced.
+        const t = piece.flight;
+        const releaseX = index % 2 ? left + halfWidth : left + lane - halfWidth;
+        mesh.position.x += (releaseX - mesh.position.x) * (1 - cubicOut(Math.min(1, t / 0.7)));
+        const near = bottom + halfHeight, far = top - halfHeight;
+        const travel = t < 0.45 ? near + (far - near) * cubicOut(t / 0.45) : far;
+        const blend = cubicOut(clamp01((t - 0.45) / 0.55));
+        restingY = travel + (restingY - travel) * blend;
+      }
       mesh.position.addScaledVector(screenUp, restingY - y);
       piece.focusBounds = { halfWidth, halfHeight };
       piece.shadow.position.x = mesh.position.x;
@@ -346,6 +357,7 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
       const verticalSpan = edge * (projectedY(0) + projectedY(4) + projectedY(8));
       visualScale = Math.min(2.55, ((camera.right - camera.left) / 3 - 0.12) / span,
         (camera.top - 0.12) / verticalSpan);
+      if (piece.flight != null) visualScale *= 0.58 + 0.42 * cubicOut(clamp01((piece.flight - 0.34) / 0.66));
     }
     piece.span = visualScale * span;
     piece.mesh.scale.setScalar(visualScale);
@@ -435,7 +447,7 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
 
   function sampleIndex(move, elapsed) {
     const progress = clamp01(elapsed / move.settleAt);
-    return (move.path.samples.length - 1) * Math.pow(progress, 0.66);
+    return (move.path.samples.length - 1) * Math.pow(progress, focus ? 1.3 : 0.66);
   }
 
   function poseRoll(move, elapsed, audible) {
@@ -450,6 +462,7 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
     }
     if (elapsed < settleAt) {
       piece.phase = 'rolling';
+      if (focus) piece.flight = clamp01(elapsed / settleAt);
       const from = path.samples[lower];
       const to = path.samples[Math.min(path.samples.length - 1, lower + 1)];
       const mix = index - lower;
@@ -459,6 +472,7 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
       return true;
     }
     const progress = clamp01((elapsed - settleAt) / (endsAt - settleAt));
+    piece.flight = null;
     piece.phase = progress === 1 ? 'settled' : 'landing';
     const from = path.samples[path.samples.length - 1];
     mid.lerpVectors(from.position, position, cubicOut(progress));
@@ -483,6 +497,7 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
     const stagger = Math.min(95, duration * 0.042);
     const paths = captureRoll(roll, dice, seed, duration);
     for (const [index, piece] of pieces.entries()) {
+      piece.flight = null;
       const shown = piece.mesh.visible;
       const body = piece.mesh.children[0];
       if (!piece.normalBody) {

@@ -14,7 +14,7 @@
 #offline-round ol {padding-inline-start:1.5rem}
 #offline-round li {margin:.25rem 0}
 #offline-card .controls button {min-height:44px}
-@media (max-width:700px),(pointer:coarse) {.offline-app {padding-bottom:calc(5.5rem + env(safe-area-inset-bottom))!important}}
+@media (max-width:700px),(pointer:coarse) {.offline-app {padding-bottom:calc(clamp(70px,9dvh,112px) + 32px + env(safe-area-inset-bottom))!important}}
 /* Offline turns have no clock or post-confirmation replay. */
 .offline-app .dice-settings label:has([name="dice-timer-sound"]),
 .offline-app .dice-settings label:has([name="score-recap"]) {display:none}
