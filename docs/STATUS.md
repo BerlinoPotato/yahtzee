@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## Production deployment check, December 6 at 08:56 Bangkok
+
+GitHub Pages run 47595466849 deployed application commit 6ef535d successfully. Isolated Playwright loaded the public site and counted 18 dice sets. Render health still reported 0.10.0. A fresh Firebase CLI database deployment to yahtzee-c37d3 failed with HTTP 403 during project lookup, before rule publication. The latest GitHub retention workflow was skipped. The repository has neither the retention enable variable nor a repository Actions secret for that workflow. Render deployment and scheduler secret setup require owner access. The real-device LINE sign-in remains unverified.
+
 ## Illustrated character dice, release 0.11.0
 
 Eight sets join the ten original finishes. The gallery and scorecard icons use the same vector portraits as the visible dice side. The upper face continues to show the rolled value. Two independent Playwright sessions verified that Pikachu and Tabby Cat saved together and synchronized after reload. The Physical emulator verified dice-set ownership with Totoro. All 36 profile and Online engine tests passed. Renderer checks distinguished all 18 sets in both WebGL and fallback mode.
