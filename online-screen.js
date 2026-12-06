@@ -51,12 +51,12 @@ function patchGameChildren(parent, template) {
   while (node) { const after = node.nextSibling; node.remove(); node = after; }
 }
 
-export function mountOnline(root, route, endpoint) {
+export function mountOnline(root, route, endpoint, accountEmail = '') {
   const events = new AbortController();
   const historyOnly = !endpoint && route.kind === 'main';
   const service = endpoint || historyOnly ? new OnlineService(route,endpoint) : null;
   const s = {
-    route, game:null, role:'main', slot:null, historyOnly, unavailable:!service, online:false, connection:service ? 'Connecting' : 'Unavailable',
+    route, accountEmail, game:null, role:'main', slot:null, historyOnly, unavailable:!service, online:false, connection:service ? 'Connecting' : 'Unavailable',
     busy:false, pending:null, rolling:false, form:{gameName:'',rounds:13,timerSeconds:60,timeoutPolicy:'warning',playerName:''},
     tab:'main', links:{}, notice:'', now:Date.now(), offset:0
   };
@@ -358,7 +358,7 @@ export function mountOnline(root, route, endpoint) {
     if (!current()) return;
     if (identity && [401,403,404].includes(error.status)) {
       clearConfirmation();
-      s.denied = true; s.game = null; s.online = false; s.connection = 'Access denied'; s.copyLink = null;
+      s.denied = true; s.deniedStatus = error.status; s.game = null; s.online = false; s.connection = 'Access denied'; s.copyLink = null;
       service.stopWatching(); s.pending = null;
     } else if (uncertainty(error)) {
       clearConfirmation();

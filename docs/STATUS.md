@@ -1,5 +1,11 @@
 # Yahtzee Live status
 
+## Solo game handoff, frontend 0.11.2
+
+A Solo owner link uses the Google account that created the game. On a second device with a different approved account, the old screen showed an unavailable private invitation and offered no account switch. The recovery screen now identifies the local account, offers switching on the same game URL and distinguishes a missing game. The owner can see their email under Google account on the original device. Other players cannot discover the owner's email through the link.
+
+An isolated two-device Playwright test with the local auth, game service and database reproduced the missing switch, then verified wrong-account recovery, owner privacy, sign-in on the original URL and a synchronized roll. Seven focused sign-in and Solo client tests passed. Frontend-only release.
+
 ## Hold to compare, frontend 0.11.1
 
 Locked scores hide differences by default. Hold to compare reveals the existing upper-section targets and signed differences beside every affected score. The control appears beside the round on the Solo table and in the sticky mobile player rail. A read-only browser fixture verified touch release and cancellation after scrolling, mouse release outside the control, keyboard release, unchanged row heights and cell fit at 320 and 1000 px. All 18 focused scorecard view tests passed. This change is entirely in Pages.

@@ -141,14 +141,14 @@ export function lineSignInHandoff(userAgent, href) {
   return url.href;
 }
 
-export function loginView(status, message, local = false, solo = false, onlineEnabled = false, externalUrl = null) {
+export function loginView(status, message, local = false, solo = false, onlineEnabled = false, externalUrl = null, email = '') {
   const access = solo ? 'solo' : 'admin';
   const detail = message || (status === 'checking' ? 'Checking ' + access + ' access...' :
     status === 'denied' ? 'This Google account does not have ' + access + ' access.' :
     solo ? 'Sign in with an approved Google account to play against robots.' :
     'Sign in with an approved Google account to manage games and view scoreboards.');
   return masthead('Yahtzee Live') + '<section class="panel"><h2>' + (solo ? 'Play alone' : 'Admin sign-in') + '</h2><p role="status">' +
-    escape(detail) + '</p>' + (local && ['signed-out','denied'].includes(status) ?
+    escape(detail) + '</p>' + (solo && email && status === 'denied' ? '<p>Signed in as <strong>' + escape(email) + '</strong></p>' : '') + (local && ['signed-out','denied'].includes(status) ?
     '<label>Local test account<input type="email" name="emulatorEmail" maxlength="254" required></label>' : '') +
     '<div class="controls">' + (['checking','unavailable'].includes(status) ? '' :
     externalUrl ? '<a class="button primary" href="' + escape(externalUrl) + '">Open in browser</a>' +

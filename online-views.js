@@ -266,7 +266,20 @@ function readyPanel(s) {
     (ready ? button('Ready','ready',{primary:true,disabled:!s.online || s.busy || s.pending}) : '') + '</section>';
 }
 
+function soloAccount(s) {
+  return (s.accountEmail ? '<p>Signed in as <strong>' + e(s.accountEmail) + '</strong></p>' : '') +
+    '<button type="button" data-auth="logout">Switch Google account</button>';
+}
+
 export function renderOnline(s) {
+  if (s.denied && s.route.solo && s.route.kind === 'play') {
+    const missing = s.deniedStatus === 404;
+    return masthead('Continue Solo game','Online dice') +
+      '<section class="panel"><h2>' + (missing ? 'Game not found' : 'Check your Google account') + '</h2>' +
+      '<p>' + (missing ? 'This game may have expired or been deleted.' :
+        'Open this link with the same Google account you used to start the game on your other device.') +
+      '</p>' + soloAccount(s) + ' <a class="button" href="#solo">Solo games</a></section>';
+  }
   if (s.unavailable || s.denied) return masthead('Online game','Online dice') + feedback(s) +
     '<section class="panel"><h2>' + (s.denied ? 'This link is unavailable' : 'Online play is unavailable on this site') +
     '</h2><a class="button" href="#">Games</a></section>';
@@ -289,5 +302,6 @@ export function renderOnline(s) {
     (play && game.status === 'playing' ? '' : lastConfirmation(game) + recentScores(game)) + (admin ? management(s) : '') +
     (!admin && !play ? '<div class="controls online-share">' + linkActions(button,'main') + '</div>' : '') + history(s) +
     (play && game.status === 'finished' && s.profiles ? button('Player profiles','profiles') : '') +
-    (s.route.solo ? '<a class="button" href="#solo">Start another game</a>' : '');
+    (s.route.solo ? '<details class="panel"><summary>Google account</summary>' + soloAccount(s) +
+      '</details><a class="button" href="#solo">Start another game</a>' : '');
 }

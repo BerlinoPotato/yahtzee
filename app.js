@@ -214,7 +214,7 @@ function openRoute() {
   catalog.replaceChildren();
   if (gated) {
     current = {hash:location.hash, route, gated:true};
-    app.innerHTML = loginView(account.status,account.message,access.localEmulator(),route.solo,Boolean(config.ONLINE_ENDPOINT),lineSignInHandoff(navigator.userAgent,location.href));
+    app.innerHTML = loginView(account.status,account.message,access.localEmulator(),route.solo,Boolean(config.ONLINE_ENDPOINT),lineSignInHandoff(navigator.userAgent,location.href),account.user?.email);
     if (!observed.has(scope)) {
       observed.add(scope);
       try { access.observe(next => updateAccount(scope,next),createFirebaseClient); }
@@ -232,7 +232,7 @@ function openRoute() {
     current = {hash:location.hash, uid, route, provider:{close() { closed = true; unmount?.(); }}};
     app.textContent = 'Opening online game…';
     import('./online-screen.js').then(({mountOnline}) => {
-      if (!closed) unmount = mountOnline(app,route,config.ONLINE_ENDPOINT || '');
+      if (!closed) unmount = mountOnline(app,route,config.ONLINE_ENDPOINT || '',route.solo ? account.user.email : '');
     }).catch(() => {
       if (!closed) app.innerHTML = '<h1>Online game unavailable</h1><p>Reconnect and reopen this link.</p><a href="#">Games</a>';
     });
@@ -622,7 +622,7 @@ document.addEventListener('click', async event => {
       await access.signIn(field?.value);
     }
   } catch (error) {
-    if (current?.gated) app.innerHTML = loginView(account.status,error.message,access.localEmulator(),route.solo,Boolean(config.ONLINE_ENDPOINT),lineSignInHandoff(navigator.userAgent,location.href));
+    if (current?.gated) app.innerHTML = loginView(account.status,error.message,access.localEmulator(),route.solo,Boolean(config.ONLINE_ENDPOINT),lineSignInHandoff(navigator.userAgent,location.href),account.user?.email);
   } finally { button.disabled = false; }
 });
 
