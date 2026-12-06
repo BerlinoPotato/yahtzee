@@ -2,6 +2,8 @@
 
 ## Frontend 0.12.4 · Offline Solo dice row
 
+Published commit ca060cb in [Pages run 47635566162](https://github.com/BerlinoPotato/yahtzee/actions/runs/47635566162). The public build passed the 390px touch-browser checks for the sticky row, overlay visibility, cold offline play and held-die resume. Physical iPhone testing remains open.
+
 Offline Solo now mounts the same compact, sticky player dice row as hosted Solo during play. Local simulated-phone checks verified one Roll button, a compact tray that stays at the top while scrolling, background dice hidden during focus, and restored held dice after closing and reopening offline. A three-bot offline match passed score confirmation, round completion, extension and history.
 
 ## Frontend 0.12.3 · Ready dice and score confirmation
