@@ -238,10 +238,10 @@ test('calculated Physical choices rank immediate bonuses, show ties, and confirm
   assert.match(cell(html,11),/data-rank="cross".*?×/);
   assert.doesNotMatch(html,/name="assisted"|class="score-actions"/);
   const selected = render({...s,draft:{...s.draft,category:'0',value:'2'}});
-  assert.match(cell(selected,0),/Proposed.*?type="submit".*?Confirm score/);
+  assert.match(cell(selected,0),/><button type="submit"[^>]*>CONFIRM<\/button><\/td>/);
   const pending = render({...s,draft:{...s.draft,category:'0',value:'2'},pendingScore:{request:{}}});
   assert.match(cell(pending,12),/button[^>]* disabled/);
-  assert.match(cell(pending,0),/type="submit" class="primary inline-confirm">Check saved score/);
+  assert.match(cell(pending,0),/aria-label="Check saved score[^"]*">CHECK<\/button>/);
   const options = render({...s,data:{game,player:alex},draft:{...s.draft,faces:'22223'}});
   for (const category of [6,7,12]) assert.match(cell(options,category),/data-rank="best"/);
 });

@@ -250,8 +250,9 @@ export function choiceCells(game,scores,options,selected,{online = false, disabl
     const confirm = online ? 'type="button" data-online="confirm" data-id="'+category+'"' : 'type="submit"';
     return '<td class="online-choice' + (preview ? ' selected' : '') + '" data-choice="'+category+'" data-rank="'+rank+'"' +
       (online ? ' data-online-eligible' : '') + '>' + (preview ?
-        '<span class="cell-preview" aria-live="polite"><strong>Proposed</strong> '+escape(points)+'</span><button '+confirm+
-          ' class="primary inline-confirm"'+blocked+'>'+(pending ? 'Check saved score' : 'Confirm score')+'</button>' :
+        '<button '+confirm+' class="primary inline-confirm"'+blocked+' aria-label="'+
+          escape((pending ? 'Check saved score' : 'CONFIRM')+' '+CATEGORIES[category].label+', '+points)+'">'+
+          (pending ? 'CHECK' : 'CONFIRM')+'</button>' :
         '<button type="button" '+choose+' class="score-square" aria-label="'+escape(label)+'" title="'+escape(label)+'"'+blocked+'>'+
           short + (gain > option.value ? '<small>+'+(gain-option.value)+'</small>' : '')+'</button>')+'</td>';
   };

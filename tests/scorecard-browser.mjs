@@ -99,9 +99,13 @@ try {
       const current = el.querySelector('thead [aria-current="step"]');
       el.scrollLeft += current.getBoundingClientRect().right-el.getBoundingClientRect().right;
     });
+    const heights=()=>card.locator('tr:has(> th .category)').evaluateAll(rows=>rows.map(row=>row.getBoundingClientRect().height));
+    const beforeSelection=await heights();
     await alternate.click();
     const preview = card.locator('[data-choice="12"] .inline-confirm');
     await preview.waitFor({timeout:2500});
+    assert.equal(await preview.locator('..').innerText(),'CONFIRM');
+    assert.deepEqual(await heights(),beforeSelection);
     // The superseded three-second deadline must never commit a preview.
     await page.waitForTimeout(3300);
     assert.equal(await savedScore(0),null,mode+' leaves the selected score uncommitted');

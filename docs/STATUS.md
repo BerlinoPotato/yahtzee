@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## Compact confirmation, frontend 0.10.3
+
+The selected score cell contains one green CONFIRM button. Its accessible name includes the category and points. The 48px button shares the choice's height. All 36 focused view tests passed. An isolated Playwright run at 360px measured every category row before and after selection in Online and Physical games and verified the heights stayed unchanged, including when navigating and locking the score.
+
 ## Shared profile save and blue score choices, 0.10.2
 
 Player profiles now have one Save all changes action. Names, dice sets and photos are validated before writing. Physical uses one multi-path update and Online uses one server transaction with per-seat permission checks. All available score squares use the same light blue, including cross-outs. Locked values retain their circles.

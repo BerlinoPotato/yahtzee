@@ -98,7 +98,7 @@ test('crossing 63 previews a new upper bonus for active player and spectators wi
     if (!slot) assert.match(html,/<strong>62<\/strong>/);
     if (slot) {
       const preview = html.match(/<td class="online-choice selected"[^>]*>(.*?)<\/td>/)[1];
-      assert.match(preview,/Proposed<\/strong> 1 point \+ 35 upper bonus/);
+      assert.match(preview,/aria-label="CONFIRM Ones, 1 point \+ 35 upper bonus">CONFIRM<\/button>/);
     }
   }
 });
@@ -110,7 +110,7 @@ test('the active player previews and confirms in the unused current-round cell o
   const html = renderOnline(s);
   const row = html.match(/<tr><th scope="row"><span class="category">Chance<\/span>.*?<\/tr>/)[0];
   const cells = [...row.matchAll(/<td\b[^>]*>(.*?)<\/td>/g)].map(m=>m[1]);
-  assert.match(cells[1],/Proposed/);
+  assert.match(cells[1],/>CONFIRM<\/button>/);
   assert.match(cells[1],/15 points/);
   assert.match(cells[1],/data-online="confirm"/);
   assert.equal((html.match(/data-online="confirm"/g)||[]).length,1);
