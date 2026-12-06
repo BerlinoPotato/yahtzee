@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## Locked-score badges, frontend 0.10.5
+
+Locked scores and cross-outs use larger light green and light red circles. A signed lower-right badge shows the difference from three matching dice in Ones through Sixes. Cross-outs count as zero. Exact-standard scores and lower-section categories have no badge. The display uses existing scores without changing game totals. All 36 focused view tests passed. Isolated Chromium checked both circle colors, both badge colors and cell fit at 320 and 1000 px.
+
 ## Tray score overlay and turn prompt, frontend 0.10.4
 
 The score recap is centered across the active dice on a translucent band. The waiting prompt gives the player name its own line and the portrait occupies 76% of the compact tray height. The recap remains non-interactive and honors the existing timing and preference. Isolated Playwright measured the portrait, caption placement and stable tray height at viewport widths of 360 and 1000 px.

@@ -6,7 +6,7 @@
   --muted: #546b60;
   --felt: #193e33;
   --green: #21744f;
-  --score-cross: #b64e58;
+  --score-cross: #FA6B84;
   --green-hover: #185c3e;
   --mint: #e3ece5;
   --line: #d9e4db;
@@ -244,15 +244,21 @@ progress::-moz-progress-bar { background: var(--gold); }
 .score-table .locked-mark {
   display: inline-grid;
   place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: 50%;
-  background: var(--green);
-  color: white;
+  background: #ACF3AE;
+  color: #14392d;
+  font-size: 1.15rem;
   font-weight: 750;
   line-height: 1;
 }
-.score-table .crossed .locked-mark { background: var(--score-cross); font-size: 1.4rem; }
+.score-table .crossed .locked-mark { background: var(--score-cross); color:#491222; font-size: 1.55rem; }
+.locked-result { position:relative; display:inline-flex; vertical-align:middle; }
+.score-delta { position:absolute; right:-4px; bottom:-2px; border-radius:1rem; border:1px solid white;
+  padding:1px 4px; color:white; font-size:.68rem; line-height:1.1; font-weight:750; white-space:nowrap; }
+.score-delta.below { background:#C42121; }
+.score-delta.above { background:#1A4B41; }
 .score-table .empty { color: var(--muted); }
 .score-table .section-heading { background: var(--page); font-size: .8rem; }
 .score-table .section-heading > th:first-child { background: var(--page); }

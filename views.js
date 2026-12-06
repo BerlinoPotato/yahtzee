@@ -282,8 +282,17 @@ export function personalReview(game,player,card) {
 
 function scoringCell(entry, category, round, game, draft, busy, currentCell) {
   if (entry?.round === round) {
-    if (entry.crossed) return '<td class="locked crossed"><span class="locked-mark" role="img" aria-label="Crossed" title="Crossed">×</span></td>';
-    return '<td class="locked" title="Confirmed score"><span class="locked-mark">' + escape(entry.value) + '</span></td>';
+    const circle = entry.crossed ? '<span class="locked-mark" role="img" aria-label="Crossed" title="Crossed">×</span>' :
+      '<span class="locked-mark">' + escape(entry.value) + '</span>';
+    const standard = 3 * (category + 1);
+    const delta = category < 6 ? (entry.crossed ? 0 : entry.value) - standard : 0;
+    let mark = circle;
+    if (delta) {
+      const description = Math.abs(delta) + (delta > 0 ? ' above' : ' below') + ' the ' + CATEGORIES[category].label + ' standard of ' + standard;
+      mark = '<span class="locked-result">' + circle + '<span class="score-delta '+(delta>0?'above':'below')+
+        '" role="img" aria-label="'+description+'" title="'+description+'">'+(delta>0?'+':'')+delta+'</span></span>';
+    }
+    return (entry.crossed ? '<td class="locked crossed">' : '<td class="locked" title="Confirmed score">') + mark + '</td>';
   }
   if (!entry && round === game.round && currentCell) return currentCell(category) || emptyCell;
   if (!draft || entry || round !== game.round) return emptyCell;

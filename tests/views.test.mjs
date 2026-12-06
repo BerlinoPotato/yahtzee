@@ -102,7 +102,7 @@ test('a six-round card shows dice examples and leaves unused rows empty', () => 
   });
   assert.match(html, /<th scope="col"[^>]*>R6<\/th>/);
   assert.doesNotMatch(html, /<th scope="col"[^>]*>R7<\/th>/);
-  assert.match(html, /<td class="locked" title="Confirmed score"><span class="locked-mark">0<\/span><\/td>/);
+  assert.match(html, /class="locked-mark">0<\/span><span class="score-delta below"[^>]*>-3<\/span>/);
   assert.match(html, /<td class="empty">–<\/td>/u);
   assert.equal([...html.matchAll(/aria-label="Example dice /g)].length, 13);
 });
@@ -194,7 +194,7 @@ test('column scorecards show repeated categories, crossed boxes, round bonuses a
   const data = {game:columnGame,players:[player,sam]};
   const detail = render({data,tab:alex.id});
   const firstRow = detail.match(/<span class="category">Ones<\/span>.*?<\/tr>/)[0];
-  assert.match(firstRow,/title="Confirmed score"><span class="locked-mark">3<\/span><\/td><td class="locked" title="Confirmed score"><span class="locked-mark">1<\/span><\/td>/);
+  assert.match(firstRow,/class="locked-mark">3<\/span><\/td><td class="locked"[^>]*>.*?class="locked-mark">1<\/span><span class="score-delta below"[^>]*>-2<\/span>/);
   assert.match(firstRow,/<td>4<\/td><\/tr>/);
   assert.match(detail,/aria-label="Crossed"[^>]*>×/);
   assert.match(detail,/Round 2[^<]*1\/13/);
