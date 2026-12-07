@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="preview-version" content="0.8.0">
+<title>Yahtzee · Dice focus preview</title>
+<link rel="stylesheet" href="dice-table.css">
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #dadcd0; color: #263d33; font: 16px/1.4 system-ui, sans-serif }
+  main { position: relative; overflow: hidden; isolation: isolate; width: min(100%, 450px); height: 100dvh; margin: auto; background: #fffdf4 }
+  header, footer { padding: 18px 22px; display: flex; align-items: center; justify-content: space-between }
+  header { background: #133f32; color: ivory }
+  h1 { font: 32px Georgia, serif; margin: 0 }
+  button { font: inherit; cursor: pointer }
+  button:focus-visible { outline: 4px solid #eea132; outline-offset: 3px }
+  .scores { flex: 1; min-height: 0; overflow: auto }
+  main { display: flex; flex-direction: column }
+  main:has(+ dialog[open]) footer { visibility: hidden }
+  table { width: calc(100% - 44px); margin: 20px auto; border-collapse: collapse }
+  td, th { padding: 11px 0; text-align: left; border-bottom: 1px solid #cbd4c9 }
+  td:last-child, th:last-child { text-align: right }
+  footer { background: #fffdf4; padding-bottom: max(18px, env(safe-area-inset-bottom)) }
+  #show { border: 0; border-radius: 12px; background: #17503c; color: white; font-weight: 700; padding: 15px 32px }
+  dialog { position: absolute; inset: 0; margin: auto; width: min(100%, 450px); height: 100dvh; max-width: none; max-height: none; border: 0; padding: 0; overflow: hidden; color: #fff9de; background: transparent; touch-action: none }
+  dialog::backdrop { background: rgb(40 44 43 / 24%) }
+  .caption { position: absolute; inset: auto 0 calc(max(20px, env(safe-area-inset-bottom)) + 70px); text-align: center; color: #183528; font-size: 14px; width: fit-content; margin: auto; padding: 4px 10px; background: #f8faf3eb; border-radius: 8px }
+  .hand { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%); display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px 7px }
+  .die { position: relative; grid-column: span 2; width: clamp(64px, 17vw, 78px); aspect-ratio: 1; border: 2px solid #ffffffe0; border-radius: 18%; padding: 14%; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); gap: 9%; background: linear-gradient(145deg, #ffffffb3, #c7ebde55 58%, #eefcf894); box-shadow: inset 0 0 8px #ffffff99, 0 4px 0 #577568a8, 0 9px 14px #183d273d }
+  .die:nth-child(4) { grid-column: 2 / span 2 }
+  .pip { border-radius: 50%; background: #133d31 }
+  .actions { position:absolute; touch-action:none; user-select:none; -webkit-touch-callout:none }
+  #roll { width:66px; height:66px; padding:0; border-radius:50%; border:1px solid #ffffff90; background:#214638df; color:white; font-size:16px; font-weight:650; box-shadow:0 2px 8px #233b3038; touch-action:none }
+  #options { position:absolute; z-index:2; padding:4px; background:#fffdf5; border-radius:12px; box-shadow:0 4px 20px #223b3040 }
+  #options button { display:block; width:100%; min-height:44px; text-align:left; border:0; padding:0 14px; background:transparent; color:#173e30 }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog[open] .hand { animation: arrive 320ms ease-out }
+    @keyframes arrive { from { translate: 0 -17vh; opacity: 0 } }
+  }
+  #stage { position: absolute; width: 100%; height: min(80vw, 45dvh, 350px); top: 52%; transform: translateY(-50%); }
+  #stage canvas { width: 100%; height: 100%; pointer-events: none }
+  #stage .hand { top: 50% }
+  #stage.ready .hand { display: contents; animation: none }
+  #stage.ready .die { position: absolute; transform: translate(-50%, -50%); min-width: 44px; width: var(--hit); background: none; border: none; box-shadow: none; padding: 0 }
+  .die[aria-pressed=true] .dice-held-check { display:grid }
+  #stage.ready .pip { visibility: hidden }
+  #stage:not(.ready) .hand { display:contents; animation:none }
+  #stage:not(.ready) .die { position:absolute; left:var(--slot); top:var(--rest-y); width:clamp(44px,14vw,62px); transform:translate(-50%,-50%); padding:2% }
+
+  main,dialog { width:min(100%,540px) }
+  dialog::backdrop { background:radial-gradient(ellipse at 50% 56%,rgb(6 25 21 / 82%) 12%,rgb(7 27 23 / 62%) 72%,rgb(12 32 27 / 48%)); backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px) }
+  .rail { display:flex; justify-content:space-evenly; color:#ffe8ae; background:#244c3a; font:48px/1.25 Georgia,serif; padding:4px }
+  main:has(+ dialog[open]) .rail,main:has(+ dialog[open]) footer { visibility:hidden }
+  #stage { top:50%; height:min(82vw,52dvh,410px) }
+  #roll { width:clamp(112px,32vw,144px); height:clamp(64px,9dvh,84px); border-radius:28px; background:#fad386; color:#302719; font-size:22px; font-weight:750; box-shadow:0 4px 12px #061f2260 }
+  #roll small { display:block; font:600 13px/1.2 system-ui,sans-serif }
+  .caption { inset:auto auto max(14px,env(safe-area-inset-bottom)) 50%; transform:translateX(-50%); white-space:nowrap; font-size:13px; color:#fffdf2; background:#183c31d9 }
+  .scores th,.scores td { text-align:center }
+  .scores th:first-child,.scores td:first-child { text-align:left }
+  #stage:not(.ready) .die { width:clamp(62px,21vw,108px) }
+  .dice-held-check { width:clamp(26px,32%,42px) }
+</style>
+<main>
+  <header><h1>Scorecard</h1><span>Your turn</span></header>
+  <div class="rail" aria-label="Current dice"></div>
+  <div class="scores"><table><thead><tr><th>Category</th><th>You</th><th>Pip</th><th>Dot</th><th>Ace</th></tr></thead><tbody></tbody></table></div>
+  <footer><span>Your turn</span><button id="show">Show dice</button></footer>
+</main>
+<dialog aria-label="Dice tray">
+  <div class="caption">Tap dice to keep · Swipe down to dismiss</div>
+  <div id="stage"><div class="hand"></div></div>
+  <div class="actions"><button id="roll" aria-expanded="false" aria-controls="options" title="Tap to roll. Drag to move. Hold or right-click for options.">Roll</button></div>
+  <div id="options" role="group" aria-label="Dice options" hidden><button id="close">Hide dice</button><button id="reset">Reset button position</button></div>
+</dialog>
+<script src="dice-focus-renderer.js"></script>
+<script>
+  const select = selector => document.querySelector(selector);
+  const tray = select('dialog');
+  const faces = [2, 5, 3, 5, 6];
+  const held = faces.map(() => false);
+  const pipPositions = [[], [4], [0,8], [0,4,8], [0,2,6,8], [0,2,4,6,8], [0,2,3,5,6,8]];
+  let rolls = 1;
+  let scene;
+  let rolling = false;
+  function draw() {
+    faces.forEach((value, index) => {
+      const die = select('.hand').children[index];
+      die.setAttribute('aria-label', 'Die ' + (index + 1) + ', ' + value);
+      die.setAttribute('aria-pressed', held[index]);
+      const check = document.createElement('span');
+      check.className = 'dice-held-check';
+      check.setAttribute('aria-hidden', 'true');
+      die.replaceChildren(...pipPositions[value].map(position => {
+        const pip = document.createElement('span');
+        pip.className = 'pip';
+        pip.style.gridArea = (1 + Math.floor(position / 3)) + ' / ' + (1 + position % 3);
+        return pip;
+      }), check);
+    });
+    select('#roll').setAttribute('aria-disabled', String(rolling || (rolls < 3 && held.every(Boolean))));
+    select('#roll').textContent = rolls === 3 ? 'New hand' : 'Roll';
+    const count = document.createElement('small');
+    count.textContent = rolls < 3 ? (3 - rolls) + ' left' : '';
+    select('#roll').append(count);
+    select('.rail').textContent = faces.map(face => String.fromCodePoint(0x267f + face)).join(' ');
+    select('#roll').setAttribute('aria-label', rolls === 3 ? 'New hand' : 'Roll dice, ' + (3 - rolls) + ' left');
+  }
+  faces.forEach((_, index) => {
+    const die = document.createElement('button');
+    die.className = 'die';
+    die.style.setProperty('--rest-y', [30,25,34,70,76][index] + '%');
+    die.style.setProperty('--slot', ([18,50,82,32,68][index]) + '%');
+    die.onclick = () => { if (!rolling) { held[index] = !held[index]; draw(); scene?.show(faces, held); } };
+    select('.hand').append(die);
+  });
+  for (const [category, score] of [['Ones', '3'], ['Twos', '6'], ['Threes', '—'], ['Fours', '—'], ['Fives', '—'], ['Sixes', '—'], ['Full house', '—'], ['Chance', '—']]) {
+    const row = select('tbody').insertRow();
+    row.insertCell().textContent = category;
+    row.insertCell().textContent = score;
+    for (const n of [0, 1, 2]) row.insertCell().textContent = String((row.rowIndex + n) % 3 ? row.rowIndex * (n + 1) : '?');
+  }
+  select('#roll').onclick = event => {
+    if (event.detail && suppressTap) return;
+    if (!menu.hidden) { closeMenu(); return; }
+    if (rolling || (rolls < 3 && held.every(Boolean))) return;
+    if (rolls === 3) { rolls = 0; held.fill(false); }
+    faces.forEach((_, index) => { if (!held[index]) faces[index] = 1 + Math.floor(Math.random() * 6); });
+    if (!scene) {
+      for (const [index, die] of Array.from(select('.hand').children).entries()) {
+        if (!held[index]) die.style.setProperty('--rest-y', ((index < 3 ? 30 : 74) + Math.random() * 6) + '%');
+      }
+    }
+    rolls++;
+    draw();
+    const roll = held.flatMap((keep, index) => keep ? [] : [index]);
+    if (!scene || !roll.length) {
+      scene?.show(faces, held);
+      return;
+    }
+    setRolling(true);
+    const duration = 1500;
+    const elapsed = matchMedia('(prefers-reduced-motion: reduce)').matches ? duration : 0;
+    scene.show(faces, held, { roll, seed: String(Math.random()), timing: {duration, elapsed, endsAt: Date.now() + duration - elapsed}, onDone: () => setRolling(false) });
+  };
+  function setRolling(value) {
+    rolling = value;
+    select('#roll').setAttribute('aria-disabled', String(value || (rolls < 3 && held.every(Boolean))));
+    for (const die of select('.hand').children) die.disabled = value;
+  }
+  const stage = select('#stage');
+  function fallback() {
+    scene?.destroy();
+    scene = undefined;
+    stage.classList.remove('ready');
+    setRolling(false);
+    select('.caption').textContent = '3D unavailable ? Tap dice to keep';
+  }
+  const controls = select('.actions');
+  const grip = select('#roll');
+  const menu = select('#options');
+  let placement;
+  try {
+    const saved = JSON.parse(localStorage.getItem('dice-focus.controls'));
+    if (Array.isArray(saved) && saved.length === 2 && saved.every(Number.isFinite)) placement = saved;
+  } catch {}
+  function limits() {
+    return [tray.clientWidth - controls.offsetWidth - 8, tray.clientHeight - controls.offsetHeight - 8];
+  }
+  function positionControls(x, y) {
+    const [right, bottom] = limits();
+    controls.style.left = Math.max(8, Math.min(right, x)) + 'px';
+    controls.style.top = Math.max(8, Math.min(bottom, y)) + 'px';
+  }
+  function restorePosition() {
+    if (!tray.open) return;
+    const [right, bottom] = limits();
+    if (placement) positionControls(8 + placement[0] * (right - 8), 8 + placement[1] * (bottom - 8));
+    else positionControls(right, tray.clientHeight * .5 + stage.offsetHeight * .5 + 8);
+  }
+  function savePosition() {
+    const [right, bottom] = limits();
+    placement = [(controls.offsetLeft - 8) / Math.max(1, right - 8), (controls.offsetTop - 8) / Math.max(1, bottom - 8)];
+    try { localStorage.setItem('dice-focus.controls', JSON.stringify(placement)); } catch {}
+  }
+  let drag, holdTimer, suppressTap = false;
+  function closeMenu() {
+    menu.hidden = true;
+    grip.setAttribute('aria-expanded', 'false');
+  }
+  function openMenu() {
+    clearTimeout(holdTimer);
+    suppressTap = true;
+    menu.hidden = false;
+    grip.setAttribute('aria-expanded', 'true');
+    menu.style.left = Math.max(8, Math.min(controls.offsetLeft, tray.clientWidth - menu.offsetWidth - 8)) + 'px';
+    const above = controls.offsetTop - menu.offsetHeight - 6;
+    menu.style.top = (above >= 8 ? above : controls.offsetTop + controls.offsetHeight + 6) + 'px';
+    menu.firstElementChild.focus({preventScroll:true});
+  }
+  grip.oncontextmenu = event => { event.preventDefault(); openMenu(); };
+  grip.onpointerdown = event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    suppressTap = false;
+    drag = { id:event.pointerId, x:event.clientX, y:event.clientY, left:controls.offsetLeft, top:controls.offsetTop, moved:false };
+    grip.setPointerCapture(event.pointerId);
+    holdTimer = setTimeout(openMenu, 500);
+  };
+  grip.onpointermove = event => {
+    if (drag?.id !== event.pointerId || !menu.hidden) return;
+    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 7) return;
+    clearTimeout(holdTimer);
+    drag.moved = suppressTap = true;
+    positionControls(drag.left + dx, drag.top + dy);
+  };
+  grip.onlostpointercapture = () => {
+    clearTimeout(holdTimer);
+    if (drag?.moved) savePosition();
+    drag = null;
+  };
+  tray.addEventListener('click', event => {
+    if (!menu.hidden && !event.target.closest('#options,.actions')) {
+      event.stopImmediatePropagation();
+      closeMenu();
+      grip.focus();
+    }
+  }, true);
+  tray.addEventListener('cancel', event => {
+    if (!menu.hidden) { event.preventDefault(); closeMenu(); grip.focus(); }
+  });
+  tray.addEventListener('close', closeMenu);
+  select('#reset').onclick = () => {
+    placement = null;
+    try { localStorage.removeItem('dice-focus.controls'); } catch {}
+    restorePosition();
+    closeMenu();
+    grip.focus();
+  };
+  grip.onkeydown = event => {
+    if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+      event.preventDefault(); openMenu(); return;
+    }
+    const move = {ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,-12],ArrowDown:[0,12]}[event.key];
+    if (!move) return;
+    event.preventDefault();
+    positionControls(controls.offsetLeft + move[0], controls.offsetTop + move[1]);
+    savePosition();
+  };
+  window.addEventListener('resize', restorePosition);
+  function openTray() {
+    tray.showModal();
+    restorePosition();
+    if (!scene) {
+      try {
+        scene = DiceFocus.createDiceScene(stage, {
+          focus: true, scale: 1.55, onUnavailable: fallback,
+          onFrame(positions) {
+            positions.forEach((point, index) => {
+              if (!point) return;
+              const die = select('.hand').children[index];
+              die.style.left = point.x + 'px';
+              die.style.top = point.y + 'px';
+              die.style.setProperty('--hit', point.hitSize + 'px');
+              die.dataset.width = point.bounds[0];
+              die.dataset.height = point.bounds[1];
+              die.dataset.phase = point.phase;
+              die.dataset.face = point.face;
+            });
+          }
+        });
+        stage.classList.add('ready');
+      } catch { fallback(); }
+    }
+    setRolling(false);
+    scene?.show(faces, held);
+  }
+  select('#show').onclick = openTray;
+  select('#close').onclick = () => tray.close();
+  function onSwipe(surface, direction, action) {
+    let start;
+    surface.addEventListener('pointerdown', event => {
+      if (event.isPrimary && menu.hidden && !event.target.closest('.actions,#options')) start = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    });
+    window.addEventListener('pointercancel', () => { start = null; });
+    window.addEventListener('pointerup', event => {
+      if (!start || event.pointerId !== start.id) return;
+      const dy = (event.clientY - start.y) * direction;
+      const dx = Math.abs(event.clientX - start.x);
+      start = null;
+      if (dy < 50 || dy < dx * 1.5) return;
+      window.addEventListener('click', e => { e.preventDefault(); e.stopImmediatePropagation(); }, { capture: true, once: true, signal: AbortSignal.timeout(250) });
+      action();
+    });
+  }
+  onSwipe(tray, 1, () => tray.close());
+  draw();
+</script>
+</html>
