@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## Frontend 0.13.2 · Category dice
+
+Approved [scorecard design](superpowers/specs/2026-12-12-category-labels.html). Use smaller charcoal labels and white example dice with black pips, a shaded lower face and a cast shadow. Implementation began at 20:17 Asia/Shanghai; next checkpoint by 20:47. Verify category styling, five-dice fit and offline play before publishing.
+
 ## Frontend 0.13.1 · Active player column and score colors
 
 Approved in the [interactive scorecard review](superpowers/specs/2026-12-12-category-labels.html). The current player has a white column and a Rolling label in Offline Solo. The newest positive entry uses medium green (#347952) and earlier positives use pale green (#ACF3AE). Category names are larger, and summary labels stay on one line at the three reviewed portrait sizes.

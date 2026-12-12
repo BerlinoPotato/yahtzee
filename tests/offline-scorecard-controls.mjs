@@ -45,6 +45,17 @@ try {
     assert.match(await activeHeading.innerText(),/Bee[\s\S]*Rolling/);
     assert.equal(await table.locator('col.rolling-column').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)');
     assert.equal(await table.locator('col').nth(2).evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(240, 239, 236)');
+    const categoryButton = table.locator('.category-help').first();
+    assert.equal(await categoryButton.locator('.category').evaluate(el=>getComputedStyle(el).color),'rgb(48, 48, 48)');
+    const face = await categoryButton.locator('.die').first().evaluate(el=>{
+      const style=getComputedStyle(el);
+      return [style.width,style.height,style.backgroundColor,style.boxShadow];
+    });
+    assert.deepEqual(face.slice(0,3),['19px','19px','rgb(255, 255, 255)']);
+    assert.match(face[3],/1px 5px 4px/);
+    assert.equal(await categoryButton.locator('.pip').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(0, 0, 0)');
+    assert.ok(await table.locator('.category-help').evaluateAll(buttons=>buttons.every(button=>
+      [...button.querySelectorAll('.die')].every(die=>die.getBoundingClientRect().right<=button.getBoundingClientRect().right+1))));
     const wrapped = await table.locator('.category,.sum th,thead th:first-child').evaluateAll(labels=>labels.filter(el=>{
       const range=document.createRange();
       range.selectNodeContents(el);
