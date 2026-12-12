@@ -18,3 +18,25 @@ test('the installable app launches directly into device-only Solo', async () => 
     assert.ok(assets.includes(file.replace(/^\.\//, '')), file);
   }
 });
+
+test('offline installation and bookmarks advertise the supplied artwork and exact app name', async()=>{
+  const load = name=>readFile(new URL('../'+name,import.meta.url),'utf8');
+  const manifest=JSON.parse(await load('offline.webmanifest'));
+  assert.equal(manifest.name,'Yahtzee (offline)');
+  assert.equal(manifest.short_name,manifest.name);
+  assert.equal(manifest.id,manifest.start_url);
+  const html=await load('offline.html'), main=await load('index.html'), worker=await load('offline-sw.js');
+  assert.ok(html.includes('<meta name="apple-mobile-web-app-title" content="Yahtzee (offline)">'));
+  assert.ok(html.includes('<title>Yahtzee (offline)</title>'));
+  for(const page of [html,main]){
+    assert.ok(page.includes('rel="apple-touch-icon" sizes="180x180" href="./yahtzee-touch-180.png"'));
+    assert.ok(page.includes('rel="icon" type="image/png" sizes="32x32" href="./yahtzee-favicon-32.png"'));
+  }
+  assert.ok(manifest.icons.some(icon=>icon.purpose==='maskable'));
+  for(const {src,sizes} of [...manifest.icons,{src:'./yahtzee-touch-180.png',sizes:'180x180'},{src:'./yahtzee-favicon-32.png',sizes:'32x32'}]){
+    const name=src.slice(2);
+    assert.ok(assets.includes(name) && worker.includes("'"+name+"'"),name);
+    const png=await readFile(new URL('../'+name,import.meta.url));
+    assert.equal(png.readUInt32BE(16)+'x'+png.readUInt32BE(20),sizes);
+  }
+});

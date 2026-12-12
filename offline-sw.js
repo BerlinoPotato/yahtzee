@@ -1,11 +1,12 @@
 // This worker controls only offline.html. Never cache a game API or account response.
 const cachePrefix = 'yahtzee-solo:' + self.registration.scope + ':';
-const releaseCache = cachePrefix + 'development-0.13.2';
+const releaseCache = cachePrefix + 'development-0.13.3';
 // Replaced during publication; recovery must use bytes from this release.
 const integrityByFile = {};
 const files = [
   'offline.html', 'offline-ui.js', 'offline-ui.css', 'offline-game.js', 'offline-install.js',
   'offline.webmanifest', 'offline-icon-192.png', 'offline-icon-512.png',
+  'yahtzee-app-192.png', 'yahtzee-app-512.png', 'yahtzee-maskable-512.png', 'yahtzee-touch-180.png', 'yahtzee-favicon-32.png',
   'style.css', 'online.css', 'dice-table.css', 'dice-focus.css', 'podium.css',
   'dice-focus.js', 'dice-table.js', 'dice-scene.js', 'dice-model.js', 'dice-audio.js', 'dice-bounce.mp3', 'yahtzee-shout.wav',
   'client-state.js', 'profile.js', 'views.js', 'firebase-model.js', 'podium.js', 'lobby.js',

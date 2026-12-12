@@ -2,6 +2,7 @@
 export const assets = [
   'offline.html', 'offline-ui.js', 'offline-ui.css', 'offline-game.js', 'offline-install.js',
   'offline-sw.js', 'offline.webmanifest', 'offline-icon-192.png', 'offline-icon-512.png',
+  'yahtzee-app-192.png', 'yahtzee-app-512.png', 'yahtzee-maskable-512.png', 'yahtzee-touch-180.png', 'yahtzee-favicon-32.png',
   'dice-focus.js', 'dice-focus.css', 'js/score-compare.js',
   'lobby.js',
   'podium.js', 'podium.css', 'mobile-layouts.html', 'index.html', 'style.css', 'app.js', 'views.js', 'result-export.js', 'client-state.js', 'profile.js', 'js/html.js',

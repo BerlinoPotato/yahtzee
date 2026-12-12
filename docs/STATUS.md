@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## Frontend 0.13.3 · Offline install identity
+
+The public 0.13.2 release contained the approved scorecard and still advertised Yahtzee Solo with the previous artwork. This update uses the supplied yahtzee.png in the [home-screen review](superpowers/specs/2026-12-12-offline-app-icon.html). It supplies separate Apple touch, bookmark, standard and maskable assets, sets the offline app name to Yahtzee (offline), and preserves the existing app ID and offline entry. Work began at 20:37 Asia/Shanghai, next checkpoint by 21:07. Verify the production upgrade with an isolated existing save and compare the cached icons against the release bytes.
+
 ## Frontend 0.13.2 · Category dice
 
 Approved [scorecard design](superpowers/specs/2026-12-12-category-labels.html). Use smaller charcoal labels and white example dice with black pips, a shaded lower face and a cast shadow. The first Pages run failed at npm ci with E404 for retry-0.13.2.tgz. Restored the existing retry dependency and verified a clean install. Published commit a6cb047 in [Pages run 48973744260](https://github.com/BerlinoPotato/yahtzee/actions/runs/48973744260). All 12 focused renderer/install tests passed. Local and public offline browser checks verified 19 px white faces, black pips, cast shadows, single-line labels and five-dice fit at 430x932, 440x956 and 744x1133. Physical devices were not tested.
