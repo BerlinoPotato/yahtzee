@@ -1,14 +1,19 @@
 import './js/score-compare.js';
 import {createOfflineGame, loadOfflineGame, applyOfflineAction, offlineScoreOptions} from './offline-game.js';
 import {mountDiceTable} from './dice-table.js';
-import {choiceCells, soloScorecard, soloRoundHistory} from './views.js';
+import {choiceCells, soloScorecard, soloRoundHistory, installOfflineCategoryHelp} from './views.js';
 import {gameTotals, scoresForRound} from './js/dice-scoring.mjs';
+import {diceSets} from './js/dice-sets.mjs';
 import {escape} from './js/html.js';
 
 const el = id => document.getElementById(id);
 const setup = el('offline-setup'), match = el('offline-match'), card = el('offline-card');
 const roundPanel = el('offline-round'), tableHost = el('offline-table');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
+const settings = el('offline-settings'), robotForm = el('robot-form');
+const roster = robotForm.elements.robot, diceSet = robotForm.elements.diceSet;
+for (const [id, theme] of Object.entries(diceSets)) diceSet.add(new Option(theme.name, id));
+installOfflineCategoryHelp(card);
 let game, table, selected, viewRound, replacing = false, busy = false;
 let rollAt = 0, settlesAt = 0, timer, botPaused = false;
 
@@ -48,11 +53,79 @@ function drawCard(available) {
   if (picker) picker.value = viewRound === game.round ? 'main' : 'round-' + viewRound;
   const human = game.players[0];
   const choose = available && viewRound === game.round && game.turn?.rolls ?
-    choiceCells(game, scoresForRound(game,human.scores), offlineScoreOptions(game), selected,{online:true,disabled:busy,oneTap:false}) : null;
+    choiceCells(game, scoresForRound(game,human.scores), offlineScoreOptions(game), selected,{online:true,disabled:busy,oneTap:false,offline:true}) : null;
   const scroll = card.querySelector('.score-scroll')?.scrollLeft || 0;
-  card.innerHTML = soloScorecard({...game,max_rounds:game.rounds},human,viewRound,choose);
+  card.innerHTML = soloScorecard({...game,max_rounds:game.rounds},human,viewRound,choose,false,{offline:true});
   card.querySelector('.score-scroll').scrollLeft = scroll;
 }
+
+function sizeCard() {
+  const scoreTable = card.querySelector('table');
+  if (scoreTable && !match.hidden) {
+    card.style.setProperty('--offline-card-top', (scoreTable.getBoundingClientRect().top + window.scrollY) + 'px');
+  }
+}
+window.addEventListener('resize', sizeCard);
+const cardLayout = new ResizeObserver(sizeCard);
+for (const id of ['offline-readiness','offline-error','offline-rail','offline-history']) {
+  cardLayout.observe(el(id));
+}
+let profileSnapshot;
+function loadRobot() {
+  profileSnapshot = {id:game.id,version:game.version};
+  const player = game.players.find(p => p.robot && p.id === roster.value);
+  if (!player) return;
+  robotForm.elements.robotName.value = player.name;
+  diceSet.value = player.diceSet || 'ivory';
+  el('robot-status').textContent = '';
+}
+function updateSide() {
+  const side = table?.settingsControls.querySelector('[name="roll-side"]')?.value;
+  settings.querySelectorAll('[data-side]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.side === side));
+  });
+}
+function openSettings(robotId) {
+  if (settings.open || !game) return;
+  clearTimeout(timer);
+  roster.replaceChildren(...game.players.filter(p=>p.robot).map(p=>new Option(p.name,p.id)));
+  if (typeof robotId === 'string') roster.value = robotId;
+  loadRobot();
+  if (table) el('offline-preferences').replaceChildren(table.settingsControls);
+  updateSide();
+  settings.showModal();
+}
+roster.onchange = loadRobot;
+el('close-settings').onclick = ()=>settings.close();
+settings.addEventListener('close', draw);
+settings.addEventListener('click', event => {
+  const side = event.target.closest('[data-side]')?.dataset.side;
+  if (!side || !table) return;
+  const input = table.settingsControls.querySelector('[name="roll-side"]');
+  input.value = side;
+  input.dispatchEvent(new Event('change'));
+  updateSide();
+});
+el('offline-compare').onchange = event => {
+  el('app').toggleAttribute('data-comparing',event.target.checked);
+};
+robotForm.onsubmit = async event => {
+  event.preventDefault();
+  if (busy) return;
+  const action = {type:'robot-profile',id:roster.value,name:robotForm.elements.robotName.value,diceSet:diceSet.value};
+  const saved = await save(()=>applyOfflineAction(profileSnapshot,action));
+  if (saved) {
+    roster.selectedOptions[0].textContent = game.players.find(p=>p.id===action.id).name;
+    loadRobot();
+    el('robot-status').textContent = 'Saved';
+  } else {
+    const previousId = roster.value;
+    roster.replaceChildren(...game.players.filter(p=>p.robot).map(p=>new Option(p.name,p.id)));
+    if ([...roster.options].some(option=>option.value===previousId)) roster.value=previousId;
+    loadRobot();
+    el('robot-status').textContent = el('offline-error').textContent;
+  }
+};
 
 function drawRound() {
   const finished = game.status === 'finished';
@@ -91,23 +164,23 @@ function draw() {
   tableHost.hidden = !turn;
   roundPanel.hidden = Boolean(turn);
   if (turn) {
-    if (!table) table = mountDiceTable(tableHost,{allowOneTap:false,
+    if (!table) table = mountDiceTable(tableHost,{allowOneTap:false,onSettings:openSettings,
       onThrow:()=>act({type:'roll'}), onSelect:index=>act({type:'hold',index})
     });
-    table.render({version:game.version,active,turnId:turnId(game), rollId:turn.rolls ? turnId(game)+'/'+turn.rolls : '',
+    table.render({version:game.version,active,activeName:player.name,turnId:turnId(game), rollId:turn.rolls ? turnId(game)+'/'+turn.rolls : '',
       dice:turn.dice,held:turn.held,rollsRemaining:3-turn.rolls,canRoll:available && turn.rolls<3 && !turn.held.every(Boolean),
       canHold:available && turn.rolls>0 && turn.rolls<3,rollAt,settlesAt,rollMs:settlesAt-rollAt,
       waitingPlayer:turn.rolls ? null : {...player,own:active},diceSet:player.diceSet,secondsLeft:null});
     if (remaining) timer = setTimeout(draw,remaining+10);
-    else if (player.robot && !busy && !botPaused && !document.hidden) {
+    else if (player.robot && !busy && !botPaused && !document.hidden && !settings.open) {
       timer = setTimeout(()=>act({type:'robot'}),motion.matches ? 45 : 320);
     }
   } else {
-    table?.destroy();
-    table = null;
+    // The last robot's scored cue can still be playing during the round result.
     drawRound();
   }
   drawCard(active && !remaining);
+  sizeCard();
 }
 
 async function refresh() {
@@ -130,7 +203,7 @@ async function refresh() {
   draw();
 }
 
-async function save(operation, robot = false) {
+async function save(operation, robot = false, onAccepted) {
   if (busy) return;
   busy = true;
   clearTimeout(timer);
@@ -138,7 +211,9 @@ async function save(operation, robot = false) {
   try {
     const next = await operation();
     setGame(next,true);
+    onAccepted?.(next);
     report();
+    return true;
   } catch (error) {
     report(error.message);
     try {
@@ -158,7 +233,16 @@ async function save(operation, robot = false) {
 
 function act(action) {
   if (busy || Date.now()<settlesAt) return;
-  return save(()=>applyOfflineAction(game,action),action.type === 'robot');
+  const before = game;
+  const slot = before.turn?.slot;
+  return save(()=>applyOfflineAction(before,action),action.type === 'robot',next=>{
+    if (slot == null) return;
+    const priorCount = before.players[slot].scores.length;
+    const entry = next.players[slot].scores[priorCount];
+    if (entry && ((entry.category===11 && entry.value===50) || entry.extra===1)) {
+      table?.announceYahtzee();
+    }
+  });
 }
 
 setup.querySelector('form').addEventListener('submit', event=>{
@@ -183,6 +267,11 @@ el('offline-history').addEventListener('change',event=>{
   draw();
 });
 card.addEventListener('click',event=>{
+  const heading = event.target.closest('th[scope="col"]');
+  if (heading && heading.cellIndex >= 2 && game?.turn) {
+    openSettings(game.players[heading.cellIndex-1].id);
+    return;
+  }
   const button = event.target.closest('button');
   if (!button || busy) return;
   if (button.dataset.online === 'select') {

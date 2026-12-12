@@ -1,3 +1,4 @@
+import {choiceCells, soloScorecard} from '../views.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {getOneTapScoring, setOneTapScoring} from '../client-state.js';
@@ -98,4 +99,27 @@ test('Solo always previews scores while multiplayer honors saved one-tap scoring
     assert.ok(render({solo:false}).includes('aria-label="Lock Ones'));
     assert.equal(getOneTapScoring(),true);
   } finally { setOneTapScoring(previous); }
+});
+
+test('offline options use category targets, numeric zero and ordinary confirmation', () => {
+  const game = {ruleset:'column13'};
+  for (const [category,target] of [3,6,9,12,15,18,20,20,25,30,40,50,20].entries()) {
+    for (const value of [0,target-1,target]) {
+      const cell = choiceCells(game,[],[{category,value}],null,{online:true,offline:true,oneTap:false})(category);
+      assert.ok(cell.includes('data-rank="'+(value >= target ? 'met' : 'below')+'"'), 'target for category '+category);
+      assert.ok(cell.includes('>'+value+'</button>'));
+      assert.doesNotMatch(cell,/highest immediate|Cross out/);
+    }
+  }
+  assert.match(choiceCells(game,[],[{category:4,value:0}],4,{online:true,offline:true})(4),/data-online="confirm".*0 points/);
+});
+
+test('offline cards have focusable category help and numeric confirmed zeros even from older saves', () => {
+  const player = {id:'0',name:'Sam',scores:[{round:1,category:2,value:0,crossed:true},{round:1,category:3,value:0}]};
+  const card = soloScorecard({players:[player],round:1,ruleset:'column13'},player,1,null,false,{offline:true});
+  assert.equal((card.match(/data-category-help=/g) || []).length,13);
+  assert.equal((card.match(/class="offline-compare-target"/g) || []).length,6);
+  assert.equal((card.match(/class="locked crossed"/g) || []).length,2);
+  assert.equal((card.match(/class="locked-mark">0</g) || []).length,2);
+  assert.doesNotMatch(card,/choice-key|data-compare|aria-label="Crossed"/);
 });

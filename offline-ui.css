@@ -17,3 +17,119 @@
 /* Offline turns have no clock or post-confirmation replay. */
 .offline-app .dice-settings label:has([name="dice-timer-sound"]),
 .offline-app .dice-settings label:has([name="score-recap"]) {display:none}
+
+#offline-settings{width:min(25rem,94vw);max-height:88dvh;overflow:auto;padding:1rem;border:1px solid #bec9c1;border-radius:.8rem;background:#fafbf9;color:#26382e}
+#offline-settings::backdrop{background:rgb(20 31 25 / 38%)}
+#offline-settings header,#offline-settings .online-hud{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
+#offline-settings h2,#offline-settings h3,#offline-settings p{margin:.25rem 0}
+#offline-settings .online-hud{background:transparent;color:inherit;padding:.5rem 0}
+#offline-settings .controls{margin:.6rem 0}
+#offline-settings [aria-pressed="true"]{background:#e0e9e3;color:#213d2e}
+#offline-settings .dice-audio{justify-content:flex-start;margin:.75rem 0}
+#offline-settings label:has([name="roll-side"]),#offline-settings label:has([name="score-recap"]),#offline-settings label:has([name="dice-timer-sound"]){display:none}
+#offline-settings label:has(#offline-compare){display:flex;align-items:center;gap:.45rem}
+#offline-settings [type="checkbox"]{width:auto}
+#robot-form{display:grid;gap:.45rem;margin:.75rem 0}
+
+.offline-app:has(#offline-match:not([hidden]) #offline-rail[data-player-rail]) :is(.offline-mast, #offline-readiness[data-ready="true"]),
+#offline-rail[data-player-rail] .online-hud,
+#offline-rail .dice-settings > summary { display:none }
+
+/* Keep the dice rail's own sizing. The table takes the space below it. */
+#app.offline-app:has(#offline-rail[data-player-rail]) {
+  padding-bottom:env(safe-area-inset-bottom) !important;
+}
+#offline-card .card-panel {
+  margin:0;
+  padding:0;
+  border:0;
+}
+#offline-card .score-scroll { margin:0; max-height:none }
+#offline-card .solo-score-table {
+  table-layout:fixed;
+  width:100%;
+  font-size:clamp(15px,3vw,17px);
+  line-height:1.12;
+}
+#offline-match:has([data-player-rail]) .solo-score-table {
+  height:calc(100dvh - var(--offline-card-top, 150px) - 4px - env(safe-area-inset-bottom));
+}
+#offline-card .score-table :is(th,td) { min-width:0; padding:1px; }
+#offline-card .score-table tr > th:first-child {
+  width:30%;
+  padding-inline:4px;
+  box-shadow:none;
+}
+#offline-card thead th {
+  font-size:clamp(13px,3vw,19px);
+  font-weight:600;
+  overflow-wrap:anywhere;
+}
+#offline-card .solo-score-table thead tr { height:40px }
+#offline-card .solo-score-table tbody tr:has(.category) { height:34px }
+#offline-card .solo-score-table .category {
+  font-size:clamp(13px,3.2vw,18px);
+  line-height:1.1;
+  margin:0;
+}
+#offline-card .category-help {
+  display:block;
+  width:100%;
+  text-align:start;
+  min-height:32px;
+  padding:0;
+  border:0;
+  background:transparent;
+  color:inherit;
+  font-family:inherit;
+  font-weight:500;
+}
+#offline-card .category-help .dice { display:flex; gap:2px; margin:1px 0 0 }
+#offline-card .category-help .die { width:16px; height:16px; border-radius:4px; padding:1px }
+#offline-card .category-tooltip {
+  position:fixed;
+  z-index:10;
+  max-width:min(250px,90vw);
+  padding:6px 10px;
+  border:1px solid #cdd2cc;
+  border-radius:5px;
+  background:#fafbf9;
+  color:#333a36;
+  font:400 14px/1.4 system-ui;
+  pointer-events:none;
+}
+#offline-card .score-table th:has(.category-tooltip:not([hidden])) { z-index:4 }
+#offline-card :is(.score-square,.locked-mark,.inline-confirm) {
+  width:min(100%,48px);
+  height:36px;
+  min-height:36px;
+  padding:1px;
+  line-height:1;
+  font-family:inherit;
+  font-weight:400;
+  font-size:clamp(15px,3vw,17px);
+  box-shadow:none;
+  border:0;
+}
+#offline-card .locked-mark { width:36px }
+#offline-card .inline-confirm { width:100%; min-width:44px; min-height:44px; font-size:clamp(10px,2.5vw,13px) }
+#offline-card .score-square { background:#e4f2ff; color:#153c66 }
+#offline-card [data-rank="below"] .score-square { background:#fbe7e8; color:#822536 }
+#offline-card .crossed .locked-mark { background:#ecea9b; color:#514814 }
+#offline-card .crossed[data-latest-score] .locked-mark { background:#d8b64e; color:#493400 }
+#offline-card .sum { height:20px }
+#offline-card .sum :is(th,td) { font:inherit; font-size:clamp(15px,3vw,17px); font-weight:700 }
+[data-comparing] #offline-card .locked-result:has(.score-delta) { align-items:center; }
+[data-comparing] #offline-card .locked-result:has(.score-delta) .locked-mark { width:24px; height:24px; min-height:24px }
+[data-comparing] #offline-card .score-delta { position:static; transform:none; font-size:11px; }
+
+#offline-settings .online-hud p{color:#526158}
+
+#offline-card .offline-compare-target { display:none }
+[data-comparing] #offline-card .category-help:has(.offline-compare-target) .dice { display:inline-flex }
+[data-comparing] #offline-card .offline-compare-target {
+  display:inline;
+  margin-inline-start:4px;
+  color:var(--muted);
+  font-size:11px;
+}

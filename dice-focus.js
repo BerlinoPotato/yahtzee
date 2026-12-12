@@ -3,7 +3,7 @@ import {diceSetFor} from './js/dice-sets.mjs';
 
 const idleFaces = [2,5,3,6,4];
 
-export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
+export function mountDiceFocus(opener, {onThrow, onSelect, onSettings} = {}) {
   const doc = opener.ownerDocument, win = doc.defaultView;
   const events = new AbortController();
   const listen = (el, type, handler, capture = false) =>
@@ -20,6 +20,13 @@ export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
   const stage = tray.querySelector('.dice-focus-stage'), grip = tray.querySelector('.dice-focus-grip');
   const caption = tray.querySelector('.dice-focus-caption'), menu = tray.querySelector('.dice-focus-options');
   const remaining = grip.querySelector('small');
+  const playerLabel = doc.createElement('small');
+  if (onSettings) {
+    grip.prepend(playerLabel);
+    grip.title = 'Tap to roll. Drag to move. Hold for Settings.';
+    grip.setAttribute('aria-haspopup', 'dialog');
+    opener.classList.add('offline-dice-opener');
+  }
   opener.setAttribute('aria-haspopup','dialog');
   opener.hidden = true;
   let state, scene, requestedScene = false, sceneGeneration = 0, lastPose, lastRoll, placement;
@@ -64,7 +71,9 @@ export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
   }
   function openMenu() {
     win.clearTimeout(holdTimer);
+    if (onSettings && suppressTap) return;
     suppressTap = true;
+    if (onSettings) { onSettings(); return; }
     menu.hidden = false;
     grip.setAttribute('aria-expanded','true');
     menu.style.left = Math.max(8,Math.min(grip.offsetLeft,tray.clientWidth-menu.offsetWidth-8))+'px';
@@ -96,7 +105,7 @@ export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
   });
   listen(grip,'keydown',event=>{
     if (event.key === 'ContextMenu' || event.shiftKey && event.key === 'F10') {
-      event.preventDefault(); openMenu(); return;
+      event.preventDefault(); suppressTap = false; openMenu(); return;
     }
     const move = {ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,-12],ArrowDown:[0,12]}[event.key];
     if (move) { event.preventDefault(); place(grip.offsetLeft+move[0],grip.offsetTop+move[1]); save(); }
@@ -200,7 +209,8 @@ export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
         Array.from(face.children).forEach((pip,n)=>pip.classList.toggle('is-pip',FACE_PIPS[value]?.includes(n)));
       }
     }
-    grip.setAttribute('aria-disabled',String(!state.canRoll || moving));
+    playerLabel.textContent = state.activeName || '';
+    if (!onSettings) grip.setAttribute('aria-disabled',String(!state.canRoll || moving));
     grip.setAttribute('aria-label','Roll dice, '+state.rollsRemaining+' left');
     remaining.textContent = state.rollsRemaining+' left';
     caption.textContent = moving ? 'Rolling dice…' : !faces.length ? 'Roll to begin your turn' :
@@ -231,7 +241,7 @@ export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
     for (const die of dice) { die.style.removeProperty('left'); die.style.removeProperty('top'); delete die.dataset.face; }
   }
   function open() {
-    if (!state?.active || !mobile.matches || tray.open) return;
+    if (!state?.active || (!mobile.matches && !onSettings) || tray.open) return;
     if (!tray.isConnected) doc.body.append(tray);
     tray.showModal(); restore(); paint(); grip.focus({preventScroll:true});
     if (requestedScene) return;
@@ -255,20 +265,53 @@ export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
   // Some touch browsers omit click on the first tap after a modal swipe.
   // Open on a completed finger tap as well. open() is idempotent for the
   // following compatibility click, and keyboard activation still uses click.
-  let openerTouch;
+  const positionKey = 'yahtzee.offline.showDicePosition';
+  let openerPosition, openerPress, openerDragged;
+  if (onSettings) {
+    try {
+      const saved = JSON.parse(win.localStorage.getItem(positionKey));
+      if (Array.isArray(saved) && saved.length === 2 && saved.every(Number.isFinite)) openerPosition = saved;
+    } catch { /* Optional storage. */ }
+  }
+  function placeOpener(x,y) {
+    const left = Math.max(0,Math.min(x,doc.documentElement.clientWidth-opener.offsetWidth));
+    const top = Math.max(0,Math.min(y,win.innerHeight-opener.offsetHeight));
+    Object.assign(opener.style,{left:left+'px',top:top+'px',right:'auto',bottom:'auto'});
+    return [left,top];
+  }
+  function restoreOpener() {
+    if (openerPosition && !opener.hidden) placeOpener(...openerPosition);
+  }
   listen(opener,'pointerdown',event=>{
-    if (event.isPrimary && event.pointerType === 'touch')
-      openerTouch = {id:event.pointerId,x:event.clientX,y:event.clientY};
+    if (!event.isPrimary || event.button !== 0) return;
+    openerDragged = false;
+    const rect = opener.getBoundingClientRect();
+    openerPress = {id:event.pointerId,x:event.clientX,y:event.clientY,left:rect.left,top:rect.top};
+    if (onSettings) opener.setPointerCapture(event.pointerId);
   });
-  listen(opener,'pointercancel',()=>{ openerTouch = null; });
+  listen(opener,'pointermove',event=>{
+    if (!onSettings || openerPress?.id !== event.pointerId) return;
+    const dx = event.clientX-openerPress.x, dy = event.clientY-openerPress.y;
+    if (!openerDragged && Math.hypot(dx,dy)<8) return;
+    openerDragged = true;
+    placeOpener(openerPress.left+dx,openerPress.top+dy);
+  });
+  listen(opener,'pointercancel',()=>{
+    if (onSettings && openerDragged && openerPress) placeOpener(openerPress.left,openerPress.top);
+    openerPress = null;
+  });
   listen(opener,'pointerup',event=>{
-    const start = openerTouch;
-    openerTouch = null;
-    if (start?.id === event.pointerId && Math.hypot(event.clientX-start.x,event.clientY-start.y)<8) open();
+    const start = openerPress;
+    openerPress = null;
+    if (start?.id !== event.pointerId) return;
+    if (openerDragged) {
+      openerPosition = [opener.offsetLeft,opener.offsetTop];
+      try { win.localStorage.setItem(positionKey,JSON.stringify(openerPosition)); } catch {}
+    } else if (event.pointerType === 'touch' && Math.hypot(event.clientX-start.x,event.clientY-start.y)<8) open();
   });
-  listen(opener,'click',open);
+  listen(opener,'click',event=>{ if (!openerDragged || !event.detail) open(); });
   listen(doc,'visibilitychange',()=>{if (doc.hidden) close();});
-  listen(win,'resize',()=>{if (!mobile.matches) close(); else if (tray.open) { closeMenu(); restore(); }});
+  listen(win,'resize',()=>{restoreOpener(); if (!mobile.matches && !onSettings) close(); else if (tray.open) { closeMenu(); restore(); }});
   listen(motion,'change',()=>{ lastPose = lastRoll = null; paint(); });
   return {
     render(next) {
@@ -280,6 +323,7 @@ export function mountDiceFocus(opener, {onThrow, onSelect} = {}) {
       }
       state = next;
       opener.hidden = !next.active;
+      if (!openerPress) restoreOpener();
       paint();
     },
     destroy() { close(); events.abort(); scene?.destroy(); tray.remove(); opener.hidden = true; }

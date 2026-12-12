@@ -28,7 +28,7 @@
         <div class="form-grid">
           <label>Your name<input name="playerName" maxlength="60" value="You" required></label>
           <label>Robot opponents<select name="robotCount"><option value="1">1 robot</option><option value="2">2 robots</option><option value="3">3 robots</option></select></label>
-          <label>Rounds<input name="rounds" type="number" inputmode="numeric" min="1" max="50" step="1" value="1" required></label>
+          <label>Rounds<input name="rounds" type="number" inputmode="numeric" min="1" max="100" step="1" value="100" required></label>
         </div>
         <p class="note">Each round gives everyone a fresh 13-category scorecard. You can add rounds after the last one.</p>
         <button type="submit" class="primary">Start match</button>
@@ -37,16 +37,34 @@
     </section>
     <section id="offline-match" hidden>
       <section id="offline-rail" class="online-turn">
-        <div class="online-hud">
-          <div><p id="offline-progress"></p><h2 id="offline-title" aria-live="polite"></h2></div>
-          <div class="offline-total"><strong id="offline-score">0</strong><small>Your score</small></div>
-        </div>
         <div id="offline-table"></div>
       </section>
       <section id="offline-round" class="panel" hidden></section>
       <div id="offline-history"></div>
       <div id="offline-card"></div>
     </section>
+    <dialog id="offline-settings" aria-labelledby="offline-settings-heading">
+      <header><h2 id="offline-settings-heading">Settings</h2><button type="button" id="close-settings">Close</button></header>
+        <div class="online-hud">
+          <div><p id="offline-progress"></p><h2 id="offline-title" aria-live="polite"></h2></div>
+          <div class="offline-total"><strong id="offline-score">0</strong><small>Your score</small></div>
+        </div>
+
+      <div class="controls" role="group" aria-label="Roll button position"><span>Roll button position</span>
+        <button type="button" data-side="left">Left</button><button type="button" data-side="right">Right</button>
+      </div>
+      <div id="offline-preferences"></div>
+      <label><input type="checkbox" id="offline-compare"> Compare upper scores</label>
+      <form id="robot-form">
+        <h3>Robot opponents</h3>
+        <label>Robot<select name="robot"></select></label>
+        <label>Name<input name="robotName" maxlength="60" required></label>
+        <label>Dice color<select name="diceSet"></select></label>
+        <button type="submit">Save robot</button>
+        <span role="status" id="robot-status"></span>
+      </form>
+      <a href="./">Yahtzee Live</a>
+    </dialog>
   </main>
 </body>
 </html>

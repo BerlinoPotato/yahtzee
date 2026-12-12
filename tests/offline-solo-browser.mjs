@@ -54,11 +54,12 @@ try {
   await isolated.getByRole('button',{name:'Start match'}).click();
   await isolated.reload();
   await isolated.getByRole('heading',{name:'Match finished'}).waitFor();
+  assert.ok(await isolated.getByRole('link',{name:'Yahtzee Live'}).isVisible(), 'A reopened finished match has a usable home link');
   await isolated.getByRole('button',{name:'New match'}).click();
   await isolated.getByLabel('Robot opponents').selectOption('2');
   isolated.once('dialog',prompt=>prompt.accept());
   await isolated.getByRole('button',{name:'Start match'}).click();
-  await isolated.getByRole('heading',{name:'Your turn'}).waitFor();
+  await isolated.locator('.dice-throw-right').filter({hasText:'You'}).waitFor();
   assert.equal(await isolated.locator('.solo-score-table thead small').filter({hasText:'Robot'}).count(),2);
   await isolated.close();
   const roll = page.locator('[data-dice-action="roll"]');
@@ -90,11 +91,12 @@ try {
   assert.equal(await card.locator('[data-online=confirm]').getAttribute('data-id'),preview);
   const blockedDuringSave = await card.locator('[data-online="confirm"]:enabled').evaluate(button=>{
     button.click();
-    return document.querySelector('[data-dice-action="roll"]').disabled;
+    return document.querySelector('[data-dice-action="roll"]').dataset.rollUnavailable === 'true';
   });
   assert.equal(blockedDuringSave,true,'Roll must lock as soon as score confirmation starts');
-  await page.getByText('Turn 2 of 13',{exact:false}).first().waitFor();
+  await page.waitForFunction(()=>document.querySelector('#offline-progress').textContent.includes('Turn 2 of 13'));
   for (let turn=2; turn<=13; turn++) {
+    await page.waitForFunction(()=>document.querySelector('[data-dice-action="roll"]').dataset.rollUnavailable !== 'true');
     await roll.click();
     await choice.click();
     await card.locator('[data-online="confirm"]').click();
@@ -103,9 +105,9 @@ try {
   assert.equal(await card.locator('[data-score-key]').count(),52);
   await page.getByLabel('Additional rounds').fill('50');
   await page.getByRole('button',{name:'Continue match'}).click();
-  await page.getByText('Round 2 of 51',{exact:false}).first().waitFor();
+  await page.waitForFunction(()=>document.querySelector('#offline-progress').textContent.includes('Round 2 of 51'));
   await page.reload();
-  await page.getByText('Round 2 of 51',{exact:false}).first().waitFor();
+  await page.waitForFunction(()=>document.querySelector('#offline-progress').textContent.includes('Round 2 of 51'));
   await roll.click();
   await choice.click();
   const currentSelection = await card.locator('[data-online="confirm"]').getAttribute('data-id');

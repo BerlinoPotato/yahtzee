@@ -220,10 +220,10 @@ function showAdmin(model, game, players) {
     linkActions(button, 'main') + linkActions(button, 'admin') + '</div></section>' + resultActions(button);
 }
 
-export function optionLabel(game,scores,option) {
+export function optionLabel(game,scores,option,{numericZero = false} = {}) {
   const before = totals(scores);
   const upperBonus = option.category < 6 && !before.upperBonus && before.upper + option.value >= 63;
-  const points = game.ruleset === 'column13' && option.value === 0 ? 'Cross out' :
+  const points = !numericZero && game.ruleset === 'column13' && option.value === 0 ? 'Cross out' :
     option.value + (option.value === 1 ? ' point' : ' points');
   return points + (option.extra ? ' + 100 Yahtzee bonus' : '') + (upperBonus ? ' + 35 upper bonus' : '');
 }
@@ -232,7 +232,13 @@ export function scoreChoiceHint(oneTap = getOneTapScoring()) {
   return oneTap ? 'Tap a score or cross-out to lock it immediately.' : 'Select a score or cross-out, then confirm your choice.';
 }
 
-export function choiceCells(game,scores,options,selected,{online = false, disabled = false,pending = false, oneTap = getOneTapScoring()} = {}) {
+function offlineTarget(category) {
+  if (category < 6) return 3 * (category + 1);
+  if (category < 8 || category === 12) return 20;
+  return CATEGORIES[category].max;
+}
+
+export function choiceCells(game,scores,options,selected,{online = false, offline = false, disabled = false,pending = false, oneTap = getOneTapScoring()} = {}) {
   const before = totals(scores).grand;
   const choices = new Map(options.map(option=>[option.category,{
     option, gain:totals([...scores,option]).grand - before
@@ -242,11 +248,12 @@ export function choiceCells(game,scores,options,selected,{online = false, disabl
     const choice = choices.get(category);
     if (!choice) return options.length ? '<td class="empty" title="Unavailable under the Joker rule">–</td>' : '';
     const {option,gain} = choice;
-    const rank = gain > 0 && gain === best ? 'best' : option.value > 0 ? 'positive' : 'cross';
-    const points = optionLabel(game,scores,option);
+    const rank = offline ? (option.value >= offlineTarget(category) ? 'met' : 'below') :
+      gain > 0 && gain === best ? 'best' : option.value > 0 ? 'positive' : 'cross';
+    const points = optionLabel(game,scores,option,{numericZero:offline});
     const preview = String(selected ?? '') === String(category);
     const blocked = disabled || pending && !preview ? ' disabled' : '';
-    const short = game.ruleset === 'column13' && option.value === 0 ? '×' : option.value;
+    const short = !offline && game.ruleset === 'column13' && option.value === 0 ? '×' : option.value;
     const label = (oneTap ? 'Lock ' : 'Preview ') + CATEGORIES[category].label + ', ' + points + (rank === 'best' ? ', highest immediate score' : '');
     const choose = (online ? 'data-online="select"' : 'data-action="assisted"') + ' data-id="'+category+'"';
     const confirm = online ? 'type="button" data-online="confirm" data-id="'+category+'"' : 'type="submit"';
@@ -317,9 +324,10 @@ export function preserveScoreFade(root) {
   };
 }
 
-function scoringCell(entry, category, round, game, draft, busy, currentCell, latest, playerId) {
+function scoringCell(entry, category, round, game, draft, busy, currentCell, latest, playerId, offline = false) {
   if (entry?.round === round) {
-    const circle = entry.crossed ? '<span class="locked-mark" role="img" aria-label="Crossed" title="Crossed">×</span>' :
+    const crossed = entry.crossed || offline && entry.value === 0;
+    const circle = !offline && entry.crossed ? '<span class="locked-mark" role="img" aria-label="Crossed" title="Crossed">×</span>' :
       '<span class="locked-mark">' + escape(entry.value) + '</span>';
     const standard = 3 * (category + 1);
     const delta = category < 6 ? (entry.crossed ? 0 : entry.value) - standard : 0;
@@ -332,7 +340,7 @@ function scoringCell(entry, category, round, game, draft, busy, currentCell, lat
     const recent = entry === latest ? ' data-latest-score title="Latest confirmed score"' : ' title="Confirmed score"';
     const key = escape(playerId) + '/' + round + '/' + category;
     return '<td data-score-player="' + escape(playerId) + '" data-score-key="' + key + '" class="locked' +
-      (entry.crossed ? ' crossed' : '') + '"' + recent + '>' + mark + '</td>';
+      (crossed ? ' crossed' : '') + '"' + recent + '>' + mark + '</td>';
   }
   if (!entry && round === game.round && currentCell) return currentCell(category) || emptyCell;
   if (!draft || entry || round !== game.round) return emptyCell;
@@ -345,10 +353,49 @@ function scoringCell(entry, category, round, game, draft, busy, currentCell, lat
 
 export const compareButton = '<button type="button" class="hold-compare" data-compare>Hold to compare</button>';
 
-function categoryHeading(rules,category) {
+function categoryHeading(rules,category,offline = false) {
+  if (offline) {
+    const help = rules.rule + '. Target ' + offlineTarget(category) + '.';
+    const id = 'offline-category-help-' + category;
+    return '<th scope="row"><button type="button" class="category-help" data-category-help="'+id+'" aria-describedby="'+id+'">' +
+      '<span class="category">'+rules.label+'</span>'+dice(rules.dice,true)+
+      (category < 6 ? '<span class="offline-compare-target">Target '+offlineTarget(category)+'</span>' : '')+'</button>' +
+      '<span class="category-tooltip" role="tooltip" id="'+id+'" hidden>'+help+'</span></th>';
+  }
   return '<th scope="row"><span class="category">' + rules.label + '</span>' + dice(rules.dice) +
     '<span class="rule">' + rules.rule +
     (category < 6 ? '<span class="compare-target">Target ' + 3 * (category + 1) + '</span>' : '') + '</span></th>';
+}
+
+// Attach once to the stable card host so redraws can replace all thirteen rows.
+export function installOfflineCategoryHelp(root) {
+  let active;
+  function dismiss() {
+    if (active) active.hidden = true;
+    active = null;
+  }
+  function show(event) {
+    const button = event.target.closest('.category-help');
+    if (!button) return;
+    dismiss();
+    active = root.querySelector('#'+button.dataset.categoryHelp);
+    active.hidden = false;
+    const bounds = button.getBoundingClientRect();
+    const height = active.offsetHeight;
+    active.style.left = Math.max(4, Math.min(bounds.left, window.innerWidth-active.offsetWidth-4)) + 'px';
+    active.style.top = (bounds.bottom+height+4 < window.innerHeight ? bounds.bottom+2 : Math.max(4,bounds.top-height-2)) + 'px';
+  }
+  root.addEventListener('focusin',show);
+  root.addEventListener('focusout',dismiss);
+  root.addEventListener('click',show);
+  root.addEventListener('pointerover',event => { if (event.pointerType !== 'touch') show(event); });
+  root.addEventListener('pointerout',event => {
+    const button = event.target.closest('.category-help');
+    if (button && !button.contains(event.relatedTarget) && button !== document.activeElement) dismiss();
+  });
+  document.addEventListener('pointerdown',event => { if (!event.target.closest('.category-help')) dismiss(); });
+  document.addEventListener('keydown',event => { if (event.key === 'Escape') dismiss(); });
+  window.addEventListener('scroll',dismiss,true);
 }
 
 export function soloRoundHistory(round, viewed, results = 0) {
@@ -362,7 +409,7 @@ export function soloRoundHistory(round, viewed, results = 0) {
     options.join('') + '</select></label>';
 }
 
-export function soloScorecard(game, human, round, currentCell, showRound = false) {
+export function soloScorecard(game, human, round, currentCell, showRound = false, {offline = false} = {}) {
   const players = [human, ...game.players.filter(player => player.id !== human.id)];
   const columns = players.map(player => {
     const entries = player.scores.filter(score => score.round === round);
@@ -371,15 +418,17 @@ export function soloScorecard(game, human, round, currentCell, showRound = false
   });
   const headings = columns.map(({player}) => '<th scope="col">' + diceSetIcon(player) + avatarMarkup(player) + escape(playerName(player)) +
     '<small>' + (player.id === human.id ? 'You' : 'Robot') + '</small></th>').join('');
-  const rows = CATEGORIES.map((rules,category) => '<tr>' + categoryHeading(rules,category) +
+  const rows = CATEGORIES.map((rules,category) => '<tr>' + categoryHeading(rules,category,offline) +
     columns.map(({player,entries,latest}) => scoringCell(entries.find(entry => entry.category === category),
-      category,round,game,null,false,player.id === human.id && currentCell,latest,player.id)).join('') + '</tr>');
+      category,round,game,null,false,player.id === human.id && currentCell,latest,player.id,offline)).join('') + '</tr>');
   const sum = (label,value,style = '') => '<tr class="sum ' + style + '"><th scope="row">' + label +
     '</th>' + columns.map(column => '<td>' + value(column) + '</td>').join('') + '</tr>';
   const table = '<thead><tr><th scope="col">Category / dice</th>' + headings + '</tr></thead><tbody>' +
     rows.slice(0,6).join('') + sum('Upper subtotal',c => c.total.upper) + sum('Upper bonus +35',c => c.total.upperBonus) +
     rows.slice(6).join('') + sum('Lower subtotal',c => c.total.lower) + sum('Yahtzee bonus',c => c.total.extra) +
     sum('Round total',c => c.total.grand) + sum('Running total',c => c.running,'grand-total') + '</tbody>';
+  if (offline) return '<section class="panel card-panel solo-scorecards">' +
+    scrollTable('Table scorecards, round ' + round,table,'solo-score-table') + '</section>';
   return '<section class="panel card-panel solo-scorecards"><h2>Table scorecards</h2><div class="controls">' +
     (showRound ? '<strong>Round ' + round + ' of ' + game.max_rounds + '</strong>' : '') + compareButton + '</div>' +
     (currentCell ? '<p class="choice-key">' + scoreChoiceHint(false) + ' <b>★</b> Highest score including bonuses.</p>' : '') +

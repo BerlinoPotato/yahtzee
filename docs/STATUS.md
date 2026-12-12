@@ -1,5 +1,15 @@
 # Yahtzee Live status
 
+## Frontend 0.13.0 ? Offline Solo scorecard
+
+The offline scorecard uses category targets, numeric cross-outs, quieter values and on-demand rules. New matches default to 100 rounds. Hold Roll for match details, left/right placement, preferences and editable robot profiles. Show dice can be moved. The roll sound starts at the beginning of each accepted roll and a confirmed Yahtzee or awarded bonus plays the packaged voice clip.
+
+Local Chrome verified complete four-player tables on 430?932, 440?956 and 744?1133 viewports, confirmed and bonus announcements, the last robot cue across round completion, stale-tab robot editing, profile persistence, keyboard category help, a complete three-bot round, cold offline WebGL resume and held rerolls. The Node suite passed 158/158, the demo Auth/RTDB rules suite passed 10/10, and the focused audio/control/presentation suite passed 15/15. Browser playback is instrumented. Physical iPhone and iPad speaker verification remains open.
+
+## Offline Solo scorecard design review · 2026-12-12
+
+Review opened at 19:11 Asia/Shanghai with a checkpoint due by 19:41. [Interactive offline review](superpowers/specs/2026-12-12-offline-scorecard.html) uses the running frontend with an in-memory four-player fixture. The Chrome offline check passed at 430×932, 440×956 and 744×1133. The full table fit each simulated portrait viewport. Category help, Roll side, robot editing, dragging Show dice, a confirmed 50 and decoded playback of both embedded clips passed. Revised preview uses neutral category help, regular-weight values, bold totals and the original dice styling. Offline Chrome verified that holding Roll opens Settings without consuming a roll, a quick tap consumes one, and the active name follows the turn. The owner approved implementation after the revised review. Physical devices and the reported intermittent roll audio require verification during implementation.
+
 ## Frontend 0.12.4 · Offline Solo dice row
 
 Published commit ca060cb in [Pages run 47635566162](https://github.com/BerlinoPotato/yahtzee/actions/runs/47635566162). The public build passed the 390px touch-browser checks for the sticky row, overlay visibility, cold offline play and held-die resume. Physical iPhone testing remains open.

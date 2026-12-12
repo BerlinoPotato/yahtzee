@@ -50,7 +50,33 @@ export function createDiceAudio({
   let bus;
   let noise;
   let bounce;
+  let bounceLoading;
+  let shoutLoading;
+  let playbackGeneration = 0;
   let scheduledBounce;
+
+  async function loadClip(path, owner) {
+    try {
+      const response = await fetch(new URL(path, import.meta.url));
+      if (response.ok) return await owner.decodeAudioData(await response.arrayBuffer());
+    } catch { /* Sound is optional. */ }
+  }
+
+  async function playRecording(cue) {
+    const generation = playbackGeneration;
+    if (!preferences.enabled || !preferences.volume || hidden() || !ctx) return;
+    if (!canPlay() && !await unlock()) return;
+    const recording = cue === 'roll' ? bounceLoading :
+      shoutLoading ??= loadClip('./yahtzee-shout.wav', ctx);
+    const clip = await recording;
+    if (!clip || generation !== playbackGeneration || !canPlay()) return;
+    const source = ctx.createBufferSource();
+    source.buffer = clip;
+    source.connect(bus);
+    track(source);
+    source.start();
+  }
+
   let rollDeadline = -Infinity;
   const transients = new Set();
 
@@ -74,15 +100,12 @@ export function createDiceAudio({
         for (let index = 0; index < samples.length; index++) samples[index] = Math.random() * 2 - 1;
         const owner = ctx;
         if (owner.decodeAudioData) {
-          fetch(new URL('./dice-bounce.mp3', import.meta.url))
-            .then(response => { if (response.ok) return response.arrayBuffer(); })
-            .then(bytes => bytes && owner.decodeAudioData(bytes))
-            .then(buffer => {
-              if (ctx !== owner || !buffer) return;
-              bounce = buffer;
-              scheduleBounce();
-            })
-            .catch(() => {}); // A missing clip must never interrupt the game.
+          bounceLoading = loadClip('./dice-bounce.mp3', owner);
+          bounceLoading.then(buffer => {
+            if (ctx !== owner || !buffer) return;
+            bounce = buffer;
+            scheduleBounce();
+          });
         }
       }
       if (ctx.state !== 'running') await ctx.resume();
@@ -172,6 +195,7 @@ export function createDiceAudio({
   }
 
   function stopTransients() {
+    playbackGeneration++;
     for (const source of transients) {
       try { source.stop(); } catch { /* The sound may have just ended. */ }
     }
@@ -191,5 +215,5 @@ export function createDiceAudio({
     ctx = bus = noise = bounce = null;
   }
   return { get preferences() { return { ...preferences }; }, get ready() { return ctx?.state === 'running'; },
-    unlock, play, startRoll, stopRoll, set, pause, dispose };
+    unlock, play, playRecording, startRoll, stopRoll, set, pause, dispose };
 }

@@ -7,8 +7,13 @@ const start = options => model.newOfflineGame({ ...setup, ...options });
 const act = (game, type, fields = {}, face = () => 6) =>
   model.advanceOfflineGame(game, { type, ...fields }, face);
 
-test('setup limits apply to each chosen block of rounds and the robot roster', () => {
-  for (const rounds of [0, 51, 1.5]) assert.throws(() => start({ rounds }), /round/i);
+test('new matches default to 100 and accept one through 100 whole rounds', () => {
+  assert.equal(model.newOfflineGame({playerName: 'Sam', robotCount: 1}).rounds, 100);
+  for (const rounds of [1, 51, 100]) assert.equal(start({ rounds }).rounds, rounds);
+  for (const rounds of [0, 101, 1.5]) assert.throws(() => start({ rounds }), /round/i);
+});
+
+test('setup limits apply to player names and the robot roster', () => {
   for (const robotCount of [0, 4, 1.5]) assert.throws(() => start({ robotCount }), /robot/i);
   assert.throws(() => start({ playerName: ' ' }), /name/i);
   assert.deepEqual(start({ robotCount: 3 }).players.map(p => p.name), ['Sam','Pip','Dot','Ace']);
@@ -84,4 +89,29 @@ test('57 complete rounds retain every column, joker bonuses and running totals a
   assert.equal(game.id, id);
   assert.deepEqual(game.winners, ['0','1']);
   assert.throws(() => act(game, 'extend', { rounds: 1 }));
+});
+
+test('editing a saved robot profile during its turn preserves the match and advances its version', () => {
+  const game = start({robotCount: 2});
+  act(game, 'roll');
+  act(game, 'score', {category: 11});
+  act(game, 'robot');
+  const expected = structuredClone(game);
+  expected.players[1].name = 'Robin';
+  expected.players[1].diceSet = 'navy';
+  expected.version++;
+  act(game, 'robot-profile', {id: '1', name: ' Robin ', diceSet: 'navy'});
+  assert.deepEqual(game, expected);
+  act(game, 'robot');
+  assert.equal(game.players[1].scores[0].value, 50);
+});
+
+test('invalid robot edits leave the saved game intact', () => {
+  const game = start();
+  const before = structuredClone(game);
+  for (const invalid of [{id:'0'}, {id:'5'}, {name:'  '}, {name:'a'.repeat(61)}, {diceSet:'constructor'}]) {
+    assert.throws(() => act(game, 'robot-profile', {id:'1', name:'Robin', diceSet:'jade', ...invalid}),
+      /robot|name|dice set/i);
+    assert.deepEqual(game, before);
+  }
 });

@@ -74,3 +74,15 @@ dialog.dice-focus { position:fixed; inset:0; margin:auto; width:min(100%,900px);
     to { transform:perspective(380px) translateY(-9%) rotateX(-12deg) rotateY(25deg) rotateZ(5deg); }
   }
 }
+
+#app button.offline-dice-opener:not([hidden]) {
+  display:block; position:fixed; z-index:7; right:max(8px,env(safe-area-inset-right));
+  bottom:max(12px,env(safe-area-inset-bottom)); min-width:0; min-height:44px; padding:10px 15px;
+  font-size:1rem; font-weight:600; border-radius:24px; background:#f7f8f6; color:#343d37;
+  border:1px solid #cad0c9; box-shadow:none; touch-action:none; user-select:none;
+}
+[data-player-rail] .dice-throw-right .roll-player {
+  display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  font-size:.76rem; font-weight:500;
+}
+[data-player-rail] .dice-throw-right[data-roll-unavailable="true"] { background:#dcc590; color:#51442c; }

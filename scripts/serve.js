@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import {assets as files} from './assets.js';
 const assets = new Map([...files, 'config.js'].map(file => [
   file, file.endsWith('.png') ? 'image/png' : file.endsWith('.webmanifest') ? 'application/manifest+json' :
-    file.endsWith('.mp3') ? 'audio/mpeg' : file.endsWith('.html') ? 'text/html' : file.endsWith('.css') ? 'text/css' : 'text/javascript'
+    file.endsWith('.wav') ? 'audio/wav' : file.endsWith('.mp3') ? 'audio/mpeg' : file.endsWith('.html') ? 'text/html' : file.endsWith('.css') ? 'text/css' : 'text/javascript'
 ]));
 createServer(async (request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname.replace(/^\/(yahtzee\/)?/, '') || 'index.html';

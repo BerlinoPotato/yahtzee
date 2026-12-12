@@ -1,0 +1,136 @@
+﻿import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+
+const site = process.env.OFFLINE_SITE || 'http://127.0.0.1:4173/yahtzee/offline.html';
+const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || undefined});
+try {
+  for (const [width,height] of [[430,932],[440,956],[744,1133]]) {
+    const context = await browser.newContext({viewport:{width,height},hasTouch:true,reducedMotion:'reduce'});
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror',error=>errors.push(error.message));
+    // Deterministic dice only in this isolated browser context.
+    await context.addInitScript(()=>{
+      const random = Crypto.prototype.getRandomValues;
+      Crypto.prototype.getRandomValues = function(bytes) {
+        if (bytes instanceof Uint8Array && bytes.length===1) { bytes[0]=3; return bytes; }
+        return random.call(this,bytes);
+      };
+      window.spokenScores = 0;
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function(...args) {
+        if (this.buffer && Math.abs(this.buffer.duration - window.shoutDuration) < .001) window.spokenScores++;
+        return start.apply(this,args);
+      };
+    });
+    await page.goto(site);
+    await page.getByText('Ready for offline play',{exact:true}).waitFor();
+    await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
+    await context.setOffline(true);
+    await page.evaluate(async()=>{
+      const audio = new AudioContext();
+      const bytes = await (await fetch('./yahtzee-shout.wav')).arrayBuffer();
+      window.shoutDuration = (await audio.decodeAudioData(bytes)).duration;
+      await audio.close();
+    });
+    assert.equal(await page.getByLabel('Rounds',{exact:true}).inputValue(),'100');
+    await page.getByLabel('Your name').fill('Bee');
+    await page.getByLabel('Robot opponents').selectOption('3');
+    await page.getByRole('button',{name:'Start match'}).click();
+    const roll = page.locator('.dice-throw-right');
+    await roll.filter({hasText:'Bee'}).waitFor();
+    const table = page.locator('.solo-score-table');
+    assert.equal(await table.locator('thead th').count(),5);
+    const bounds = await table.boundingBox();
+    assert.ok(bounds.y + bounds.height <= height + 1, JSON.stringify({width,height,bounds}));
+    assert.ok(bounds.x + bounds.width <= width + 1);
+    async function settings() {
+      const position = await roll.boundingBox();
+      await page.mouse.move(position.x+position.width/2,position.y+position.height/2);
+      await page.mouse.down();
+      await page.locator('#offline-settings[open]').waitFor();
+      await page.mouse.up();
+    }
+    await settings();
+    const s = page.locator('#offline-settings');
+    assert.match(await s.locator('#offline-progress').innerText(),/Round 1 of 100/);
+    await s.getByRole('button',{name:'Left',exact:true}).click();
+    await s.getByLabel('Name',{exact:true}).fill('River <B>');
+    await s.getByLabel('Dice color').selectOption('jade');
+    await s.getByRole('button',{name:'Save robot'}).click();
+    await s.getByText('Saved',{exact:true}).waitFor();
+    assert.equal(await s.locator('[name="score-recap"]').isVisible(),false);
+    if (width===430) {
+      await s.getByLabel('Name',{exact:true}).fill('Uncommitted draft');
+      const other = await context.newPage();
+      await other.goto(site);
+      await other.evaluate(async()=>{
+        const {loadOfflineGame,applyOfflineAction} = await import('./offline-game.js');
+        await applyOfflineAction(await loadOfflineGame(),{type:'robot-profile',id:'1',name:'River <B>',diceSet:'navy'});
+      });
+      await other.close();
+      await page.evaluate(()=>dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+      await page.waitForFunction(()=>document.querySelector('thead th:nth-child(3) .dice-set-icon')?.getAttribute('aria-label')==='Navy dice');
+      await s.getByRole('button',{name:'Save robot'}).click();
+      await s.getByText(/changed in another tab/).waitFor();
+      assert.equal(await s.getByLabel('Name',{exact:true}).inputValue(),'River <B>');
+    }
+    await s.getByRole('button',{name:'Close',exact:true}).click();
+    assert.equal(await page.locator('.dice-table').getAttribute('data-roll-side'),'left');
+    await page.reload();
+    await roll.waitFor();
+    assert.match(await table.locator('thead').innerText(),/River <B>/);
+    assert.equal(await table.locator('thead th').nth(2).locator('b').count(),0);
+    const profile = await page.evaluate(async()=>(await (await import('./offline-game.js')).loadOfflineGame()).players[1]);
+    assert.equal(profile.diceSet,width===430?'navy':'jade');
+    await page.evaluate(async()=>{
+      const ac=new AudioContext();window.shoutDuration=(await ac.decodeAudioData(await (await fetch('./yahtzee-shout.wav')).arrayBuffer())).duration;await ac.close();
+    });
+    const category = page.locator('.category-help').first();
+    await category.focus();
+    assert.equal(await page.locator('[role=tooltip]:visible').count(),1);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('[role=tooltip]:visible').count(),0);
+    await roll.tap();
+    const y = table.locator('[data-online="select"][data-id="11"]');
+    await y.waitFor();
+    assert.equal(await y.innerText(),'50');
+    assert.equal(await table.locator('[data-choice="1"] button').innerText(),'0');
+    assert.equal(await page.evaluate(()=>window.spokenScores),0);
+    await y.tap();
+    assert.equal(await page.evaluate(()=>window.spokenScores),0);
+    await table.locator('[data-online="confirm"]').tap();
+    await page.waitForFunction(()=>window.spokenScores===1);
+    await table.locator('[data-score-key="0/1/11"]').waitFor();
+    assert.match(await table.locator('[data-score-key="0/1/11"]').innerText(),/50/);
+    await page.waitForFunction(()=>window.spokenScores===4);
+    await roll.filter({hasText:'Bee'}).tap();
+    const bonus = table.locator('[data-online="select"][data-id="3"]');
+    await bonus.tap();
+    await table.locator('[data-online="confirm"]').tap();
+    await page.waitForFunction(()=>window.spokenScores>=5);
+    await page.waitForFunction(()=>document.querySelector('#offline-progress').textContent.includes('Turn 3 of 13'));
+    await page.waitForFunction(()=>window.spokenScores===8);
+    if (width===430) {
+      // Advance this disposable match through its public local commands up to
+      // the final robot score, then let the live UI perform that confirmation.
+      await page.evaluate(async()=>{
+        const api=await import('./offline-game.js');
+        let game=await api.loadOfflineGame();
+        while (!(game.ordinal===13 && game.turn.slot==='3' && game.turn.rolls===1)) {
+          const action=game.turn.slot!=='0' ? {type:'robot'} : game.turn.rolls===0 ? {type:'roll'} :
+            {type:'score',category:api.offlineScoreOptions(game)[0].category};
+          game=await api.applyOfflineAction(game,action);
+        }
+        dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+      });
+      await page.getByRole('heading',{name:'Round 1 complete'}).waitFor();
+      await page.waitForFunction(()=>window.spokenScores===9);
+    }
+    await page.reload();
+    assert.equal(await page.evaluate(()=>window.spokenScores),0);
+    assert.deepEqual(errors,[]);
+    console.log('PASS '+width+'x'+height+' offline layout, Settings hold, saved robot, guided choices and one cue per committed Yahtzee or bonus');
+    await context.close();
+  }
+} finally { await browser.close(); }

@@ -11,7 +11,7 @@ try {
   async function launch() {
     const page = await ctx.newPage();
     await page.goto(site);
-    await page.getByText('Ready for offline play', {exact:true}).waitFor();
+    await page.getByText('Ready for offline play', {exact:true}).waitFor({state:'attached'});
     return page;
   }
   const install = await launch();
@@ -20,7 +20,7 @@ try {
   const game = await launch();
   await game.getByLabel('Robot opponents').selectOption('3');
   await game.getByRole('button', {name:'Start match'}).click();
-  await game.getByRole('heading',{name:'Your turn',exact:true}).waitFor();
+  await game.locator('.dice-throw-right').filter({hasText:'You'}).waitFor();
   const rail = game.locator('[data-player-rail]');
   assert.equal(await rail.count(),1,'Offline Solo uses the shared player dice row');
   assert.equal(await rail.locator('.dice-throw:visible').count(),1);
@@ -30,7 +30,7 @@ try {
   assert.ok(Math.abs((await rail.boundingBox()).y) <= 1,'dice stay at the top while scoring');
   const openDice = game.getByRole('button',{name:'Show dice'});
   const entry = await openDice.boundingBox();
-  assert.ok(entry.width>=120 && entry.height>=70 && entry.y+entry.height<=844);
+  assert.ok(entry.width>=44 && entry.height>=44 && entry.y+entry.height<=844);
   await openDice.tap();
   assert.equal(await rail.locator('.dice-play-area').isVisible(),false);
   const back = game.getByRole('button',{name:/^Back\b/i});

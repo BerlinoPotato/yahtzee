@@ -1,20 +1,26 @@
+import { isDiceSet } from './js/dice-sets.mjs';
 import { scoreOptions, scoresForRound, scoreTotals } from './js/dice-scoring.mjs';
 
 const robots = ['Pip', 'Dot', 'Ace'];
 const check = (condition, message) => { if (!condition) throw new Error(message); };
-const validRounds = count => Number.isInteger(count) && count >= 1 && count <= 50;
+const validRounds = (count, maximum) => Number.isInteger(count) && count >= 1 && count <= maximum;
 
 function beginTurn(game, slot) {
   game.turn = {slot: String(slot), rolls: 0, dice: [], held: Array(5).fill(false)};
 }
 
-export function newOfflineGame({playerName, robotCount, rounds}) {
-  check(typeof playerName === 'string' && playerName.trim() && playerName.trim().length <= 60,
-    'Enter a name of 1–60 characters.');
-  check(validRounds(rounds), 'Choose 1–50 whole rounds.');
+function cleanName(value) {
+  const name = typeof value === 'string' ? value.trim() : '';
+  check(name.length >= 1 && name.length <= 60, 'Enter a name of 1–60 characters.');
+  return name;
+}
+
+export function newOfflineGame({playerName, robotCount, rounds = 100}) {
+  const name = cleanName(playerName);
+  check(validRounds(rounds, 100), 'Choose 1–100 whole rounds.');
   check(Number.isInteger(robotCount) && robotCount >= 1 && robotCount <= robots.length,
     'Choose one, two or three robots.');
-  const roster = [playerName.trim(), ...robots.slice(0, robotCount)];
+  const roster = [name, ...robots.slice(0, robotCount)];
   const game = {
     id: crypto.randomUUID(), version: 1, ruleset: 'column13', status: 'playing',
     round: 1, rounds, ordinal: 1, history: [],
@@ -84,7 +90,7 @@ function betweenRounds(game, action) {
     return;
   }
   if (action.type === 'extend') {
-    check(game.round === game.rounds && validRounds(action.rounds), 'At the planned endpoint add 1–50 whole rounds.');
+    check(game.round === game.rounds && validRounds(action.rounds, 50), 'At the planned endpoint add 1–50 whole rounds.');
     game.rounds += action.rounds;
   } else {
     check(game.round < game.rounds, 'Choose how many rounds to add or finish the match.');
@@ -97,7 +103,14 @@ function betweenRounds(game, action) {
 
 // Mutates the private working copy retrieved inside an IndexedDB transaction.
 export function advanceOfflineGame(game, action, face = randomFace) {
-  if (['extend', 'next', 'finish'].includes(action.type)) {
+  if (action.type === 'robot-profile') {
+    const robot = game.players.find(player => player.id === action.id && player.robot);
+    check(robot, 'Choose a robot in this match.');
+    const name = cleanName(action.name);
+    check(isDiceSet(action.diceSet), 'Choose an available dice set.');
+    robot.name = name;
+    robot.diceSet = action.diceSet;
+  } else if (['extend', 'next', 'finish'].includes(action.type)) {
     betweenRounds(game, action);
   } else {
     check(game.status === 'playing', 'There is no active turn.');

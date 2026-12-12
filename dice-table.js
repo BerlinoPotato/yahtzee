@@ -5,7 +5,7 @@ import {diceSetFor,dicePattern,portraitImage} from './js/dice-sets.mjs';
 import { createDicePresentation, FACE_PIPS, scoringDice, scoreRecapEnabled } from './dice-model.js';
 import {mountDiceFocus} from './dice-focus.js';
 
-export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, focusOpener = true, allowOneTap = true } = {}) {
+export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, onSettings, focusOpener = true, allowOneTap = true } = {}) {
   const doc = container.ownerDocument;
   const window = doc.defaultView;
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -52,7 +52,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
     opener.className = 'dice-focus-open';
     opener.textContent = 'Show dice';
     root.append(opener);
-    focusTray = mountDiceFocus(opener,{onThrow,onSelect});
+    focusTray = mountDiceFocus(opener,{onThrow,onSelect,onSettings});
   }
   const stage = root.querySelector('.dice-tray');
   const celebration = root.querySelector('.dice-celebration');
@@ -84,6 +84,19 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
   });
   const rollingNotice = root.querySelector('.dice-roll-status');
   const rollButtons = root.querySelectorAll('.dice-throw');
+  const settingsControls = root.querySelector('.dice-audio');
+  const playerLabels = [];
+  if (onSettings) {
+    root.querySelector('.dice-settings').hidden = true;
+    for (const button of rollButtons) {
+      const label = doc.createElement('small');
+      label.className = 'roll-player';
+      button.prepend(label);
+      playerLabels.push(label);
+      button.title = 'Hold for Settings';
+      button.setAttribute('aria-description', 'Hold for Settings, or press Shift F10.');
+    }
+  }
   const rollCount = root.querySelector('.dice-roll-count');
   const soundButton = root.querySelector('.dice-sound');
   const volume = root.querySelector('[name=dice-volume]');
@@ -155,7 +168,12 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
   function updateControls() {
     const { canHold, canRoll, rollsRemaining } = state || {};
     const count = model?.dice.length ? model.held.filter(value => !value).length : 5;
-    for (const button of rollButtons) button.disabled = rolling || !canRoll || count === 0 || rollsRemaining === 0;
+    const unavailable = rolling || !canRoll || count === 0 || rollsRemaining === 0;
+    for (const button of rollButtons) {
+      button.disabled = !onSettings && unavailable;
+      if (onSettings) button.dataset.rollUnavailable = String(unavailable);
+    }
+    for (const label of playerLabels) label.textContent = state?.activeName || '';
     const summary = Number.isInteger(rollsRemaining)
       ? count + (model?.dice.length ? ' to reroll' : ' dice') + ' · ' + rollsRemaining +
         (rollsRemaining === 1 ? ' roll left' : ' rolls left') : '';
@@ -296,7 +314,8 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
   function roll(next, id, audible) {
     activeRoll = { id, ...next.timing, indices: next.animate, audible };
     if (audible) {
-      sound.startRoll(next.timing.remaining, next.timing.duration);
+      if (onSettings) sound.playRecording('roll');
+      else sound.startRoll(next.timing.remaining, next.timing.duration);
     }
     rollingChanged(true);
     for (const index of next.animate) targets[index].dataset.diceMoving = 'true';
@@ -355,6 +374,13 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
   }
 
   let suppressPointerClick = false;
+  let settingsTimer;
+  function openSettings() {
+    window.clearTimeout(settingsTimer);
+    if (suppressPointerClick) return;
+    suppressPointerClick = true;
+    onSettings();
+  }
   if (playerRail) {
     const button = root.querySelector('.dice-throw-right');
     const side = root.querySelector('[name=roll-side]');
@@ -367,20 +393,34 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
       try { storage?.setItem('yahtzee.rollSide', value); } catch { /* Session only. */ }
     }
     side.addEventListener('change', () => selectSide(side.value));
+    if (onSettings) {
+      button.addEventListener('contextmenu', event => { event.preventDefault(); openSettings(); });
+      button.addEventListener('keydown', event => {
+        if (event.key === 'ContextMenu' || event.shiftKey && event.key === 'F10') {
+          event.preventDefault();
+          onSettings();
+        }
+      });
+    }
     button.addEventListener('pointerdown', event => {
       if (!event.isPrimary || event.button !== 0) return;
       suppressPointerClick = false;
+      if (onSettings) settingsTimer = window.setTimeout(openSettings, 500);
       gesture = { id:event.pointerId, x:event.clientX, y:event.clientY };
       button.setPointerCapture(event.pointerId);
     });
     function trackPointer(event) {
       if (gesture?.id !== event.pointerId) return;
-      if (Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) >= 10) suppressPointerClick = true;
+      if (Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) >= 10) {
+        window.clearTimeout(settingsTimer);
+        suppressPointerClick = true;
+      }
     }
     button.addEventListener('pointermove', trackPointer);
     button.addEventListener('pointerup', event => {
       if (gesture?.id !== event.pointerId) return;
       trackPointer(event);
+      window.clearTimeout(settingsTimer);
       const dx = event.clientX - gesture.x;
       if (suppressPointerClick && Math.abs(dx) > Math.abs(event.clientY - gesture.y)) {
         const bounds = root.querySelector('.dice-play-area').getBoundingClientRect();
@@ -389,18 +429,19 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
       gesture = null;
     });
     button.addEventListener('lostpointercapture', () => {
+      window.clearTimeout(settingsTimer);
       if (gesture) { suppressPointerClick = true; gesture = null; }
     });
   }
   for (const button of rollButtons) button.addEventListener('click', event => {
-    if (!button.disabled && (!suppressPointerClick || !event.detail)) onThrow?.();
+    if (!button.disabled && button.dataset.rollUnavailable !== 'true' && (!suppressPointerClick || !event.detail)) onThrow?.();
   });
   let audioActivated = false;
   function restoreAudio(event) {
     if (!event.isTrusted || doc.hidden || !sound.preferences.enabled || sound.ready) return;
     audioActivated = true;
     sound.unlock().then(ready => {
-      if (ready && !disposed && sound.preferences.enabled && activeRoll?.audible) {
+      if (!onSettings && ready && !disposed && sound.preferences.enabled && activeRoll?.audible) {
         sound.startRoll(activeRoll.endsAt - Date.now(), activeRoll.duration);
       }
     });
@@ -414,7 +455,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
     syncSound();
     if (enabled && await sound.unlock() && activeRoll) {
       activeRoll.audible = true;
-      sound.startRoll(activeRoll.endsAt - Date.now(), activeRoll.duration);
+      if (!onSettings) sound.startRoll(activeRoll.endsAt - Date.now(), activeRoll.duration);
     } else if (!enabled) sound.stopRoll();
   });
   volume.addEventListener('input', () => sound.set({ volume: Number(volume.value) / 100 }));
@@ -481,6 +522,8 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
 
   return {
     render,
+    settingsControls,
+    announceYahtzee: () => sound.playRecording('shout'),
     showConfirmedDice(faces, remainingMs = 1500, score) {
       clearRecap();
       if (activeRoll && remainingMs > 0 && recapSetting.checked) return false;
@@ -502,6 +545,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
     },
     destroy() {
       disposed = true;
+      window.clearTimeout(settingsTimer);
       focusTray?.destroy();
       window.clearTimeout(fallbackTimer);
       window.clearTimeout(confirmationTimer);

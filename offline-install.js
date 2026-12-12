@@ -30,6 +30,7 @@ async function prepare() {
       registration.active.postMessage('verify-offline', [channel.port2]);
     });
     if (!ready) throw new Error('Download incomplete');
+    status.dataset.ready = 'true';
     status.textContent = 'Ready for offline play';
   } catch {
     status.textContent = 'Offline download incomplete. Reopen this page while connected to try again.';
