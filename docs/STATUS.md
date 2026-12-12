@@ -2,6 +2,8 @@
 
 ## Frontend 0.13.0 ? Offline Solo scorecard
 
+Published commit b3e8226 in [Pages run 48970445132](https://github.com/BerlinoPotato/yahtzee/actions/runs/48970445132). The [public Offline Solo game](https://berlinopotato.github.io/yahtzee/offline.html) passed all three viewport scenarios in offline-scorecard-controls.mjs, the cold launch and offline WebGL resume checks in offline-cold-launch.mjs and the complete four-player match, extension and history checks in offline-solo-browser.mjs. The downloaded voice recording matched the release SHA-256.
+
 The offline scorecard uses category targets, numeric cross-outs, quieter values and on-demand rules. New matches default to 100 rounds. Hold Roll for match details, left/right placement, preferences and editable robot profiles. Show dice can be moved. The roll sound starts at the beginning of each accepted roll and a confirmed Yahtzee or awarded bonus plays the packaged voice clip.
 
 Local Chrome verified complete four-player tables on 430?932, 440?956 and 744?1133 viewports, confirmed and bonus announcements, the last robot cue across round completion, stale-tab robot editing, profile persistence, keyboard category help, a complete three-bot round, cold offline WebGL resume and held rerolls. The Node suite passed 158/158, the demo Auth/RTDB rules suite passed 10/10, and the focused audio/control/presentation suite passed 15/15. Browser playback is instrumented. Physical iPhone and iPad speaker verification remains open.
