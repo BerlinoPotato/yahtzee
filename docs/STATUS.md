@@ -2,7 +2,7 @@
 
 ## Frontend 0.13.2 · Category dice
 
-Approved [scorecard design](superpowers/specs/2026-12-12-category-labels.html). Use smaller charcoal labels and white example dice with black pips, a shaded lower face and a cast shadow. Implementation began at 20:17 Asia/Shanghai; next checkpoint by 20:47. Verify category styling, five-dice fit and offline play before publishing.
+Approved [scorecard design](superpowers/specs/2026-12-12-category-labels.html). Use smaller charcoal labels and white example dice with black pips, a shaded lower face and a cast shadow. The first Pages run failed at npm ci with E404 for retry-0.13.2.tgz. Restored the existing retry dependency and verified a clean install. Published commit a6cb047 in [Pages run 48973744260](https://github.com/BerlinoPotato/yahtzee/actions/runs/48973744260). All 12 focused renderer/install tests passed. Local and public offline browser checks verified 19 px white faces, black pips, cast shadows, single-line labels and five-dice fit at 430x932, 440x956 and 744x1133. Physical devices were not tested.
 
 ## Frontend 0.13.1 · Active player column and score colors
 
