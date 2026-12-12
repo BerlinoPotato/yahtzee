@@ -4,7 +4,7 @@
 
 Approved in the [interactive scorecard review](superpowers/specs/2026-12-12-category-labels.html). The current player has a white column and a Rolling label in Offline Solo. The newest positive entry uses medium green (#347952) and earlier positives use pale green (#ACF3AE). Category names are larger, and summary labels stay on one line at the three reviewed portrait sizes.
 
-Implementation began at 20:05 Asia/Shanghai, with the next checkpoint due by 20:35. All 159 unit tests passed locally. The offline browser scenarios passed at 430x932, 440x956 and 744x1133, including turn changes, saved-score colors, label wrapping, and round completion.
+Published commit daba91b in [Pages run 48972329349](https://github.com/BerlinoPotato/yahtzee/actions/runs/48972329349). Public offline browser acceptance passed at all three reviewed sizes. A public screenshot confirmed white active cells and warm gray adjacent cells at the header, middle and running total. Physical hardware remains untested. All 159 unit tests passed locally. The offline browser scenarios passed at 430x932, 440x956 and 744x1133, including turn changes, saved-score colors, label wrapping, and round completion.
 
 ## Frontend 0.13.0 ? Offline Solo scorecard
 
