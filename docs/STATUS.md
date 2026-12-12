@@ -2,7 +2,7 @@
 
 ## Frontend 0.13.3 · Offline install identity
 
-The public 0.13.2 release contained the approved scorecard and still advertised Yahtzee Solo with the previous artwork. This update uses the supplied yahtzee.png in the [home-screen review](superpowers/specs/2026-12-12-offline-app-icon.html). It supplies separate Apple touch, bookmark, standard and maskable assets, sets the offline app name to Yahtzee (offline), and preserves the existing app ID and offline entry. Work began at 20:37 Asia/Shanghai, next checkpoint by 21:07. Verify the production upgrade with an isolated existing save and compare the cached icons against the release bytes.
+The public 0.13.2 release contained the approved scorecard and still advertised Yahtzee Solo with the previous artwork. This update uses the supplied yahtzee.png in the [home-screen review](superpowers/specs/2026-12-12-offline-app-icon.html). It supplies separate Apple touch, bookmark, standard and maskable assets, sets the offline app name to Yahtzee (offline), and preserves the existing app ID and offline entry. Published bb1c5e5 in [Pages run 48975349772](https://github.com/BerlinoPotato/yahtzee/actions/runs/48975349772). The public offline HTML and manifest advertised the exact new name. A fresh public Chrome install loaded its saved match without network and all five cached icon hashes matched their release files. A public upgrade check reopening immediately after tab closure timed out on the previous title. Locally, closing the old app and waiting for worker activation before reopening preserved the 0.13.2 match and showed the new name and icons offline. Native iOS Home Screen appearance has not been verified on physical hardware.
 
 ## Frontend 0.13.2 · Category dice
 
