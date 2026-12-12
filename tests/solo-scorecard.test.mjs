@@ -123,3 +123,15 @@ test('offline cards have focusable category help and numeric confirmed zeros eve
   assert.equal((card.match(/class="locked-mark">0</g) || []).length,2);
   assert.doesNotMatch(card,/choice-key|data-compare|aria-label="Crossed"/);
 });
+
+test('only the player taking the live offline turn gets a column and Rolling label', () => {
+  const players = ['Bee','Pip','Dot','Ace'].map((name,i)=>({id:String(i),name,scores:[]}));
+  const game = {players,round:2,ruleset:'column13',turn:{slot:'2'}};
+  const card = (round,offline)=>soloScorecard(game,players[0],round,null,false,{offline});
+  assert.match(card(2,true), /<col><col><col><col class="rolling-column"><col>/);
+  assert.match(card(2,true), /Dot<small>Robot \u00b7 Rolling<\/small>/);
+  assert.doesNotMatch(card(1,true), /rolling-column| \u00b7 Rolling/);
+  assert.doesNotMatch(card(2,false), /rolling-column| \u00b7 Rolling/);
+  game.turn = null;
+  assert.doesNotMatch(card(2,true), /rolling-column| \u00b7 Rolling/);
+});

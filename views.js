@@ -416,14 +416,18 @@ export function soloScorecard(game, human, round, currentCell, showRound = false
     return {player, entries, latest:latestScore(player.scores), total:totals(entries),
       running:gameTotals(game,player.scores.filter(score => score.round <= round)).grand};
   });
-  const headings = columns.map(({player}) => '<th scope="col">' + diceSetIcon(player) + avatarMarkup(player) + escape(playerName(player)) +
-    '<small>' + (player.id === human.id ? 'You' : 'Robot') + '</small></th>').join('');
+  const rollingId = offline && round === game.round ? game.turn?.slot : undefined;
+  const columnGroup = offline ? '<colgroup><col>' + columns.map(({player}) =>
+    player.id === rollingId ? '<col class="rolling-column">' : '<col>').join('') + '</colgroup>' : '';
+  const headings = columns.map(({player}) => '<th scope="col"' +
+    (player.id === rollingId ? ' aria-current="true"' : '') + '>' + diceSetIcon(player) + avatarMarkup(player) + escape(playerName(player)) +
+    '<small>' + (player.id === human.id ? 'You' : 'Robot') + (player.id === rollingId ? ' \u00b7 Rolling' : '') + '</small></th>').join('');
   const rows = CATEGORIES.map((rules,category) => '<tr>' + categoryHeading(rules,category,offline) +
     columns.map(({player,entries,latest}) => scoringCell(entries.find(entry => entry.category === category),
       category,round,game,null,false,player.id === human.id && currentCell,latest,player.id,offline)).join('') + '</tr>');
   const sum = (label,value,style = '') => '<tr class="sum ' + style + '"><th scope="row">' + label +
     '</th>' + columns.map(column => '<td>' + value(column) + '</td>').join('') + '</tr>';
-  const table = '<thead><tr><th scope="col">Category / dice</th>' + headings + '</tr></thead><tbody>' +
+  const table = columnGroup + '<thead><tr><th scope="col">Category / dice</th>' + headings + '</tr></thead><tbody>' +
     rows.slice(0,6).join('') + sum('Upper subtotal',c => c.total.upper) + sum('Upper bonus +35',c => c.total.upperBonus) +
     rows.slice(6).join('') + sum('Lower subtotal',c => c.total.lower) + sum('Yahtzee bonus',c => c.total.extra) +
     sum('Round total',c => c.total.grand) + sum('Running total',c => c.running,'grand-total') + '</tbody>';

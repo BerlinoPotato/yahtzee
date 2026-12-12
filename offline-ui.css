@@ -68,7 +68,7 @@
 #offline-card .solo-score-table thead tr { height:40px }
 #offline-card .solo-score-table tbody tr:has(.category) { height:34px }
 #offline-card .solo-score-table .category {
-  font-size:clamp(13px,3.2vw,18px);
+  font-size:clamp(17px,3.9vw,20px);
   line-height:1.1;
   margin:0;
 }
@@ -132,4 +132,35 @@
   margin-inline-start:4px;
   color:var(--muted);
   font-size:11px;
+}
+
+#offline-card .solo-score-table {
+  --paper:#fffdf9;
+  --head:#f3efea;
+  --line:#e8e1da;
+  color:#39353a;
+  background:var(--paper);
+}
+#offline-card .solo-score-table :is(thead th:first-child,.sum th:first-child) {
+  font-size:clamp(13px,3.18vw,16px);
+  line-height:1.12;
+}
+#offline-card .sum, #offline-card .sum th:first-child { background:#f3efea }
+#offline-card .grand-total, #offline-card .grand-total th:first-child { background:#eae4ef }
+#offline-card .category-help .die { background:#fff3d6; border:1px solid #c3af8a; border-radius:5px }
+#offline-card .score-scroll { border-radius:12px }
+#offline-card [data-latest-score]:not(.crossed) .locked-mark { background:#347952; color:white }
+/* Table columns paint behind row groups. Let the turn highlight run through totals. */
+#offline-card table:has(.rolling-column) :is(thead,.sum) { background:transparent }
+#offline-card colgroup:has(.rolling-column) col:where(:not(:first-child)) { background:#f0efec }
+#offline-card colgroup:has(.rolling-column) col.rolling-column { background:white }
+#offline-card thead [aria-current="true"] small::before {
+  content:"";
+  display:inline-block;
+  width:.42em;
+  height:.42em;
+  margin-inline-end:.3em;
+  vertical-align:.12em;
+  border-radius:50%;
+  background:currentColor;
 }

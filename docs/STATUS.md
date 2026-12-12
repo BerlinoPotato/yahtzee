@@ -1,5 +1,11 @@
 # Yahtzee Live status
 
+## Frontend 0.13.1 · Active player column and score colors
+
+Approved in the [interactive scorecard review](superpowers/specs/2026-12-12-category-labels.html). The current player has a white column and a Rolling label in Offline Solo. The newest positive entry uses medium green (#347952) and earlier positives use pale green (#ACF3AE). Category names are larger, and summary labels stay on one line at the three reviewed portrait sizes.
+
+Implementation began at 20:05 Asia/Shanghai, with the next checkpoint due by 20:35. All 159 unit tests passed locally. The offline browser scenarios passed at 430x932, 440x956 and 744x1133, including turn changes, saved-score colors, label wrapping, and round completion.
+
 ## Frontend 0.13.0 ? Offline Solo scorecard
 
 Published commit b3e8226 in [Pages run 48970445132](https://github.com/BerlinoPotato/yahtzee/actions/runs/48970445132). The [public Offline Solo game](https://berlinopotato.github.io/yahtzee/offline.html) passed all three viewport scenarios in offline-scorecard-controls.mjs, the cold launch and offline WebGL resume checks in offline-cold-launch.mjs and the complete four-player match, extension and history checks in offline-solo-browser.mjs. The downloaded voice recording matched the release SHA-256.

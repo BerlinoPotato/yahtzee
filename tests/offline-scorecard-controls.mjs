@@ -41,6 +41,16 @@ try {
     await roll.filter({hasText:'Bee'}).waitFor();
     const table = page.locator('.solo-score-table');
     assert.equal(await table.locator('thead th').count(),5);
+    const activeHeading = table.locator('thead [aria-current="true"]');
+    assert.match(await activeHeading.innerText(),/Bee[\s\S]*Rolling/);
+    assert.equal(await table.locator('col.rolling-column').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)');
+    assert.equal(await table.locator('col').nth(2).evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(240, 239, 236)');
+    const wrapped = await table.locator('.category,.sum th,thead th:first-child').evaluateAll(labels=>labels.filter(el=>{
+      const range=document.createRange();
+      range.selectNodeContents(el);
+      return new Set([...range.getClientRects()].map(rect=>Math.round(rect.top))).size>1;
+    }).map(el=>el.textContent));
+    assert.deepEqual(wrapped,[]);
     const bounds = await table.boundingBox();
     assert.ok(bounds.y + bounds.height <= height + 1, JSON.stringify({width,height,bounds}));
     assert.ok(bounds.x + bounds.width <= width + 1);
@@ -103,6 +113,8 @@ try {
     await page.waitForFunction(()=>window.spokenScores===1);
     await table.locator('[data-score-key="0/1/11"]').waitFor();
     assert.match(await table.locator('[data-score-key="0/1/11"]').innerText(),/50/);
+    const latest = table.locator('[data-score-key="0/1/11"] .locked-mark');
+    assert.equal(await latest.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(52, 121, 82)');
     await page.waitForFunction(()=>window.spokenScores===4);
     await roll.filter({hasText:'Bee'}).tap();
     const bonus = table.locator('[data-online="select"][data-id="3"]');
@@ -111,6 +123,7 @@ try {
     await page.waitForFunction(()=>window.spokenScores>=5);
     await page.waitForFunction(()=>document.querySelector('#offline-progress').textContent.includes('Turn 3 of 13'));
     await page.waitForFunction(()=>window.spokenScores===8);
+    assert.equal(await latest.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(172, 243, 174)');
     if (width===430) {
       // Advance this disposable match through its public local commands up to
       // the final robot score, then let the live UI perform that confirmation.
@@ -126,6 +139,7 @@ try {
       });
       await page.getByRole('heading',{name:'Round 1 complete'}).waitFor();
       await page.waitForFunction(()=>window.spokenScores===9);
+      assert.equal(await table.locator('col.rolling-column').count(),0);
     }
     await page.reload();
     assert.equal(await page.evaluate(()=>window.spokenScores),0);
