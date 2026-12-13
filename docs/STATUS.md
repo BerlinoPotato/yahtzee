@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## Online design review
+
+[My games preview](https://berlinopotato.github.io/yahtzee/preview/) presents the proposed multiplayer screens using simulated games and notifications.
+
 ## Confirmed interface milestone - 2026-12-13
 
 The owner confirmed the shipped Offline Solo 0.16.1 interface as the baseline for future design reviews. Use [confirmed-interface-0.16.1](https://github.com/BerlinoPotato/yahtzee/tree/confirmed-interface-0.16.1) to compare proposed changes with the exact approved release (commit `bd9b74b`).

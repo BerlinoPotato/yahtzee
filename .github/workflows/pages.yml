@@ -25,6 +25,8 @@ jobs:
         env:
           ONLINE_ENDPOINT: ${{ vars.ONLINE_ENDPOINT }}
           FIREBASE_WEB_CONFIG: ${{ vars.FIREBASE_WEB_CONFIG }}
+      - name: Stage the public multiplayer design review
+        run: install -D -m 644 docs/superpowers/specs/2026-12-13-live-my-games.html .local/pages/preview/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
