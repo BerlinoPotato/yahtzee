@@ -105,13 +105,21 @@ function drawCard(available) {
 function sizeCard() {
   const scoreTable = card.querySelector('table');
   if (scoreTable && !match.hidden) {
-    card.style.setProperty('--offline-card-top', (scoreTable.getBoundingClientRect().top + window.scrollY + el('app').scrollTop) + 'px');
+    const workspace = el('app');
+    const tableTop = scoreTable.getBoundingClientRect().top;
+    if (el('offline-rail').hasAttribute('data-player-rail')) {
+      // Measure both edges in workspace coordinates, including any scrolled content.
+      const available = workspace.getBoundingClientRect().bottom - tableTop - workspace.scrollTop;
+      card.style.setProperty('--offline-table-space', available + 'px');
+    } else {
+      card.style.setProperty('--offline-card-top', (tableTop + window.scrollY) + 'px');
+    }
   }
 }
 window.addEventListener('resize', sizeCard);
 matchMedia('(orientation:landscape) and (max-height:600px)').addEventListener('change',()=>{if (game) draw()});
 const cardLayout = new ResizeObserver(sizeCard);
-for (const id of ['offline-readiness','offline-error','offline-rail']) {
+for (const id of ['app','offline-readiness','offline-error','offline-rail']) {
   cardLayout.observe(el(id));
 }
 let profileSnapshot;

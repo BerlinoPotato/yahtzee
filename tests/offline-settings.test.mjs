@@ -30,3 +30,9 @@ test('the offline shout matches the approved audio sample',async()=>{
   const sample=JSON.parse(review.match(/const sounds=(\[[^;]+\]);/)[1])[0];
   assert.ok((await readFile(new URL('../yahtzee-shout.wav',import.meta.url))).equals(Buffer.from(sample,'base64')));
 });
+
+test('the Home Screen game uses the default iOS status bar above its controls',async()=>{
+  const html=await readFile(new URL('../offline.html',import.meta.url),'utf8');
+  const status=html.match(/<meta name="apple-mobile-web-app-status-bar-style" content="([^"]+)"/);
+  assert.equal(status?.[1] ?? 'default','default');
+});

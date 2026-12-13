@@ -235,12 +235,12 @@ body[data-dock=bottom]:has(#offline-match:not([hidden]) [data-player-rail]) {--o
 #offline-match:has([data-player-rail]) .score-scroll {border-block:0}
 body[data-dock=bottom] #offline-rail[data-player-rail] { order:2; top:auto; bottom:0; padding-top:0; padding-bottom:0 }
 body[data-dock] #offline-match:has([data-player-rail]) #offline-card {
-  --card-height:calc(100dvh - var(--offline-card-top,150px));
+  --card-height:var(--offline-table-space);
   --row:calc(var(--card-height) / 18.35);
   --summary-type:clamp(.67rem,min(3.2cqi,2.1dvh),1rem);
 }
 body[data-dock=bottom] #offline-match:has([data-player-rail]) #offline-card {
-  --card-height:calc(100dvh - var(--offline-card-top,0px) - var(--tray-space,84px));
+  --card-height:calc(var(--offline-table-space) - var(--tray-space,84px));
 }
 body[data-dock] #offline-card .sum {height:calc(var(--row) * .76)}
 body[data-layout=tray][data-dock] #offline-match:has([data-player-rail]) #offline-card {--row:calc(var(--card-height) / 17.2)}

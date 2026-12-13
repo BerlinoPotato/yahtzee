@@ -24,6 +24,43 @@ try {
   assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'),'#edeaf3');
   await settings.getByLabel('Tray tone').selectOption('mist');
   await settings.getByRole('button',{name:'Close',exact:true}).click();
+  // Model a standalone WebKit workspace whose fixed bottom is 59 CSS pixels
+  // beyond the height reported by viewport units. Chromium normally ties these together.
+  await page.setViewportSize({width:430,height:873});
+  const cdpForWorkspace=await page.context().newCDPSession(page);
+  await cdpForWorkspace.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:59,bottom:34,left:0,right:0}});
+  const independentBottom=await page.addStyleTag({content:'#app.offline-app {bottom:-59px !important}'});
+  for(const dock of ['top','bottom']) {
+    await page.getByRole('button',{name:'Show dice',exact:true}).press('Shift+F10');
+    await menu.getByRole('button',{name:'Settings'}).click();
+    await settings.locator(`button[data-dock="${dock}"]`).click();
+    await settings.getByRole('button',{name:'Close',exact:true}).click();
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const edges=await page.evaluate(dock=>({
+      workspace:document.getElementById('app').getBoundingClientRect().bottom,
+      surface:document.querySelector(dock==='top'?'.grand-total':'#offline-rail .dice-tray').getBoundingClientRect().bottom,
+    }),dock);
+    assert.equal(edges.workspace,932);
+    assert.ok(Math.abs(edges.surface-edges.workspace)<=1,`${dock} dock ends at ${edges.surface}, workspace ends at ${edges.workspace}`);
+  }
+  await independentBottom.evaluate(style=>style.remove());
+  await cdpForWorkspace.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:0,bottom:0,left:0,right:0}});
+  await cdpForWorkspace.detach();
+  console.log('PASS both docks with 873px viewport units and 932px fixed bottom');
+  await page.setViewportSize({width:320,height:568});
+  // Force content taller than the display, as when larger text needs more row space.
+  const enlargedRows=await page.addStyleTag({content:'#offline-card .solo-score-table tr {height:60px !important}'});
+  const overflow=await page.evaluate(async()=>{
+    const app=document.getElementById('app');
+    app.scrollTop=app.scrollHeight;
+    const scrolled=app.scrollTop;
+    window.dispatchEvent(new Event('resize'));
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    return {scrolled,after:app.scrollTop,bottom:document.querySelector('#offline-rail .dice-tray').getBoundingClientRect().bottom};
+  });
+  assert.ok(overflow.scrolled>0 && overflow.after===overflow.scrolled && Math.abs(overflow.bottom-568)<=1,JSON.stringify(overflow));
+  await enlargedRows.evaluate(style=>style.remove());
+  console.log('PASS oversized scorecard stays scrollable through the final game surface');
   // Keep the live tray and production page shell while cycling fixed hands and rosters.
   let cases = 0;
   const failures=[];

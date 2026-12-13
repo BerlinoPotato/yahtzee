@@ -272,7 +272,12 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
     for (const [index, point] of positions.entries()) {
       if (!point) continue;
       const target = targets[index];
-      target.style.transform = 'translate3d(' + point.x.toFixed(2) + 'px,' + point.y.toFixed(2) + 'px,0) translate(-50%,-50%)';
+      if (playerRail && onSettings) {
+        // Compact dice settle in five fixed columns. Follow the held die vertically.
+        target.style.setProperty('--die-y',point.y.toFixed(2) + 'px');
+      } else {
+        target.style.transform = 'translate3d(' + point.x.toFixed(2) + 'px,' + point.y.toFixed(2) + 'px,0) translate(-50%,-50%)';
+      }
       if (size !== 'M') target.style.setProperty('--hit-size', Math.ceil(point.hitSize) + 'px');
       else target.style.removeProperty('--hit-size');
       target.dataset.diceRenderedScale = point.scale;
