@@ -104,7 +104,7 @@ function create(s) {
       '</div>' + submit(invite ? 'Create private game' : 'Start solo game',s.busy || s.pending) + '</form></section>' +
       (invite ? '<a href="#online">Back to online games</a>' : '<button type="button" data-auth="logout">Sign out</button>');
   }
-  return masthead('Yahtzee Live') + (s.notice ? feedback(s) : '') + '<section class="panel lobby">' + tableSeats([],'Create a game') + modeMenu(true,true) +
+  return masthead('Yahtzee') + (s.notice ? feedback(s) : '') + '<section class="panel lobby">' + tableSeats([],'Create a game') + modeMenu(true,true) +
     '<form data-online-form="create"><div class="form-grid">' + inputName('gameName','Game name',form.gameName) +
     gameLengthField(form.rounds) + '</div><details class="lobby-options"><summary>Turn settings</summary>' + timerFields(form) + '</details>' +
     submit('Create online game',s.busy || s.pending) + '</form></section><a class="button" href="#online/solo-invite">Create a solo invitation</a>';

@@ -451,8 +451,8 @@ async function share(action, playerId, copyOnly = false) {
   if (state.copyLink) { state.copyLink = null; draw(); }
   const sequence = ++state.shareVersion;
   const stillSharing = () => isCurrent(state) && sequence === state.shareVersion;
-  const title = action === 'share-main' ? 'Yahtzee Live · Read-only scoreboard' :
-    action === 'share-admin' ? 'Yahtzee Live · Admin link' : 'Yahtzee Live · Private player link';
+  const title = action === 'share-main' ? 'Yahtzee · Read-only scoreboard' :
+    action === 'share-admin' ? 'Yahtzee · Admin link' : 'Yahtzee · Private player link';
   async function resolveUrl() {
     let path;
     if (action === 'share-main') {

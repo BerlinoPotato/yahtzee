@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## Online app artwork - 0.17.1
+
+The online app uses the approved yahtzee_online.png artwork in its masthead, favicon, Apple touch icon and separate Yahtzee installation manifest.
+
 ## Physical player score entry - 0.17.0
 
 The current round shows each authorized seat side by side. Tap the current player's open category for running dice totals, manual points, zero, and confirmation. Category locks and reconciliation use the existing score command. Dice finishes are saved per seat in the local browser. Private legacy rooms retain their authorized personal view.

@@ -76,8 +76,8 @@ function physicalTurn(game,players) {
 
 function masthead(title, role) {
   return '<header class="masthead"><div>' +
-    (role ? '<a class="brand" href="#">Yahtzee Live</a><span class="view-label">' + role + '</span>' : '') +
-    '<h1>' + escape(title) + '</h1></div>' + dice([3, 5, 6], true) + '</header>';
+    (role ? '<a class="brand" href="#">Yahtzee</a><span class="view-label">' + role + '</span>' : '') +
+    '<h1>' + escape(title) + '</h1></div><span class="online-app-icon" aria-hidden="true"></span></header>';
 }
 
 function feedback(model) {
@@ -149,7 +149,7 @@ export function loginView(status, message, local = false, solo = false, onlineEn
     status === 'denied' ? 'This Google account does not have ' + access + ' access.' :
     solo ? 'Sign in with an approved Google account to play against robots.' :
     'Sign in with an approved Google account to manage games and view scoreboards.');
-  return masthead('Yahtzee Live') + '<section class="panel"><h2>' + (solo ? 'Play alone' : 'Admin sign-in') + '</h2><p role="status">' +
+  return masthead('Yahtzee') + '<section class="panel"><h2>' + (solo ? 'Play alone' : 'Admin sign-in') + '</h2><p role="status">' +
     escape(detail) + '</p>' + (solo && email && status === 'denied' ? '<p>Signed in as <strong>' + escape(email) + '</strong></p>' : '') + (local && ['signed-out','denied'].includes(status) ?
     '<label>Local test account<input type="email" name="emulatorEmail" maxlength="254" required></label>' : '') +
     '<div class="controls">' + (['checking','unavailable'].includes(status) ? '' :
@@ -169,7 +169,7 @@ export function gameLengthField(value) {
 }
 
 function home(model) {
-  return masthead('Yahtzee Live') + feedback(model) +
+  return masthead('Yahtzee') + feedback(model) +
     '<section class="panel lobby">' + tableSeats([],'Create a game') + modeMenu(false,model.onlineEnabled) + '<form data-action="create"><div class="form-grid">' +
     '<label>Game name<input name="gameName" maxlength="60" required value="' + escape(model.form.gameName) + '"></label>' +
     gameLengthField(model.form.rounds) + '</div>' +
@@ -600,12 +600,12 @@ export function render(model) {
   const { route, data } = model;
   if (route.kind === 'home') return home(model);
   if (route.kind === 'invalid' || model.denied) {
-    return masthead('Yahtzee Live') + feedback(model) +
+    return masthead('Yahtzee') + feedback(model) +
       '<section class="panel"><h2>This link is unavailable</h2><p>Open the link from your host or ask for a new one.</p>' +
       '<a class="button" href="#">Games</a></section>';
   }
   if (!data) {
-    return masthead('Yahtzee Live') + feedback(model) + '<section class="panel"><h2>Open game</h2>' +
+    return masthead('Yahtzee') + feedback(model) + '<section class="panel"><h2>Open game</h2>' +
       button('Retry', 'retry', { disabled: model.busy }) + '</section>';
   }
   const page = route.kind === 'admin' ? showAdmin(model,data.game,data.players) :
