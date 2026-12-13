@@ -2,9 +2,11 @@
 
 ## Frontend 0.14.0 ? Adaptive Offline Solo table
 
-Owner approved the [interactive table design](superpowers/specs/2026-12-13-adaptive-offline-table.html). The release candidate supports one to five robots, a responsive scorecard and movable production 3D dice, independent colors and faint six-sided prints, saved presentation settings and the extended Yahtzee cue. History is in Settings; archived cards identify the viewed round and pause live actions.
+Owner approved the [interactive table design](superpowers/specs/2026-12-13-adaptive-offline-table.html). The public release supports one to five robots, a responsive scorecard and movable production 3D dice, independent colors and faint six-sided prints, saved presentation settings and the extended Yahtzee cue. History is in Settings; archived cards identify the viewed round and pause live actions.
 
-Local verification used the actual app, 60 device/orientation/player-count combinations, Chrome and Edge, software WebGL and flat rendering, offline service-worker installs, legacy IndexedDB saves, cold launch, concurrent profile saves and the Auth/Database demo emulators. A 0.13.3 match retained its held die after installing the new worker and reloading offline. Native iPhone/iPad rotation and installed status-bar rendering still require physical devices.
+Local verification used the actual app, 60 device/orientation/player-count combinations, Chrome and Edge, software WebGL and flat rendering, offline service-worker installs, legacy IndexedDB saves, cold launch, concurrent profile saves and the Auth/Database demo emulators. A 0.13.3 match retained its held die after installing the new worker and reloading offline. All 166 unit tests and 10 emulator rules tests passed. Edge and WebKit each passed the 60-case scorecard layout matrix.
+
+Published 510030d in [Pages run 49076564175](https://github.com/BerlinoPotato/yahtzee/actions/runs/49076564175). Ten assets from the public site matched the verified release source or audio bytes. Public Chrome checks passed six-player table preferences, live portrait and landscape rotation with a pending score, human and robot roll presentation, profiles, cold offline WebGL launch and saved holds. A match created in a separate public 0.13.3 installation before publication reopened offline under 0.14.0 with its complete game record identical. Native iPhone/iPad rotation and installed status-bar rendering still require physical devices.
 
 ## 2026-12-13 ? Offline Solo design review
 
