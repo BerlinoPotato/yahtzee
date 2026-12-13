@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## Six-digit invitation codes and verification PINs - 0.18.0
+
+Trusted service 0.12.0 issues a unique code and an independent four-digit PIN for a Physical or Online seat. Confirmation consumes the invitation. A replacement retires the previous pair and activation expires after 24 hours. The frontend shows code entry when the service advertises support. Emulator browser acceptance covered independent claimants, invalid PINs and returning to the claimed seat in both modes.
+
 ## Player invitation handoff - 0.17.2
 
 The Home Screen lobby accepts private Physical and Online player links before admin sign-in. The browser player view provides a copy action for transferring an invitation from LINE.

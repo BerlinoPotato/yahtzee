@@ -1,5 +1,7 @@
 # Yahtzee Live
 
+When the trusted service supports invitation codes, hosts can choose **Get new code** next to a player. Open **Join with code** in the Yahtzee lobby, enter the six digits and four-digit PIN, then confirm the game and player name. The pair expires after 24 hours. Use **Return to my game** on the same device after joining.
+
 Yahtzee Live supports a shared physical scorecard. The Online expansion adds a virtual table with trusted dice and live spectators. See the release status for current availability. The host creates a 6-, 10- or 13-round game and shares a private link with each player. In the published v0.3.0 game, players enter one score per round. The host opens the next round after everyone confirms. MAIN is the read-only scoreboard.
 
 ## Open a LINE invitation in the Home Screen app

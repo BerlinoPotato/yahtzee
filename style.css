@@ -386,3 +386,8 @@ label.one-tap-setting { display:flex; align-items:center; gap:.5rem; min-height:
 #player-entry summary{cursor:pointer;font-weight:700;min-height:32px;align-content:center}
 #player-entry form,#transfer-seat[open]{display:grid;gap:.5rem}
 #player-entry input{width:100%}#player-entry [hidden]{display:none}
+html:not(.invitation-codes) :is([data-action="issue-code"],[data-online="issue-code"]){display:none}
+#code-entry form:not([hidden]){display:grid;gap:.6rem}
+#code-entry input{display:block;font-size:1.4rem;letter-spacing:.12em}
+#issued-invite{border:1px solid #bacac4;border-radius:14px;padding:1.4rem;color:inherit}
+#issued-invite strong{display:block;font-size:1.65rem;letter-spacing:.12em}

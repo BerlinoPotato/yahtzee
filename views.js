@@ -101,7 +101,8 @@ function button(label, action, { id, pressed, disabled = false, primary = false 
 export function linkActions(renderButton, target, options = {}) {
   const label = (target === 'main' ? 'MAIN' : target) + ' link';
   return renderButton('Share ' + label, 'share-' + target, options) +
-    renderButton('Copy ' + label, 'copy-' + target, options);
+    renderButton('Copy ' + label, 'copy-' + target, options) +
+    (target==='player' ? renderButton('Get new code','issue-code',options) : '');
 }
 
 function scrollTable(label, markup, type = '') {

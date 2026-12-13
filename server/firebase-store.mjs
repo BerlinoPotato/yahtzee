@@ -1,3 +1,4 @@
+import {invitationService} from './invitation-codes.mjs';
 import { randomInt } from 'node:crypto';
 import { elapse, GameError, session, transition } from './turn-engine.mjs';
 
@@ -33,6 +34,7 @@ export function firebaseStore(database) {
   }
 
   return {
+    invitations: invitationService(database),
     sweepRooms: () => sweepRooms(database),
 
     async access(claims) {

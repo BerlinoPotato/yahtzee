@@ -43,6 +43,7 @@ export function onlineServer({ store, verifyIdToken, allowedOrigins, retentionSe
   const consume = userLimit();
   const sweepKey = retentionSecret?.length >= 32 ? Buffer.from('Bearer ' + retentionSecret) : null;
   let sweeping = false;
+  let guestWindow=0, guestRequests=0;
 
   return createServer({ requestTimeout: 15000, headersTimeout: 10000 }, async (request, response) => {
     response.setHeader('Cache-Control', 'no-store');
@@ -62,7 +63,7 @@ export function onlineServer({ store, verifyIdToken, allowedOrigins, retentionSe
       response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     }
     const route = request.url;
-    if (request.method === 'GET' && route === '/health') return send(200, { ok: true, version:manifest.version, roundPodium: true });
+    if (request.method === 'GET' && route === '/health') return send(200, { ok: true, version:manifest.version, roundPodium: true, invitationCodes: true });
     if (route === '/maintenance/retention' && sweepKey) {
       if (request.method !== 'POST') return send(405, { error:'POST required.' });
       const supplied = Buffer.from(request.headers.authorization ?? '');
@@ -73,7 +74,8 @@ export function onlineServer({ store, verifyIdToken, allowedOrigins, retentionSe
       catch { onError(); return send(503, { error:'Cleanup incomplete. Retry the sweep.' }); }
       finally { sweeping = false; }
     }
-    if (!['/online/session','/online/actions','/online/profiles','/online/list','/online/delete','/online/invite'].includes(route)) return send(404, { error: 'Not found.' });
+    const inviteRoute=['/invite/issue','/invite/find','/invite/claim'].includes(route);
+    if (!inviteRoute && !['/online/session','/online/actions','/online/profiles','/online/list','/online/delete','/online/invite'].includes(route)) return send(404, { error: 'Not found.' });
     if (request.method === 'OPTIONS') return send(204);
     if (request.method !== 'POST') {
       response.setHeader('Allow', 'POST, OPTIONS');
@@ -81,6 +83,12 @@ export function onlineServer({ store, verifyIdToken, allowedOrigins, retentionSe
     }
 
     try {
+      if (route === '/invite/find' || route === '/invite/claim') {
+        const now=Date.now();
+        if(now>=guestWindow){guestWindow=now+minute;guestRequests=0;}
+        if(++guestRequests>120) throw new GameError(429,'Too many attempts. Try again in a minute.');
+        return send(200,await store.invitations.enter(await readJson(request,512),route==='/invite/claim'));
+      }
       const token = request.headers.authorization?.match(/^Bearer ([A-Za-z0-9_.-]{1,6000})$/i)?.[1];
       if (!token) throw new GameError(401, 'A valid Firebase login is required.');
       let claims;
@@ -93,6 +101,10 @@ export function onlineServer({ store, verifyIdToken, allowedOrigins, retentionSe
       const body = await readJson(request, route === '/online/profiles' ? 340 * 1024 : route === '/online/actions' ? 20 * 1024 : 8192);
       if (route === '/online/profiles' && body.action !== 'profiles') throw new GameError(400,'Expected profile changes.');
       const {admin, solo} = await store.access(claims);
+      if (route === '/invite/issue') {
+        if (!admin) throw new GameError(403,'Administrator access is required.');
+        return send(200,await store.invitations.issue(body));
+      }
       if (route === '/online/list' || route === '/online/delete' || route === '/online/invite') {
         if (!admin) throw new GameError(403, 'Administrator access is required.');
         if (route === '/online/list') return send(200, await store.list());

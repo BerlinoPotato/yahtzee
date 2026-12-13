@@ -1,0 +1,122 @@
+import {ONLINE_ENDPOINT} from './config.js';
+import {getAdminUser} from './admin-auth.js';
+import {readRoute,playerInviteHash} from './client-state.js';
+
+const entry=document.querySelector('#code-entry'), form=entry.querySelector('form');
+const confirm=entry.querySelector('[data-confirm]'), status=entry.querySelector('[role=status]');
+const resume=document.querySelector('#resume-invite'), dialog=document.querySelector('#issued-invite');
+// Keep the claimed seat on this device without writing the player URL to web storage.
+async function seatStore() {
+  return new Promise((resolve,reject)=>{
+    const open=indexedDB.open('yahtzee-player-seat',1);
+    open.onupgradeneeded=()=>open.result.createObjectStore('seat');
+    open.onsuccess=()=>resolve(open.result);
+    open.onerror=()=>reject(open.error);
+  });
+}
+async function rememberSeat(url) {
+  const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(url));
+  const db=await seatStore();
+  try {await new Promise((resolve,reject)=>{
+    const tx=db.transaction('seat','readwrite');tx.objectStore('seat').put({key,iv,data},'last');
+    tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
+  });} finally {db.close();}
+}
+async function lastSeat() {
+  const db=await seatStore();
+  try {
+    const row=await new Promise((resolve,reject)=>{
+      const get=db.transaction('seat').objectStore('seat').get('last');get.onsuccess=()=>resolve(get.result);get.onerror=()=>reject(get.error);
+    });
+    if(row)return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:row.iv},row.key,row.data));
+  } finally {db.close();}
+}
+let home=false,available=false,device='',revision=0;
+
+async function request(action,body,token) {
+  const headers={'Content-Type':'application/json'};
+  if(token) headers.Authorization='Bearer '+token;
+  const response=await fetch(ONLINE_ENDPOINT+'/invite/'+action,{method:'POST',headers,body:JSON.stringify(body),referrerPolicy:'no-referrer'});
+  const data=await response.json();
+  if(!response.ok)throw Error(data.error||'Please try again.');
+  return data;
+}
+function reset() {
+  revision++;form.reset();form.hidden=false;confirm.hidden=true;status.textContent='';
+  form.querySelector('button').disabled=false;confirm.querySelector('[data-claim]').disabled=false;
+}
+export async function updateCodeEntry(join) {
+  home=join;entry.hidden=!join||!available;resume.hidden=true;
+  if(!join){reset();entry.open=false;return;}
+  try {
+    const hash=playerInviteHash(await lastSeat(),location.href);
+    if(hash&&home){resume.href=hash;resume.hidden=false;}
+  } catch { /* Storage is optional. */ }
+}
+if(ONLINE_ENDPOINT)fetch(ONLINE_ENDPOINT+'/health').then(r=>r.json()).then(data=>{
+  if(data.invitationCodes===true){
+    available=true;document.documentElement.classList.add('invitation-codes');updateCodeEntry(home);
+  }
+}).catch(()=>{});
+form.elements.code.oninput=()=>{
+  const digits=form.elements.code.value.replace(/\D/g,'').slice(0,6);
+  form.elements.code.value=digits.length>3?digits.slice(0,3)+' '+digits.slice(3):digits;
+};
+function credentials(){return {code:form.elements.code.value.replace(/\s/g,''),pin:form.elements.pin.value,device};}
+form.onsubmit=async e=>{
+  e.preventDefault();
+  if(!/^\d{6}$/.test(credentials().code)){status.textContent='Enter the six-digit invitation code.';return;}
+  const turn=++revision;
+  if(!device){
+    try {device=sessionStorage.getItem('yahtzee.inviteAttempt')||'';} catch { /* Optional. */ }
+    if(!/^[0-9a-f]{32}$/.test(device))device=crypto.randomUUID().replaceAll('-','');
+    try {sessionStorage.setItem('yahtzee.inviteAttempt',device);} catch { /* Retry in this tab. */ }
+  }
+  const button=form.querySelector('button');button.disabled=true;status.textContent='';
+  try {
+    const result=await request('find',credentials());
+    if(turn!==revision)return;
+    confirm.querySelector('h2').textContent=result.game;confirm.querySelector('p').textContent='Join as '+result.player+'?';
+    form.hidden=true;confirm.hidden=false;confirm.querySelector('[data-claim]').focus();
+  } catch(error){if(turn===revision)status.textContent=error.message;}
+  finally{if(turn===revision)button.disabled=false;}
+};
+confirm.querySelector('[data-back]').onclick=()=>{reset();form.elements.code.focus();};
+confirm.querySelector('[data-claim]').onclick=async e=>{
+  const button=e.currentTarget,turn=revision;button.disabled=true;status.textContent='';
+  try {
+    const {hash}=await request('claim',credentials());
+    if(turn!==revision)return;
+    const url=new URL(location.href);url.hash=hash;
+    if(!playerInviteHash(url.href,location.href))throw Error('Invalid player link.');
+    try { await rememberSeat(url.href); } catch { /* Current session still works. */ }
+    location.hash=hash;
+  } catch(error){if(turn===revision)status.textContent=error.message;}
+  finally {if(turn===revision)button.disabled=false;}
+};
+let issueSequence=0;
+dialog.addEventListener('close',()=>{ issueSequence++; for(const field of dialog.querySelectorAll('[data-code],[data-pin]'))field.textContent=''; });
+document.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-action="issue-code"],[data-online="issue-code"]');
+  if(!button||!available)return;
+  event.preventDefault();event.stopImmediatePropagation();
+  const original=location.hash,route=readRoute(original);
+  if(route.kind!=='admin')return;
+  dialog.querySelector('[data-seat]').textContent='Preparing invitation...';
+  for(const key of ['code','pin','expiry'])dialog.querySelector('[data-'+key+']').textContent='';
+  const seq=++issueSequence;
+  dialog.showModal();
+  try{
+    const token=await (await getAdminUser()).getIdToken();
+    const result=await request('issue',{mode:route.mode==='online'?'online':'physical',gameId:route.id,slot:button.dataset.id},token);
+    if(location.hash!==original||!dialog.open||seq!==issueSequence)return;
+    dialog.querySelector('[data-seat]').textContent=result.game+' / '+result.player;
+    dialog.querySelector('[data-code]').textContent=result.code.slice(0,3)+' '+result.code.slice(3);
+    dialog.querySelector('[data-pin]').textContent=result.pin;
+    dialog.querySelector('[data-expiry]').textContent='Expires '+new Date(result.expires).toLocaleString();
+  }catch(error){if(dialog.open&&seq===issueSequence)dialog.querySelector('[data-seat]').textContent=error.message;}
+},true);
+window.addEventListener('hashchange',()=>{if(dialog.open)dialog.close();});
+

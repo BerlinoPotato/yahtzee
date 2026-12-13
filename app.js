@@ -1,3 +1,4 @@
+import {updateCodeEntry} from './invite-ui.js';
 import './js/score-compare.js';
 import { scoreOptions, scoresForRound } from './js/dice-scoring.mjs';
 import { FirebaseGame, createFirebaseClient, clearPhysicalInvites, listPhysicalGames, deletePhysicalGame } from './firebase-provider.js';
@@ -215,6 +216,7 @@ function showPlayerEntry(route) {
   const handoff=route.kind==='play' && !!route.secret && !navigator.standalone &&
     !matchMedia('(display-mode: standalone)').matches;
   playerEntry.hidden=!join&&!handoff;
+  updateCodeEntry(join);
   joinSeat.hidden=!join;transferSeat.hidden=!handoff;
   if(!join){joinSeat.open=false;joinSeat.querySelector('input').value='';joinSeat.querySelector('[role=status]').textContent='';}
   transferSeat.querySelector('input').value='';
