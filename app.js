@@ -13,6 +13,18 @@ import { CATEGORIES, escape, gameCatalog, lineSignInHandoff, loginView, preserve
 const app = document.querySelector('#app');
 const adminBar = document.querySelector('#admin-bar');
 const catalog = document.querySelector('#admin-catalog');
+function trayPosition() {
+  try { return localStorage.getItem('yahtzee.togetherTray')==='bottom'?'bottom':'top'; }catch{return 'top';}
+}
+document.documentElement.dataset.togetherDock=trayPosition();
+document.addEventListener('focusin',event=>{
+  if(event.target.matches('[data-tray-position]'))event.target.value=document.documentElement.dataset.togetherDock;
+});
+document.addEventListener('change',event=>{
+  if(!event.target.matches('[data-tray-position]'))return;
+  document.documentElement.dataset.togetherDock=event.target.value;
+  try {localStorage.setItem('yahtzee.togetherTray',event.target.value);}catch{/* Session preference. */}
+});
 const accounts = {admin:{status:'checking'},solo:{status:'checking'}};
 const observed = new Set();
 let catalogState;

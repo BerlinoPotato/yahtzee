@@ -198,6 +198,7 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
   sun.position.set(-4, 8, 2);
   scene.add(sun);
   const resources = new Set();
+  const sharedTray = !focus && Boolean(host.closest('.online-together'));
   const compact = !focus && Boolean(host.closest('[data-player-rail]'));
   if (!compact && !focus) tray(scene, resources);
   const pieces = buildDice(scene, resources);
@@ -535,8 +536,8 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
       const position = focus
         ? piece.rest.clone()
         : new Vector3(homeX[index], level, held[index] ? -2.03 : homeZ[index]);
-      const naturalRest = focus || (compact && activeTheme?.offline);
-      const rotation = (naturalRest && piece.restRotation) || new Quaternion(...faceUp(dice[index], (index - 2) * 0.13));
+      const naturalRest = focus || (!sharedTray && compact && activeTheme?.offline);
+      const rotation = (naturalRest && piece.restRotation) || new Quaternion(...faceUp(dice[index], sharedTray ? 0.12 : (index - 2) * 0.13));
       piece.phase = held[index] ? 'held' : 'settled';
       const order = roll.indexOf(index);
       if (order >= 0) {

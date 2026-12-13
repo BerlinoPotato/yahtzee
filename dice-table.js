@@ -173,7 +173,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
     const count = model?.dice.length ? model.held.filter(value => !value).length : 5;
     const unavailable = rolling || !canRoll || count === 0 || rollsRemaining === 0;
     for (const button of rollButtons) {
-      button.disabled = !onSettings && unavailable;
+      button.disabled = (!onSettings || root.closest('.online-together')) && unavailable;
       if (onSettings) button.dataset.rollUnavailable = String(unavailable);
     }
     for (const label of playerLabels) label.textContent = state?.activeName || '';

@@ -79,7 +79,7 @@ test('a waiting player sees the live table and their own scorecard', () => {
   assert.match(markup,/data-online-table/);
   for (const slot of ['0','1']) {
     const card = renderOnline({...state,slot});
-    assert.match(card,/<details[^>]*data-score-review[^>]*open/);
+    assert.match(card,/<details[^>]*data-score-review>/);
     assert.equal((card.match(/class="score-table category-table"/g)||[]).length,1);
     assert.match(card,/>R6<\/th>/);
   }
@@ -110,9 +110,9 @@ test('the active player previews and confirms in the unused current-round cell o
   const html = renderOnline(s);
   const row = html.match(/<tr><th scope="row"><span class="category">Chance<\/span>.*?<\/tr>/)[0];
   const cells = [...row.matchAll(/<td\b[^>]*>(.*?)<\/td>/g)].map(m=>m[1]);
-  assert.match(cells[1],/>CONFIRM<\/button>/);
-  assert.match(cells[1],/15 points/);
-  assert.match(cells[1],/data-online="confirm"/);
+  assert.match(cells[0],/>CONFIRM<\/button>/);
+  assert.match(cells[0],/15 points/);
+  assert.match(cells[0],/data-online="confirm"/);
   assert.equal((html.match(/data-online="confirm"/g)||[]).length,1);
   assert.equal((html.match(/<table class="score-table category-table"/g)||[]).length,1);
   assert.doesNotMatch(html,/online-options|data-online="select" data-id="0"/);
@@ -164,7 +164,7 @@ test('Online scoring opens fresh categories each column and previews a cross wit
   assert.match(html,/Turn 2 of 13/);
   assert.match(html,/1\/13 categories/);
   const selected = html.match(/<td class="online-choice selected"[^>]*>(.*?)<\/td>/)[1];
-  assert.match(selected,/Cross out/);
+  assert.match(selected,/Confirm Ones, 0 points/i);
   assert.match(selected,/data-online="confirm"/);
   assert.doesNotMatch(html,/100 Yahtzee bonus|data-online="select" data-id="1"/);
   assert.match(html,/data-online="select" data-id="11"/);

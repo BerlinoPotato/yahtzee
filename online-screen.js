@@ -3,7 +3,7 @@ import {soloSeats} from './lobby.js';
 import {roundPodium} from './podium.js';
 import {profileEditor,rosterChanges} from './profile.js';
 import {deliverResult} from './result-export.js';
-import {getOneTapScoring, deliverLink} from './client-state.js';
+import {getOneTapScoring, setOneTapScoring, deliverLink} from './client-state.js';
 import { OnlineService } from './online-provider.js';
 import { CATEGORIES, preserveScoreFade, revealScorecardColumn, scorecardColumn } from './views.js';
 import {scoreRecapEnabled} from './dice-model.js';
@@ -95,7 +95,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
     const player = turn && game.players.find(p => p.id === turn.slot);
     const waitingPlayer = player && !turn.rolls && game.status === 'playing'
       ? {name:player.name || 'Player ' + (Number(player.id)+1),avatar:player.avatar,own:controls.active} : null;
-    return {...lastDice,waitingPlayer,active:controls.active && s.online && !s.denied,version:game.version,canRoll:controls.roll,canHold:controls.hold,cues,silent:silentSnapshot,
+    return {...lastDice,waitingPlayer,activeName:player?.name,active:controls.active && s.online && !s.denied,version:game.version,canRoll:controls.roll,canHold:controls.hold,cues,silent:silentSnapshot,
       timerId:turn?.deadlineAt ? turn.id + ':' + turn.deadlineAt : '',
       secondsLeft:turn?.deadlineAt ? Math.max(0,Math.ceil((turn.deadlineAt-s.now)/1000)) : null};
   }
@@ -144,7 +144,9 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
     if (renderPromise || !tableNode) return;
     renderPromise = import('./dice-table.js').then(({mountDiceTable}) => {
       if (!current() || !tableNode) return;
-      renderer = mountDiceTable(tableNode,{focusOpener:false, allowOneTap:!s.game.solo,
+      const together=Boolean(tableNode.closest('.online-together'));
+      renderer = mountDiceTable(tableNode,{focusOpener:false,
+        onSettings:together?()=>{const panel=root.querySelector('.table-tools details');if(panel)panel.open=true;}:undefined, allowOneTap:!s.game.solo,
         onThrow:() => play('roll'), onSelect:index => play('hold',index),
         onRollingChange:rolling => {
           if (current() && s.rolling !== rolling) { s.rolling = rolling; queueMicrotask(draw); }
@@ -573,7 +575,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
       }
       return;
     }
-    if (event.type === 'change' && field.matches('[data-one-tap-scoring]')) draw();
+    if (event.type === 'change' && field.matches('[data-one-tap-scoring]')) {setOneTapScoring(field.checked);draw();}
     if (field.form?.dataset.onlineForm && field.name) {
       s.form[field.name] = field.value;
       if (field.form.dataset.onlineForm === 'create-solo' && ['playerName','robotCount'].includes(field.name)) {

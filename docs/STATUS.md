@@ -1,5 +1,11 @@
 # Yahtzee Live status
 
+## Play Together scorecard and dice tray - 0.19.0
+
+The Physical and Online player screens use a current-round table with one column per authorized player. Your seat comes first and the active column is highlighted. Online uses server dice, tap-to-hold controls and equal resting angles. Physical uses five unknown dice and its existing score-entry dialog. Both trays support top and bottom docking.
+
+Local acceptance passed all 174 unit tests, the two-seat Physical scoring and dock/reload test, and the full six-round Online browser game across separate host, player and scoreboard sessions. Three Online tray widths passed five-die hit checks. Six-player Physical samples fit the game viewport at 345, 430, 768 and 1366 pixels wide. These are browser checks, not physical-device measurements.
+
 ## Six-digit invitation codes and verification PINs - 0.18.0
 
 Trusted service 0.12.0 issues a unique code and an independent four-digit PIN for a Physical or Online seat. Confirmation consumes the invitation. A replacement retires the previous pair and activation expires after 24 hours. The frontend shows code entry when the service advertises support. Emulator browser acceptance covered independent claimants, invalid PINs and returning to the claimed seat in both modes.

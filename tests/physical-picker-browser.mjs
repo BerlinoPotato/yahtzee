@@ -32,6 +32,17 @@ try{
   await a.waitForURL(url=>url.href===copied);
   assert.ok(await a.locator('#transfer-seat').isHidden());
   await loginAdmin(main);await submit(host,'advance').click();
+  const dock=a.locator('.table-tools [data-tray-position]');
+  await a.locator('.table-tools summary').first().click();
+  await dock.selectOption('bottom');
+  await a.locator('.table-tools summary').first().click();
+  const geometry=await a.locator('.together-game').evaluate(el=>({
+    tray:el.querySelector('.physical-tray').getBoundingClientRect().top,
+    board:el.querySelector('.physical-board').getBoundingClientRect().bottom,
+    dice:el.querySelectorAll('.unknown-die').length
+  }));
+  assert.equal(geometry.dice,5);
+  assert.ok(geometry.tray>=geometry.board-1);
   await a.locator('[data-action=physical-settings]').click();
   await a.getByRole('button',{name:'Sky',exact:true}).click();
   await a.getByRole('button',{name:'Cute cat',exact:true}).click();
@@ -57,5 +68,6 @@ try{
   await b.getByRole('button',{name:'Confirm 0 points',exact:true}).click();
   await a.reload();await a.locator('.physical-board [data-score-player="1"]').waitFor();
   assert.equal(await a.locator('.physical-board [data-score-player="0"] .locked-mark').innerText(),'17');
+  assert.equal(await dock.inputValue(),'bottom');
   console.log('PASS two human seats, settings, running Chance, manual cap, zero, immutable score handoff, admin and MAIN, reload.');
 } finally {await browser.close();}

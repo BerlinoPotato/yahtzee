@@ -62,6 +62,18 @@ async function verifyTableTurn(a,b,main) {
   for(const p of [b,main]) assert.equal(await rollButton(p).isDisabled(),true);
   await rollButton(a).click();
   const first = await waitSettled(1);
+  for(const width of [345,430,690]){
+    await a.setViewportSize({width,height:932});
+    await a.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const checks=await a.locator('[data-dice-index]').evaluateAll(nodes=>nodes.map(node=>{
+      const r=node.getBoundingClientRect();
+      return node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    }));
+    assert.deepEqual(checks,Array(5).fill(true),'All five dice can be tapped at '+width+'px');
+    assert.equal(await a.locator('.dice-play-area').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(212, 229, 239)');
+  }
+  await a.setViewportSize({width:360,height:820});
+  assert.equal(await b.locator('[data-dice-action=roll]').isVisible(),false);
   if(process.env.CAPTURE_TABLE) await a.locator('[data-online-table]').screenshot({path:'.local/online-table.png'});
   const hitbox = await die(a,0).evaluate(el => {
     const {width,height} = el.getBoundingClientRect();
@@ -107,9 +119,9 @@ try {
   await Promise.all([active(a).waitFor(),watcher(b,'Alice').waitFor(),watcher(main,'Alice').waitFor()]);
   await Promise.all([fits(a),fits(b),fits(main)]);
   const reviewOpen = () => b.locator('[data-score-review]').getAttribute('open');
-  assert.notEqual(await reviewOpen(),null);
+  assert.equal(await reviewOpen(),null);
+  assert.equal(await b.locator('.together-board thead th').count(),3);
   assert.equal(await b.locator('.category-table thead th').count(),8);
-  await b.locator('[data-score-review] summary').click();
   stage = 'live roll and holds';
   await verifyTableTurn(a,b,main);
   assert.equal(await reviewOpen(),null);
@@ -120,15 +132,15 @@ try {
   await chance.click();
   await action(a,'confirm').waitFor();
   await b.context().setOffline(false);
-  await b.locator('.connection').filter({hasText:'Live'}).waitFor();
+  await b.locator('.connection').filter({hasText:'Live'}).waitFor({state:'attached'});
   await main.reload();
   await action(a,'confirm').click();
   await Promise.all([watcher(a,'Bo').waitFor(),active(b).waitFor(),watcher(main,'Bo').waitFor()]);
   stage = 'complete six rounds';
   for (const p of [a,b]) {
-    await p.locator('.dice-settings summary').click();
-    await p.locator('[data-one-tap-scoring]').check();
-    await p.locator('.dice-settings summary').click();
+    await p.locator('.table-tools summary').click();
+    await p.locator('.table-tools [data-one-tap-scoring]').check();
+    await p.locator('.table-tools summary').click();
   }
   for(let turn=1;turn<2*6*13;turn++) {
     if (turn % 26 === 0) {
