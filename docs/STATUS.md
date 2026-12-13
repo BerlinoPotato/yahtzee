@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## Confirmed interface milestone - 2026-12-13
+
+The owner confirmed the shipped Offline Solo 0.16.1 interface as the baseline for future design reviews. Use [confirmed-interface-0.16.1](https://github.com/BerlinoPotato/yahtzee/tree/confirmed-interface-0.16.1) to compare proposed changes with the exact approved release (commit `bd9b74b`).
+
 ## Frontend 0.16.1 - iPhone Home Screen sizing and dice touch targets
 
 The [offline comparison](superpowers/specs/2026-12-13-offline-iphone-repair.html) reproduces the reported 59 px gap using different viewport-unit and workspace heights. The game restores the default Home Screen status-bar mode from the earlier release and fits the scorecard to the measured workspace. Each compact die uses its full touch lane. Holding remains available after the first and second rolls. A [WebKit report](https://bugs.webkit.org/show_bug.cgi?id=313800) documents the matching standalone viewport discrepancy. Native iPhone verification remains pending.
