@@ -9,11 +9,26 @@ try {
   await page.getByText('Ready for offline play',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Start match'}).click();
   await page.locator('.dice-throw-right').waitFor();
+  const menu=page.locator('#offline-menu'),settings=page.locator('#offline-settings');
+  await page.getByRole('button',{name:'Show dice',exact:true}).press('Shift+F10');
+  await menu.getByRole('button',{name:'Settings'}).click();
+  await settings.getByRole('button',{name:'Bottom',exact:true}).click();
+  await settings.getByLabel('Tray tone').selectOption('lilac');
+  assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'),'#f3efea');
+  await page.reload();
+  await page.locator('.dice-throw-right').waitFor();
+  assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'),'#f3efea');
+  await page.getByRole('button',{name:'Show dice',exact:true}).press('Shift+F10');
+  await menu.getByRole('button',{name:'Settings'}).click();
+  await settings.getByRole('button',{name:'Top',exact:true}).click();
+  assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'),'#edeaf3');
+  await settings.getByLabel('Tray tone').selectOption('mist');
+  await settings.getByRole('button',{name:'Close',exact:true}).click();
   // Keep the live tray and production page shell while cycling fixed hands and rosters.
   let cases = 0;
   const failures=[];
   const sizes=[[360,780],[430,932],[744,1133],[820,1180],[1032,1376],[1366,768]];
-  const orientations=sizes.flatMap(([w,h])=>[[w,h],[h,w]]);
+  const orientations=[[320,568],...sizes.flatMap(([w,h])=>[[w,h],[h,w]])];
   for (const [dock,layout] of [['top','totals'],['bottom','totals'],['top','tray'],['bottom','tray']]) {
     await page.evaluate(([dock,layout])=>{Object.assign(document.body.dataset,{dock,layout});},[dock,layout]);
     for (const [width,height] of orientations) {
@@ -28,12 +43,19 @@ try {
           const choices=choiceCells(game,[],options,2,{online:true,offline:true,oneTap:false});
           const card=document.getElementById('offline-card');
           card.innerHTML=soloScorecard(game,players[0],2,choices,false,{offline:true});
-          card.style.setProperty('--offline-card-top',card.getBoundingClientRect().top+'px');
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
           const violations=[];
           const split=innerWidth>innerHeight && innerHeight<=600;
           const tables=[...card.querySelectorAll('table')];
           if(tables.length!==(split?2:1)) violations.push('table split');
           const rect=el=>el.getBoundingClientRect();
+          const bottomDock=document.body.dataset.dock==='bottom';
+          const edge=bottomDock?document.querySelector('#offline-rail .dice-tray'):card.querySelector('.grand-total');
+          const bottom=rect(edge).bottom;
+          if(Math.abs(bottom-innerHeight)>1) violations.push('last game surface ends at '+bottom);
+          const workspace=document.getElementById('app');
+          if(workspace.scrollHeight>workspace.clientHeight+1) violations.push('extra workspace scroll '+(workspace.scrollHeight-workspace.clientHeight));
+          if(document.documentElement.scrollHeight>innerHeight+1) violations.push('extra document scroll '+(document.documentElement.scrollHeight-innerHeight));
           for(const table of tables) {
             if(rect(table).bottom>innerHeight+1 || rect(table).right>innerWidth+1) violations.push('table overflow '+JSON.stringify(rect(table)));
             for(const heading of [...table.tHead.rows[0].cells].slice(1)) {
@@ -72,4 +94,32 @@ try {
   }
   assert.deepEqual(failures,[]);
   console.log('PASS '+cases+' offline scorecard device/orientation/player-count combinations');
+  if(browser.browserType().name()==='chromium'){
+    const cdp=await page.context().newCDPSession(page);
+    for(const [width,height,top,bottom] of [[430,932,59,34],[932,430,0,21]]){
+      await page.setViewportSize({width,height});
+      await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top,bottom,left:0,right:0}});
+      for(const dock of ['top','bottom']){
+        for(const layout of ['totals','tray']){
+          await page.evaluate(([dock,layout])=>Object.assign(document.body.dataset,{dock,layout}),[dock,layout]);
+          await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+          const geometry=await page.evaluate(()=>{
+            const app=document.getElementById('app');
+            const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+            const stage=rect('#offline-rail .dice-tray');
+            return {
+              top:app.getBoundingClientRect().top, bottom:document.body.dataset.dock==='top'?rect('.grand-total').bottom:stage.bottom,
+              extraScroll:app.scrollHeight-app.clientHeight, background:getComputedStyle(document.body).backgroundColor,
+              header:rect('#offline-card thead').top,
+            };
+          });
+          const description=JSON.stringify({width,height,dock,layout,geometry});
+          assert.equal(geometry.top,top,description);
+          assert.ok(geometry.header>=top && Math.abs(geometry.bottom-height)<=1 && geometry.extraScroll<=1,description);
+          assert.equal(geometry.background,dock==='top'?'rgb(220, 234, 241)':'rgb(243, 239, 234)',description);
+        }
+      }
+    }
+    console.log('PASS 8 emulated safe-area dock/layout/orientation combinations');
+  }
 } finally {await browser.close();}

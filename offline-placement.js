@@ -5,17 +5,21 @@ const steps = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}
 export function createOfflinePlacement(doc) {
   const win = doc.defaultView, picker = doc.getElementById('offline-roll-position');
   let storage, restoreButton;
-  let dock='top', corner='', point;
+  let dock='top', corner='', side='right', point;
   try {
     storage = win.localStorage;
     const saved = JSON.parse(storage.getItem(placementKey)) || {};
     dock = saved.dock === 'bottom' ? 'bottom' : 'top';
+    if (saved.dock || storage.getItem('yahtzee.rollSide') === 'left') side='';
+    if (saved.side==='left' || saved.side==='right') side=saved.side;
     if (corners.includes(saved.corner)) corner = saved.corner;
     else if (!saved.dock && storage.getItem('yahtzee.rollSide') === 'left') corner = 'top-left';
-    if (Array.isArray(saved.point) && saved.point.length===2 && saved.point.every(Number.isFinite)) point=saved.point;
+    if (Array.isArray(saved.point) && saved.point.length===2 && saved.point.every(Number.isFinite)) {
+      point=saved.point;
+    }
   } catch { /* Use default placement if storage is unavailable. */ }
   function save() {
-    try { storage?.setItem(placementKey,JSON.stringify({dock,corner,point})); } catch { /* Session only. */ }
+    try { storage?.setItem(placementKey,JSON.stringify({dock,corner,side,point})); } catch { /* Session only. */ }
   }
   function updateDock() {
     doc.body.dataset.dock=dock;
@@ -24,17 +28,25 @@ export function createOfflinePlacement(doc) {
     }
   }
   updateDock();
-  picker.value = corner;
+  const pickerValue = ()=>side ? 'tray-'+side : corner;
+  picker.value = pickerValue();
   doc.getElementById('offline-settings').addEventListener('click',event=>{
     const next=event.target.closest('button[data-dock]')?.dataset.dock;
-    if (next==='top' || next==='bottom') { dock=next; updateDock(); save(); }
+    if (next==='top' || next==='bottom') { dock=next; updateDock(); restoreButton?.(); save(); }
   });
   picker.addEventListener('change',()=>{
-    corner=picker.value; point=undefined; restoreButton?.(); save();
+    const value=picker.value;
+    const rect=doc.querySelector('#offline-rail .dice-throw-right')?.getBoundingClientRect();
+    const tray=doc.querySelector('#offline-rail .dice-play-area')?.getBoundingClientRect();
+    point=!value && rect && tray ? [rect.left,dock==='top' ? tray.bottom+6 : tray.top-rect.height-6] : undefined;
+    side=value==='tray-left' ? 'left' : value==='tray-right' ? 'right' : '';
+    corner=corners.includes(value) ? value : '';
+    restoreButton?.(); save();
   });
 
   return (root,{onSettings}) => {
     const rail = root.closest('#offline-rail');
+    const area = root.querySelector('.dice-play-area');
     const button = root.querySelector('.dice-throw-right');
     const opener = root.querySelector('.offline-dice-opener');
     const events = new AbortController();
@@ -55,20 +67,40 @@ export function createOfflinePlacement(doc) {
       button.style.top=next[1]+'px';
       return next;
     }
+    let press, holdTimer, suppressClick=false;
+    function slotAt([left,top]) {
+      const rect=area.getBoundingClientRect();
+      const x=left+button.offsetWidth/2, y=top+button.offsetHeight/2;
+      if (!rect.width || !rect.height || x<rect.left || x>rect.right || y<rect.top || y>rect.bottom) return '';
+      return x<rect.left+rect.width/2 ? 'left' : 'right';
+    }
     function restore() {
+      if (press?.moved) return;
       button.dataset.corner=corner;
-      if (corner || !point) {
-        button.style.removeProperty('left');
-        button.style.removeProperty('top');
-      } else position(...point);
-      if (picker) picker.value=corner;
+      button.toggleAttribute('data-snapped',Boolean(side));
+      button.style.removeProperty('left');
+      button.style.removeProperty('top');
+      let occupied=side;
+      if (!side) {
+        if (point && !corner) position(...point);
+        const rect=button.getBoundingClientRect();
+        occupied=slotAt([rect.left,rect.top]);
+        if (occupied && !corner) {
+          side=occupied; point=undefined;
+          button.style.removeProperty('left');
+          button.style.removeProperty('top');
+          button.setAttribute('data-snapped','');
+          save();
+        }
+      }
+      area.dataset.slot=occupied;
+      picker.value=pickerValue();
     }
     restoreButton=restore;
     restore();
     const observer = new ResizeObserver(()=>{ syncRailHeight(); restore(); });
     observer.observe(rail);
     listen(win,'resize',restore);
-    let press, holdTimer, suppressClick=false;
     button.title='Drag to move. Hold for Settings.';
     button.setAttribute('aria-description','Use arrow keys to move. Hold or press Shift F10 for Settings and Roll button positions.');
     function openSettings() {
@@ -91,15 +123,21 @@ export function createOfflinePlacement(doc) {
       if (!press.moved && Math.hypot(dx,dy)<10) return;
       win.clearTimeout(holdTimer);
       press.moved=suppressClick=true;
+      button.removeAttribute('data-snapped');
       press.point=position(press.left+dx,press.top+dy);
+      area.dataset.slot=slotAt(press.point);
     }
     listen(button,'pointermove',move);
     listen(button,'pointerup',event=>{
       if (event.pointerId!==press?.id) return;
       move(event);
       win.clearTimeout(holdTimer);
-      if (press.moved) {point=press.point; corner=''; restore(); save();}
+      const dropPoint=press.point;
       press=null;
+      if (dropPoint) {
+        side=slotAt(dropPoint); corner=''; point=side ? undefined : dropPoint;
+        restore(); save();
+      }
     });
     function cancel(event) {
       if (event.pointerId!==press?.id) return;
@@ -126,7 +164,14 @@ export function createOfflinePlacement(doc) {
       if (!step) return;
       event.preventDefault();
       const rect=button.getBoundingClientRect(), amount=event.shiftKey?40:12;
-      corner=''; point=position(rect.left+step[0]*amount,rect.top+step[1]*amount);
+      const tray=area.getBoundingClientRect();
+      if (side && step[0]) {
+        side=step[0]<0 ? 'left' : 'right';
+      } else {
+        let y=rect.top+step[1]*amount;
+        if (side) y=step[1]<0 ? tray.top-rect.height-amount : tray.bottom+amount;
+        side=''; corner=''; point=[rect.left+step[0]*amount,y];
+      }
       restore(); save();
     });
 

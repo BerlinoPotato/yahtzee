@@ -391,7 +391,13 @@ button.dice-tap[aria-pressed="true"]:hover { background: transparent; }
 }
 
 body[data-dock] #offline-rail .dice-table {container-type:normal}
-body[data-dock] #offline-rail .dice-play-area {grid-template:"tray" auto / minmax(0,1fr)}
+body[data-dock] #offline-rail .dice-play-area {position:relative; --slot-width:98px; grid-template:"tray" auto / minmax(0,1fr)}
+body[data-dock] #offline-rail .dice-play-area[data-slot="left"] {grid-template:"slot tray" auto / var(--slot-width) minmax(0,1fr)}
+body[data-dock] #offline-rail .dice-play-area[data-slot="right"] {grid-template:"tray slot" auto / minmax(0,1fr) var(--slot-width)}
+body[data-dock] #offline-rail .dice-throw-right[data-snapped] {
+  position:absolute; grid-area:slot; inset:0 0 var(--stage-inset,0px); margin:auto;
+  height:min(65px,calc(100% - var(--stage-inset,0px)));
+}
 body[data-dock] #offline-rail .dice-throw-right {
   --safe-left:env(safe-area-inset-left); --safe-right:env(safe-area-inset-right);
   --safe-top:env(safe-area-inset-top); --safe-bottom:env(safe-area-inset-bottom);
@@ -400,7 +406,7 @@ body[data-dock] #offline-rail .dice-throw-right {
   --roll-top:max(6px,env(safe-area-inset-top));
   --roll-bottom:calc(100dvh - 65px - max(6px,env(safe-area-inset-bottom)));
   position:fixed; z-index:8; left:var(--roll-right); top:var(--roll-top);
-  width:98px; height:65px; touch-action:none; cursor:grab; border-radius:13px; font-size:17px;
+  width:var(--slot-width); height:65px; touch-action:none; cursor:grab; border-radius:13px; font-size:17px;
 }
 body[data-dock=bottom] #offline-rail .dice-throw-right {top:calc(100dvh - var(--tray-space,84px) - 12px)}
 body[data-dock] #offline-rail .dice-throw-right[data-corner$="-left"] {left:var(--roll-left)}

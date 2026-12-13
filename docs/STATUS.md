@@ -1,5 +1,11 @@
 # Yahtzee Live status
 
+## Frontend 0.16.0 - Snap Roll into the dice tray
+
+The owner approved the [interactive tray review](superpowers/specs/2026-12-13-offline-snap-tray.html). Roll can snap beside all five dice or float over the scorecard. The active match uses the available height beneath an opaque status surface. In the bottom dock, the dice stage itself extends to the edge. In the top dock, the running total extends to the edge.
+
+Local verification covered 260 layouts each in Chrome and WebKit, eight Chrome safe-area scenarios, and individual hold targets at three phone dimensions in both engines. The 167 unit checks, 10 Auth/Database emulator rules checks, and offline cold-launch check passed. Native iPhone system rendering requires physical-device confirmation.
+
 ## Frontend 0.15.0 - Offline Solo table and celebration
 
 The owner approved the [interactive review](superpowers/specs/2026-12-13-offline-roll-celebration.html). The update includes visual dice finishes, neutral offline lighting, a stable compact landing angle, dockable dice, a movable Roll button, larger totals or tray, auto-hiding Show dice, scoring with the expanded dice visible, and safe replacement of an unfinished match. The 0.84-second winning call plays on settlement. Its source is the CC0 [recorded Yahtzee call by MutilatorBCB](https://freesound.org/people/MutilatorBCB/sounds/691376/).

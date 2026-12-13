@@ -36,11 +36,18 @@ for (const control of [tone, speed, center, layout]) {
 if (Number.isInteger(options.scale) && options.scale >= 10 && options.scale <= 100) scale.value = options.scale;
 const compare = el('offline-compare');
 compare.setAttribute('aria-pressed', String(options.compare === true));
+function syncStatusColor() {
+  document.querySelector('meta[name="theme-color"]').content =
+    getComputedStyle(document.body).getPropertyValue('--offline-status-color').trim();
+}
+settings.addEventListener('click',event=>{
+  if(event.target.closest('button[data-dock]')) syncStatusColor();
+});
 function applyPreferences() {
   document.body.dataset.layout = layout.value;
   el('app').toggleAttribute('data-comparing', compare.getAttribute('aria-pressed') === 'true');
   document.documentElement.style.setProperty('--offline-tray-color', trayColors[tone.value]);
-  document.querySelector('meta[name="theme-color"]').content = trayColors[tone.value];
+  syncStatusColor();
   el('offline-size-label').textContent = scale.value + '%';
 }
 function storePreferences() {
@@ -98,7 +105,7 @@ function drawCard(available) {
 function sizeCard() {
   const scoreTable = card.querySelector('table');
   if (scoreTable && !match.hidden) {
-    card.style.setProperty('--offline-card-top', (scoreTable.getBoundingClientRect().top + window.scrollY) + 'px');
+    card.style.setProperty('--offline-card-top', (scoreTable.getBoundingClientRect().top + window.scrollY + el('app').scrollTop) + 'px');
   }
 }
 window.addEventListener('resize', sizeCard);
@@ -232,7 +239,7 @@ function draw() {
   el('restart-details').hidden = !restarting;
   el('cancel-new').textContent = restarting ? 'Resume current game' : 'Back to result';
   setup.querySelector('[type="submit"]').textContent = restarting ? 'Start new match' : 'Start match';
-  if (match.hidden) return;
+  if (match.hidden) { syncStatusColor(); return; }
   const {turn} = game, human = game.players[0], player = turn && game.players[Number(turn.slot)];
   const current = viewRound === game.round;
   const back = el('offline-return-current');
@@ -245,6 +252,7 @@ function draw() {
   el('offline-title').textContent = turn ? active ? 'Your turn' : player.name + ' is playing' : game.status === 'finished' ? 'Final score' : 'Round result';
   el('offline-progress').textContent = 'Round ' + game.round + ' of ' + game.rounds + (turn ? ' · Turn ' + game.ordinal + ' of 13' : '');
   el('offline-rail').toggleAttribute('data-player-rail',Boolean(turn));
+  syncStatusColor();
   tableHost.hidden = !turn || !current;
   roundPanel.hidden = Boolean(turn) || !current;
   if (turn) {
