@@ -6,6 +6,8 @@ The owner approved the [interactive tray review](superpowers/specs/2026-12-13-of
 
 Local verification covered 260 layouts each in Chrome and WebKit, eight Chrome safe-area scenarios, and individual hold targets at three phone dimensions in both engines. The 167 unit checks, 10 Auth/Database emulator rules checks, and offline cold-launch check passed. Native iPhone system rendering requires physical-device confirmation.
 
+Published commit 4c137cb in [Pages run 49085906827](https://github.com/BerlinoPotato/yahtzee/actions/runs/49085906827). The live check preserved a rolled hand and held die from 0.15.0 after closing and reopening the installed session. Offline on the published update, both snap sides cleared the dice and the last game row reached the bottom with either dock. At 568 x 320 landscape, six-player play can require a short scroll to see Running total.
+
 ## Frontend 0.15.0 - Offline Solo table and celebration
 
 The owner approved the [interactive review](superpowers/specs/2026-12-13-offline-roll-celebration.html). The update includes visual dice finishes, neutral offline lighting, a stable compact landing angle, dockable dice, a movable Roll button, larger totals or tray, auto-hiding Show dice, scoring with the expanded dice visible, and safe replacement of an unfinished match. The 0.84-second winning call plays on settlement. Its source is the CC0 [recorded Yahtzee call by MutilatorBCB](https://freesound.org/people/MutilatorBCB/sounds/691376/).
