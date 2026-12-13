@@ -14,4 +14,5 @@ const result = await build({
   target: ['es2020'],
 });
 
+await build({entryPoints:['physical-die-source.js'],outfile:'physical-die.js',bundle:true,format:'esm',minify:true,target:['es2020'],footer:{js:licences[0].split(/\r?\n/).map(line=>'// '+line).join('\n')}});
 console.log('Bundled the 3D dice tray (' + Object.values(result.metafile.outputs)[0].bytes + ' bytes).');

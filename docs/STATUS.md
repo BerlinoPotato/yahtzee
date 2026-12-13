@@ -1,5 +1,11 @@
 # Yahtzee Live status
 
+## Physical player score entry - 0.17.0
+
+The current round shows each authorized seat side by side. Tap the current player's open category for running dice totals, manual points, zero, and confirmation. Category locks and reconciliation use the existing score command. Dice finishes are saved per seat in the local browser. Private legacy rooms retain their authorized personal view.
+
+Verified four independent emulator sessions for player scoring, settings, shared results and reload. All 169 unit checks, 10 database rules checks, and the existing Physical browser acceptance passed.
+
 ## Online design review
 
 [My games preview](https://berlinopotato.github.io/yahtzee/preview/) presents the proposed multiplayer screens using simulated games and notifications.

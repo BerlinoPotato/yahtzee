@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {loginAdmin} from './live.mjs';
+import {capturePlayerLink} from './link-check.mjs';
+
+const site='http://127.0.0.1:'+(process.env.SITE_PORT||4173)+'/yahtzee/';
+const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
+const newPage=()=>browser.newPage({viewport:{width:390,height:844},hasTouch:true});
+try{
+  const [host,a,b,main]=await Promise.all(Array.from({length:4},newPage));
+  const submit=(p,name)=>p.locator('form[data-action="'+name+'"] button[type=submit]');
+  await host.goto(site);await loginAdmin(host);
+  await host.locator('[name=gameName]').fill('Physical picker acceptance');
+  await submit(host,'create').click();await host.waitForURL(/#admin\//);
+  const id=new URL(host.url()).hash.split('/')[1];
+  const links=[];
+  for(const [i,name] of ['Alice','Bo'].entries()){
+    await host.locator('[name=playerName]').fill(name);await submit(host,'add').click();
+    links.push((await capturePlayerLink(host,id,String(i))).url.href);
+  }
+  await Promise.all([a.goto(links[0]),b.goto(links[1]),main.goto(site+'#main/'+id)]);
+  await loginAdmin(main);await submit(host,'advance').click();
+  await a.locator('[data-action=physical-settings]').click();
+  await a.getByRole('button',{name:'Sky',exact:true}).click();
+  await a.getByRole('button',{name:'Cute cat',exact:true}).click();
+  await a.locator('.physical-picker button.primary').click();
+  await a.getByRole('button',{name:'Enter Chance score',exact:true}).click();
+  for(const [i,face] of [2,2,4,6,3].entries()){
+    await a.locator('.physical-picker .hand button').nth(i).tap();
+    await a.getByRole('button',{name:'Face '+face,exact:true}).tap();
+    assert.equal(await a.locator('#physical-points').inputValue(),String([2,4,8,14,17][i]));
+  }
+  await a.locator('#physical-points').fill('6654646');
+  assert.equal(await a.locator('#physical-points').inputValue(),'30');
+  await a.locator('#physical-points').fill('17');
+  await a.getByRole('button',{name:'Confirm 17 points',exact:true}).click();
+  for(const p of [a,b,host,main]){
+    const board=p.locator('.physical-board');await board.locator('[data-score-player="0"] .locked-mark').filter({hasText:'17'}).waitFor();
+    assert.equal(await board.locator('thead th').count(),3);
+  }
+  await b.getByRole('button',{name:'Enter Fives score',exact:true}).click();
+  const die=b.locator('.physical-picker .hand button').nth(1);
+  await die.tap();assert.equal(await b.locator('#physical-points').inputValue(),'5');
+  await die.tap();assert.equal(await b.locator('#physical-points').inputValue(),'0');
+  await b.getByRole('button',{name:'Confirm 0 points',exact:true}).click();
+  await a.reload();await a.locator('.physical-board [data-score-player="1"]').waitFor();
+  assert.equal(await a.locator('.physical-board [data-score-player="0"] .locked-mark').innerText(),'17');
+  console.log('PASS two human seats, settings, running Chance, manual cap, zero, immutable score handoff, admin and MAIN, reload.');
+} finally {await browser.close();}

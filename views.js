@@ -207,7 +207,7 @@ function showAdmin(model, game, players) {
     (game.status === 'finished' || game.readyGate && !setup && (game.round < game.max_rounds || !ready) ? '' : '<form data-action="advance"><button type="submit" class="primary"' +
       (!ready || model.busy ? ' disabled' : '') + '>' + next + '</button></form>') +
     (column && model.data.readySupported && !game.readyGate && game.status !== 'finished' ? button('Enable player readiness','enable-ready',{disabled:model.busy}) : '') + '</section>' +
-    '<section class="panel' + (setup ? ' lobby' : '') + '">' + (setup ? tableSeats(players,'Players') : '<h2>Players</h2>') +
+    sharedRound(game,players) + '<section class="panel' + (setup ? ' lobby' : '') + '">' + (setup ? tableSeats(players,'Players') : '<h2>Players</h2>') +
     (roster ? '<ul class="game-list">' + roster + '</ul><p class="note">' +
       (model.data.readySupported ? 'Copy or share the current private link. Generate a new link to replace an older or missing invitation.' :
         'Share each private link when you add a player. After reloading, generate a new link to replace a missing invitation.') + '</p>' :
@@ -284,9 +284,9 @@ export function revealScorecardColumn(root) {
   if (bounds.width && (header.left < fixedRight || header.right > bounds.right)) frame.scrollLeft += header.left - fixedRight;
 }
 
-export function personalReview(game,player,card) {
+export function personalReview(game,player,card,expanded=true) {
   const count = scoresForRound(game,player.scores).length;
-  return '<details class="personal-card" data-score-review open><summary>' + diceSetIcon(player) + 'My scorecard · ' + count +
+  return '<details class="personal-card" data-score-review'+(expanded?' open':'')+'><summary>' + diceSetIcon(player) + 'My scorecard · ' + count +
     (game.ruleset === 'column13' ? '/13 categories this round' : ' categories locked') + '</summary>'+card+'</details>';
 }
 
@@ -411,20 +411,20 @@ export function soloRoundHistory(round, viewed, results = 0) {
 }
 
 export function soloScorecard(game, human, round, currentCell, showRound = false, {offline = false,
-  split = offline && globalThis.matchMedia?.('(orientation:landscape) and (max-height:600px)').matches} = {}) {
+  physical = false, split = offline && globalThis.matchMedia?.('(orientation:landscape) and (max-height:600px)').matches} = {}) {
   const players = [human, ...game.players.filter(player => player.id !== human.id)];
   const columns = players.map(player => {
     const entries = player.scores.filter(score => score.round === round);
     return {player, entries, latest:latestScore(player.scores), total:totals(entries),
       running:gameTotals(game,player.scores.filter(score => score.round <= round)).grand};
   });
-  const rollingId = offline && round === game.round ? game.turn?.slot : undefined;
+  const rollingId = physical ? game.activeSlot : offline && round === game.round ? game.turn?.slot : undefined;
   const columnGroup = offline ? '<colgroup><col>' + columns.map(({player}) =>
     player.id === rollingId ? '<col class="rolling-column">' : '<col>').join('') + '</colgroup>' : '';
   const headings = columns.map(({player}) => '<th scope="col"' +
     (player.id === rollingId ? ' aria-current="true"' : '') +
-    (offline ? ' title="' + escape(playerName(player)) + '"' : '') + '>' + diceSetIcon(player) + avatarMarkup(player) + escape(playerName(player)) +
-    (offline ? '' : '<small>' + (player.id === human.id ? 'You' : 'Robot') + '</small>') + '</th>').join('');
+    (offline ? ' title="' + escape(playerName(player)) + '"' : '') + '>' + diceSetIcon(player) + avatarMarkup(player) + (physical === true && player.id === human.id ? '<button class="seat-settings" data-action="physical-settings">'+escape(playerName(player))+' (you)</button>' : escape(playerName(player))) +
+    (offline || physical ? '' : '<small>' + (player.id === human.id ? 'You' : 'Robot') + '</small>') + '</th>').join('');
   const rows = CATEGORIES.map((rules,category) => '<tr>' + categoryHeading(rules,category,offline) +
     columns.map(({player,entries,latest}) => scoringCell(entries.find(entry => entry.category === category),
       category,round,game,null,false,player.id === human.id && currentCell,latest,player.id,offline)).join('') + '</tr>');
@@ -436,6 +436,7 @@ export function soloScorecard(game, human, round, currentCell, showRound = false
     sum('Round total',c => c.total.grand) + sum('Running total',c => c.running,'grand-total');
   const wrapRows = content => header + '<tbody>' + content + '</tbody>';
   const table = wrapRows(upper + lower);
+  if (physical) return '<section class="panel physical-board"><h2>Round '+round+'</h2>'+scrollTable('All player scores for round '+round,table,'solo-score-table')+'</section>';
   if (offline) {
     const cards = split ? scrollTable('Upper scorecard, round ' + round,wrapRows(upper),'solo-score-table') +
       scrollTable('Lower scorecard, round ' + round,wrapRows(lower),'solo-score-table') :
@@ -567,6 +568,9 @@ function standings(game, players) {
       scrollTable('Game standings', table, 'standings-table') : '<p>No players have joined yet.</p>') + '</section>';
 }
 
+function sharedRound(game,players) {
+  return players.length && game.status!=='setup' ? soloScorecard({...game,players},players[0],game.round,null,false,{physical:'observer'}) : '';
+}
 function showMain(model, game, players) {
   const selected = players.find(player => player.id === model.tab);
   const tabs = button('MAIN', 'tab', { id: 'main', pressed: !selected }) +
@@ -574,13 +578,22 @@ function showMain(model, game, players) {
   return masthead(game.name, 'Physical / Scoreboard') + feedback(model) +
     '<div class="main-tools"><nav class="view-tabs" aria-label="Scoreboard views">' + tabs + '</nav>' +
     linkActions(button, 'main') + '</div>' +
-    (selected ? scorecard(game, selected, { ...model, scope: 'all' }) : standings(game, players));
+    (selected ? scorecard(game, selected, { ...model, scope: 'all' }) : sharedRound(game,players)+standings(game, players));
 }
 
+function physicalBoard(model,game,player){
+  if(game.status!=='playing')return '';
+  const column=game.ruleset==='column13';
+  const history=scoresForRound(game,player.scores);
+  const ownTurn=column?game.activeSlot===player.id:!player.scores.some(s=>s.round===game.round);
+  const enabled=ownTurn&&!model.busy&&!model.pendingScore&&model.connection==='Live';
+  const cell=k=>history.some(s=>s.category===k)?'':'<td><button type="button" class="physical-cell" data-action="physical-score" data-id="'+k+'" aria-label="Enter '+CATEGORIES[k].label+' score"'+(enabled?'':' disabled')+'>+</button></td>';
+  return soloScorecard({...game,players:model.data.players||[player]},player,game.round,cell,false,{physical:true});
+}
 function showPlay(model, game, player) {
   return masthead(game.name, 'Player scorecard') + feedback(model) + profileEditor([player],{diceSetsEnabled:Boolean(game.readyGate)}) +
     '<details class="panel score-settings"><summary>Settings</summary>' + scorePreferenceControl() + '</details>' +
-    personalReview(game,player,scorecard(game, player, model, true));
+    physicalBoard(model,game,player) + personalReview(game,player,scorecard(game, player, model, true),game.ruleset!=='column13');
 }
 
 export function render(model) {

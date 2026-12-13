@@ -131,7 +131,7 @@ function routeCard(id, slot, raw) {
   if (slot === undefined) return card;
   const player = card.players.find(item => item.id === slot);
   if (!player) throw denial();
-  return {game:card.game, player, roundResult:physicalRoundResult(card.game,card.players)};
+  return {game:card.game, player, players:card.players, roundResult:physicalRoundResult(card.game,card.players)};
 }
 
 export class FirebaseGame {

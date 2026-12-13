@@ -11,6 +11,7 @@ test-results/
 
 firebase-sdk.js
 dice-scene.js
+physical-die.js
 *service-account*.json
 *firebase-adminsdk*.json
 *.pem

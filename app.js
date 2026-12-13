@@ -24,6 +24,21 @@ let composing = false;
 const emptyDraft = () => ({ category: '', value: '', extra: false });
 const isCurrent = state => current === state && state.hash === location.hash;
 
+let physicalSession;
+function physicalStamp(state) {
+  const game=state.data?.game;
+  return [state.hash,game?.round,game?.ordinal,game?.activeSlot,game?.status,state.data?.player?.scores?.length].join('|');
+}
+function closeStalePhysical() {
+  if (!physicalSession) return;
+  const {state,stamp,ui}=physicalSession;
+  if (!isCurrent(state)||state.denied||state.connection!=='Live'||stamp!==physicalStamp(state)) {
+    ui.closePhysicalDialogs();
+    physicalSession=null;
+  }
+}
+window.addEventListener('hashchange',closeStalePhysical);
+
 // Keep the visible confirmation policy in sync when another game tab changes it.
 window.addEventListener('storage', event => {
   if (event.key !== 'yahtzee.oneTapScoring' && event.key !== null) return;
@@ -37,6 +52,7 @@ window.addEventListener('storage', event => {
 });
 
 function draw() {
+  closeStalePhysical();
   if (!current || current.gated || composing || current.route.mode === 'online') return;
   const state = current;
   clearTimeout(state.podiumTimer);
@@ -330,7 +346,7 @@ async function refresh(state, force = false) {
 
 const allowedForms = { home: ['create'], admin: ['add', 'advance', 'enable-ready', 'rotate', 'profile'], play: ['score', 'profile', 'ready'] };
 
-async function change(action, playerId, profileForm) {
+async function change(action, playerId, profileForm, pickerConfirmed=false) {
   const state = current;
   const { kind, id } = state.route;
   if (state.busy || state.denied || !allowedForms[kind]?.includes(action)) return;
@@ -367,7 +383,7 @@ async function change(action, playerId, profileForm) {
         body = scoreRequest(state.data, state.draft);
         const label = CATEGORIES[body.category].label;
         const bonus = body.extra ? ' and a +100 Yahtzee bonus' : '';
-        if (!state.draft.faces && !window.confirm((body.crossed ? 'Cross out ' + label : 'Lock ' + label + ' for ' + body.value + ' points') + bonus + ' in round ' +
+        if (!pickerConfirmed && !state.draft.faces && !window.confirm((body.crossed ? 'Cross out ' + label : 'Lock ' + label + ' for ' + body.value + ' points') + bonus + ' in round ' +
             body.round + '? Confirmed scores cannot be edited.')) return;
         state.pendingScore = { request: body, failure: '' };
         break;
@@ -532,6 +548,23 @@ app.addEventListener('click', event => {
   const button = event.target.closest('button[data-action]');
   if (!button || button.disabled) return;
   const { action, id } = button.dataset;
+  if (action==='physical-score'||action==='physical-settings'){
+    const state=current, stamp=physicalStamp(state);
+    if(state.route.kind!=='play'||!state.data?.player)return;
+    import('./physical-score-ui.js').then(ui=>{
+      if(!isCurrent(state)||physicalStamp(state)!==stamp||state.denied||document.querySelector('dialog.physical-picker[open]'))return;
+      const {game,player}=state.data;
+      physicalSession={state,stamp,ui};
+      if(action==='physical-settings'){ui.openPhysicalSettings(game,player);return}
+      if(state.connection!=='Live'||state.busy||state.pendingScore)return;
+      const category=Number(id);
+      ui.openPhysicalScore({game,player,category,label:CATEGORIES[category].label,commit:draft=>{
+        if(!isCurrent(state)||physicalStamp(state)!==stamp||state.connection!=='Live'||state.busy||state.pendingScore)return;
+        state.draft=draft;change('score',undefined,undefined,true);
+      }});
+    }).catch(()=>{if(isCurrent(state)){state.notice='Could not open the score controls. Please try again.';draw()}});
+    return;
+  }
   if (action === 'export-result' || action === 'share-result') {
     const state = current;
     if (state.route.kind === 'admin' && accounts.admin.status === 'allowed' && !state.denied && state.data) {

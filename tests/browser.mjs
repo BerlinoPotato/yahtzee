@@ -110,6 +110,7 @@ try {
   await a.getByRole('button',{name:'Save all changes'}).click();
   await main.locator('.standings-table img.player-avatar').waitFor();
   await a.reload();
+  await Promise.all([a,b].map(page=>page.locator('[data-score-review] > summary').click()));
   await a.locator('.score-hero img.player-avatar').waitFor();
   await admin.locator('.profile-editor summary').click();
   const hostProfile = admin.locator('[data-profile-slot="0"]');
