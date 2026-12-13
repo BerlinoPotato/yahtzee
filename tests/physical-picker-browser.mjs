@@ -18,7 +18,19 @@ try{
     await host.locator('[name=playerName]').fill(name);await submit(host,'add').click();
     links.push((await capturePlayerLink(host,id,String(i))).url.href);
   }
-  await Promise.all([a.goto(links[0]),b.goto(links[1]),main.goto(site+'#main/'+id)]);
+  const line = await browser.newPage({userAgent:'Mobile Line/14.0'});
+  await line.context().grantPermissions(['clipboard-read','clipboard-write']);
+  await line.goto(links[0]);
+  await line.locator('#transfer-seat[open] button').click();
+  const copied = await line.evaluate(()=>navigator.clipboard.readText());
+  assert.ok(copied === links[0]);
+  await a.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
+  await Promise.all([a.goto(site),b.goto(links[1]),main.goto(site+'#main/'+id)]);
+  await a.getByText('Join with invite',{exact:true}).click();
+  await a.getByLabel('Private player link').fill(copied);
+  await a.getByRole('button',{name:'Join game'}).click();
+  await a.waitForURL(url=>url.href===copied);
+  assert.ok(await a.locator('#transfer-seat').isHidden());
   await loginAdmin(main);await submit(host,'advance').click();
   await a.locator('[data-action=physical-settings]').click();
   await a.getByRole('button',{name:'Sky',exact:true}).click();

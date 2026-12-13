@@ -28,9 +28,9 @@ test('offline installation and bookmarks advertise the supplied artwork and exac
   const html=await load('offline.html'), main=await load('index.html'), worker=await load('offline-sw.js');
   assert.ok(html.includes('<meta name="apple-mobile-web-app-title" content="Yahtzee (offline)">'));
   assert.ok(html.includes('<title>Yahtzee (offline)</title>'));
-  for(const page of [html,main]){
-    assert.ok(page.includes('rel="apple-touch-icon" sizes="180x180" href="./yahtzee-touch-180.png"'));
-    assert.ok(page.includes('rel="icon" type="image/png" sizes="32x32" href="./yahtzee-favicon-32.png"'));
+  for(const [page,touch,icon] of [[html,"yahtzee-touch-180.png","yahtzee-favicon-32.png"],[main,"yahtzee-online-180.png","yahtzee-online-32.png"]]){
+    assert.ok(page.includes('rel="apple-touch-icon" sizes="180x180" href="./'+touch+'"'));
+    assert.ok(page.includes('rel="icon" type="image/png" sizes="32x32" href="./'+icon+'"'));
   }
   assert.ok(manifest.icons.some(icon=>icon.purpose==='maskable'));
   for(const {src,sizes} of [...manifest.icons,{src:'./yahtzee-touch-180.png',sizes:'180x180'},{src:'./yahtzee-favicon-32.png',sizes:'32x32'}]){

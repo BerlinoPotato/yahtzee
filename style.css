@@ -380,3 +380,9 @@ label.one-tap-setting { display:flex; align-items:center; gap:.5rem; min-height:
 .lobby-options summary {cursor:pointer; font-weight:650; padding:.5rem 0}
 .lobby form > button.primary {min-height:48px}
 .dice-set-icon { vertical-align:middle; margin-inline-end:.3em; border-radius:4px; outline:1px solid #76766a66; }
+
+#player-entry{max-width:70rem;margin:auto;padding:.6rem max(.75rem,env(safe-area-inset-right)) 0 max(.75rem,env(safe-area-inset-left))}
+#player-entry details{background:var(--paper);border:1px solid var(--line);border-radius:.7rem;padding:.65rem .85rem}
+#player-entry summary{cursor:pointer;font-weight:700;min-height:32px;align-content:center}
+#player-entry form,#transfer-seat[open]{display:grid;gap:.5rem}
+#player-entry input{width:100%}#player-entry [hidden]{display:none}

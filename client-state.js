@@ -32,6 +32,17 @@ export function readRoute(hash) {
   return { kind: 'invalid' };
 }
 
+// Invitations travel between browser contexts through an explicit paste.
+export function playerInviteHash(text, appUrl) {
+  const root = new URL('./', appUrl);
+  let url;
+  try { url = new URL(text.trim()); } catch { return null; }
+  if (url.origin !== root.origin || url.username || url.password ||
+      ![root.pathname, root.pathname+'index.html'].includes(url.pathname)) return null;
+  const route = readRoute(url.hash);
+  return route.kind === 'play' && route.secret ? url.hash : null;
+}
+
 export function scoreRequest({ game, player }, draft) {
   const column = game.ruleset === 'column13';
   const used = scoresForRound(game, player.scores);

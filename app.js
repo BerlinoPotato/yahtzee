@@ -6,7 +6,7 @@ import {deliverResult} from './result-export.js';
 import {rosterChanges} from './profile.js';
 import { adminAccess, soloAccess, getAdminUser } from './admin-auth.js';
 import * as config from './config.js';
-import { getOneTapScoring, setOneTapScoring, deliverLink, gameLibrary, requiresAdmin, readRoute, reconcileScore, scoreRequest } from './client-state.js';
+import { getOneTapScoring, setOneTapScoring, deliverLink, playerInviteHash, gameLibrary, requiresAdmin, readRoute, reconcileScore, scoreRequest } from './client-state.js';
 import { CATEGORIES, escape, gameCatalog, lineSignInHandoff, loginView, preserveScoreFade, render, revealScorecardColumn, scorecardColumn } from './views.js';
 
 const app = document.querySelector('#app');
@@ -180,8 +180,52 @@ function updateAccount(scope,next) {
   if (scope === 'solo' ? route.solo : requiresAdmin(route)) openRoute();
 }
 
+const playerEntry = document.querySelector('#player-entry');
+const joinSeat = document.querySelector('#join-seat');
+const transferSeat = document.querySelector('#transfer-seat');
+joinSeat.querySelector('form').onsubmit = event => {
+  event.preventDefault();
+  const input = joinSeat.querySelector('input');
+  const hash = playerInviteHash(input.value,location.href);
+  if (!hash) {
+    joinSeat.querySelector('[role=status]').textContent='Paste your full private Yahtzee player link.';
+    input.focus();
+    return;
+  }
+  input.value='';
+  location.hash=hash;
+};
+transferSeat.querySelector('button').onclick = async () => {
+  const hash=playerInviteHash(location.href,location.href);
+  if (!hash) return;
+  const invite=new URL('./',location.href);
+  invite.hash=hash;
+  try {
+    await navigator.clipboard.writeText(invite.href);
+    if(location.hash===hash)transferSeat.querySelector('[role=status]').textContent='Copied. Open Yahtzee on your Home Screen.';
+  } catch {
+    if(location.hash!==hash)return;
+    const input=transferSeat.querySelector('input');
+    input.value=invite.href;input.hidden=false;input.focus();input.select();
+    transferSeat.querySelector('[role=status]').textContent='Copy the selected link.';
+  }
+};
+function showPlayerEntry(route) {
+  const join=route.kind==='home' && !route.solo && !route.inviteSolo;
+  const handoff=route.kind==='play' && !!route.secret && !navigator.standalone &&
+    !matchMedia('(display-mode: standalone)').matches;
+  playerEntry.hidden=!join&&!handoff;
+  joinSeat.hidden=!join;transferSeat.hidden=!handoff;
+  if(!join){joinSeat.open=false;joinSeat.querySelector('input').value='';joinSeat.querySelector('[role=status]').textContent='';}
+  transferSeat.querySelector('input').value='';
+  transferSeat.querySelector('input').hidden=true;
+  transferSeat.querySelector('[role=status]').textContent='';
+  transferSeat.open=handoff && /\bLine\//i.test(navigator.userAgent);
+}
+
 function openRoute() {
   const route = readRoute(location.hash);
+  showPlayerEntry(route);
   if (route.kind === 'admin' && route.secret) {
     const canonical = (route.mode === 'online' ? '#online/admin/' : '#admin/') + route.id;
     history.replaceState(history.state, '', location.pathname + location.search + canonical);

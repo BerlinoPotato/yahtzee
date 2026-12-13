@@ -2,6 +2,10 @@
 
 Yahtzee Live supports a shared physical scorecard. The Online expansion adds a virtual table with trusted dice and live spectators. See the release status for current availability. The host creates a 6-, 10- or 13-round game and shares a private link with each player. In the published v0.3.0 game, players enter one score per round. The host opens the next round after everyone confirms. MAIN is the read-only scoreboard.
 
+## Open a LINE invitation in the Home Screen app
+
+Copy your private player link from LINE. Open **Yahtzee** on your Home Screen, select **Join with invite**, paste the link and choose **Join game**. In the browser player view, **Play in Home Screen app** also lets you copy the invitation. Physical and Online player links both open the invited seat.
+
 ## Offline Solo on your phone
 
 Open **Offline Solo** from the start screen while connected. Wait for **Ready for offline play**, then bookmark that page or add it to your home screen. On iPhone, open it in Safari, choose Share, then Add to Home Screen. On Android, use your browser's install or add-to-home-screen action. Open the saved Offline Solo page once in that browsing context before disconnecting.

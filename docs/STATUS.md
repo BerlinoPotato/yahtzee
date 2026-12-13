@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## Player invitation handoff - 0.17.2
+
+The Home Screen lobby accepts private Physical and Online player links before admin sign-in. The browser player view provides a copy action for transferring an invitation from LINE.
+
 ## Online app artwork - 0.17.1
 
 The online app uses the approved yahtzee_online.png artwork in its masthead, favicon, Apple touch icon and separate Yahtzee installation manifest.

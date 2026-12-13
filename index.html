@@ -20,6 +20,17 @@
 </head>
 <body>
   <nav id="admin-bar" aria-label="Admin account" hidden><a href="#">All games</a><button type="button" data-auth="logout">Sign out</button></nav>
+  <section id="player-entry" aria-label="Player invitation" hidden>
+    <details id="join-seat" hidden><summary>Join with invite</summary>
+      <form autocomplete="off"><label>Private player link<input type="url" required autocapitalize="none" spellcheck="false" placeholder="Paste your link from LINE"></label>
+        <button type="submit" class="primary">Join game</button><p role="status"></p>
+      </form>
+    </details>
+    <details id="transfer-seat" hidden><summary>Play in Home Screen app</summary>
+      <p>Copy this invitation, open the Yahtzee icon, then select Join with invite and paste.</p>
+      <button type="button">Copy invitation</button><input hidden readonly aria-label="Private invitation to copy"><p role="status"></p>
+    </details>
+  </section>
   <main id="app">
     <h1>Yahtzee</h1>
     <p role="status">Loading the scorecard…</p>
