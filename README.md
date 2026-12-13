@@ -6,7 +6,9 @@ Yahtzee Live supports a shared physical scorecard. The Online expansion adds a v
 
 Open **Offline Solo** from the start screen while connected. Wait for **Ready for offline play**, then bookmark that page or add it to your home screen. On iPhone, open it in Safari, choose Share, then Add to Home Screen. On Android, use your browser's install or add-to-home-screen action. Open the saved Offline Solo page once in that browsing context before disconnecting.
 
-Choose one to three bots and 1–50 rounds. Rolls, holds, scores and bot turns are saved on this device. Reopen the same page in the same browser or installed app to resume. Clearing site data removes the save. At the planned last round, choose how many rounds to add (1–50 at a time) or finish the game. Each extension keeps the players, completed rounds and running scores.
+Choose one to five robots and 1 to 100 rounds (100 by default). Rolls, holds, scores and bot turns are saved on this device. Reopen the same page in the same browser or installed app to resume. Clearing site data removes the save. At the planned last round, choose how many rounds to add (1–50 at a time) or finish the game. Each extension keeps the players, completed rounds and running scores.
+
+Tap **Show dice** to expand the hand. Drag a die to move the group, or drag **Roll** separately. Hold **Show dice** (or press Shift+F10) for comparison and Settings. Settings includes round history, tray tone, quick or slow rolls, automatic expanded dice, and separate color and print choices for each player.
 
 ## Run locally
 

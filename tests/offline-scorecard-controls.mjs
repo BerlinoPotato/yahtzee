@@ -42,7 +42,7 @@ try {
     const table = page.locator('.solo-score-table');
     assert.equal(await table.locator('thead th').count(),5);
     const activeHeading = table.locator('thead [aria-current="true"]');
-    assert.match(await activeHeading.innerText(),/Bee[\s\S]*Rolling/);
+    assert.equal(await activeHeading.innerText(),'Bee');
     assert.equal(await table.locator('col.rolling-column').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)');
     assert.equal(await table.locator('col').nth(2).evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(240, 239, 236)');
     const categoryButton = table.locator('.category-help').first();
@@ -51,8 +51,9 @@ try {
       const style=getComputedStyle(el);
       return [style.width,style.height,style.backgroundColor,style.boxShadow];
     });
-    assert.deepEqual(face.slice(0,3),['19px','19px','rgb(255, 255, 255)']);
-    assert.match(face[3],/1px 5px 4px/);
+    assert.equal(face[0],face[1]);
+    assert.equal(face[2],'rgb(255, 255, 255)');
+    assert.ok((face[3].match(/rgba?\(/g) || []).length>=3,face[3]);
     assert.equal(await categoryButton.locator('.pip').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(0, 0, 0)');
     assert.ok(await table.locator('.category-help').evaluateAll(buttons=>buttons.every(button=>
       [...button.querySelectorAll('.die')].every(die=>die.getBoundingClientRect().right<=button.getBoundingClientRect().right+1))));
@@ -76,9 +77,10 @@ try {
     const s = page.locator('#offline-settings');
     assert.match(await s.locator('#offline-progress').innerText(),/Round 1 of 100/);
     await s.getByRole('button',{name:'Left',exact:true}).click();
+    await s.getByLabel('Player',{exact:true}).selectOption('1');
     await s.getByLabel('Name',{exact:true}).fill('River <B>');
-    await s.getByLabel('Dice color').selectOption('jade');
-    await s.getByRole('button',{name:'Save robot'}).click();
+    await s.getByRole('button',{name:'Mint',exact:true}).click();
+    await s.getByRole('button',{name:'Save player'}).click();
     await s.getByText('Saved',{exact:true}).waitFor();
     assert.equal(await s.locator('[name="score-recap"]').isVisible(),false);
     if (width===430) {
@@ -92,7 +94,7 @@ try {
       await other.close();
       await page.evaluate(()=>dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
       await page.waitForFunction(()=>document.querySelector('thead th:nth-child(3) .dice-set-icon')?.getAttribute('aria-label')==='Navy dice');
-      await s.getByRole('button',{name:'Save robot'}).click();
+      await s.getByRole('button',{name:'Save player'}).click();
       await s.getByText(/changed in another tab/).waitFor();
       assert.equal(await s.getByLabel('Name',{exact:true}).inputValue(),'River <B>');
     }
@@ -103,13 +105,16 @@ try {
     assert.match(await table.locator('thead').innerText(),/River <B>/);
     assert.equal(await table.locator('thead th').nth(2).locator('b').count(),0);
     const profile = await page.evaluate(async()=>(await (await import('./offline-game.js')).loadOfflineGame()).players[1]);
-    assert.equal(profile.diceSet,width===430?'navy':'jade');
+    assert.equal(profile.diceSet,width===430?'navy':'offline:mint:none');
     await page.evaluate(async()=>{
       const ac=new AudioContext();window.shoutDuration=(await ac.decodeAudioData(await (await fetch('./yahtzee-shout.wav')).arrayBuffer())).duration;await ac.close();
     });
     const category = page.locator('.category-help').first();
     await category.focus();
     assert.equal(await page.locator('[role=tooltip]:visible').count(),1);
+    const tip=await page.locator('[role=tooltip]:visible').boundingBox();
+    const target=await category.boundingBox();
+    assert.ok(Math.abs(tip.y-target.y-target.height)<5,JSON.stringify({tip,target}));
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('[role=tooltip]:visible').count(),0);
     await roll.tap();
@@ -119,6 +124,19 @@ try {
     assert.equal(await table.locator('[data-choice="1"] button').innerText(),'0');
     assert.equal(await page.evaluate(()=>window.spokenScores),0);
     await y.tap();
+    if(width===430) {
+      const heldDie=page.locator('[data-dice-index="0"]');
+      await heldDie.tap();
+      await page.setViewportSize({width:932,height:430});
+      await page.locator('.split-card table').nth(1).waitFor();
+      assert.equal(await table.count(),2);
+      assert.equal(await heldDie.getAttribute('data-dice-held'),'true');
+      assert.equal(await table.locator('[data-online="confirm"]').getAttribute('data-id'),'11');
+      await page.setViewportSize({width,height});
+      await page.waitForFunction(()=>document.querySelectorAll('#offline-card table').length===1);
+      assert.equal(await heldDie.getAttribute('data-dice-held'),'true');
+      assert.equal(await table.locator('[data-online="confirm"]').getAttribute('data-id'),'11');
+    }
     assert.equal(await page.evaluate(()=>window.spokenScores),0);
     await table.locator('[data-online="confirm"]').tap();
     await page.waitForFunction(()=>window.spokenScores===1);
@@ -158,4 +176,28 @@ try {
     console.log('PASS '+width+'x'+height+' offline layout, Settings hold, saved robot, guided choices and one cue per committed Yahtzee or bonus');
     await context.close();
   }
+  const six = await browser.newPage({viewport:{width:360,height:780},hasTouch:true,reducedMotion:'reduce'});
+  await six.goto(site);
+  await six.getByText('Ready for offline play',{exact:true}).waitFor();
+  const longName='River <North> and the rather long family name';
+  await six.getByLabel('Your name').fill(longName);
+  await six.getByLabel('Robot opponents').selectOption('5');
+  await six.getByRole('button',{name:'Start match'}).click();
+  await six.locator('.dice-throw-right').click();
+  await six.locator('[data-online="select"]').first().click();
+  for (const [width,height] of [[360,780],[780,360],[932,430]]) {
+    await six.setViewportSize({width,height});
+    await six.waitForFunction(n=>document.querySelectorAll('#offline-card table').length===n,width>height?2:1);
+    const card=six.locator('#offline-card');
+    assert.equal(await card.locator('thead:visible').first().locator('th').count(),7);
+    const human=card.getByRole('columnheader',{name:longName,exact:true}).first();
+    assert.equal(await human.getAttribute('title'),longName);
+    assert.ok(await human.evaluate(node=>node.scrollWidth>node.clientWidth));
+    assert.equal(await card.locator('[data-category-help]').count(),13);
+    const bounds=await card.boundingBox();
+    assert.ok(bounds.x+bounds.width<=width+1 && bounds.y+bounds.height<=height+1,JSON.stringify({width,height,bounds}));
+    assert.equal(await card.locator('[data-online="confirm"]').count(),1);
+  }
+  await six.close();
+  console.log('PASS 360x780, 780x360 and 932x430 six-player live local scorecard, selected score survives rotation');
 } finally { await browser.close(); }

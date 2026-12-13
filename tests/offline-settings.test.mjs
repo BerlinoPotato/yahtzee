@@ -16,3 +16,17 @@ test('the spoken score cue ships and installs for offline use', async () => {
   const bytes = await readFile(new URL('../yahtzee-shout.wav', import.meta.url));
   assert.equal(bytes.toString('ascii',0,4),'RIFF');
 });
+
+test('Offline Solo keeps history and table preferences inside Settings',async()=>{
+  const html=await readFile(new URL('../offline.html',import.meta.url),'utf8');
+  const dialog=html.match(/<dialog[^>]*id="offline-settings"[\s\S]*?<\/dialog>/)[0];
+  for(const id of ['offline-history','offline-tray-tone','offline-roll-speed','offline-center-dice','offline-focus-scale','offline-play-call']) {
+    assert.ok(dialog.includes('id="'+id+'"'),id+' belongs inside Settings');
+  }
+  assert.ok(!dialog.includes('id="offline-compare"'));
+});
+test('the offline shout matches the approved audio sample',async()=>{
+  const review=await readFile(new URL('../docs/superpowers/specs/2026-12-13-adaptive-offline-table.html',import.meta.url),'utf8');
+  const sample=review.match(/id="longCall"[^>]*base64,([^"]+)/)[1];
+  assert.ok((await readFile(new URL('../yahtzee-shout.wav',import.meta.url))).equals(Buffer.from(sample,'base64')));
+});

@@ -256,12 +256,13 @@ export function choiceCells(game,scores,options,selected,{online = false, offlin
     const short = !offline && game.ruleset === 'column13' && option.value === 0 ? '×' : option.value;
     const label = (oneTap ? 'Lock ' : 'Preview ') + CATEGORIES[category].label + ', ' + points + (rank === 'best' ? ', highest immediate score' : '');
     const choose = (online ? 'data-online="select"' : 'data-action="assisted"') + ' data-id="'+category+'"';
+    const confirmText = pending ? 'CHECK' : offline ? 'Confirm' : 'CONFIRM';
     const confirm = online ? 'type="button" data-online="confirm" data-id="'+category+'"' : 'type="submit"';
     return '<td class="online-choice' + (preview ? ' selected' : '') + '" data-choice="'+category+'" data-rank="'+rank+'"' +
       (short === '×' ? ' data-cross-out' : '') + (online ? ' data-online-eligible' : '') + '>' + (preview ?
         '<button '+confirm+' class="primary inline-confirm"'+blocked+' aria-label="'+
-          escape((pending ? 'Check saved score' : 'CONFIRM')+' '+CATEGORIES[category].label+', '+points)+'">'+
-          (pending ? 'CHECK' : 'CONFIRM')+'</button>' :
+          escape((pending ? 'Check saved score' : confirmText)+' '+CATEGORIES[category].label+', '+points)+'">'+
+          confirmText+'</button>' :
         '<button type="button" '+choose+' class="score-square" aria-label="'+escape(label)+'" title="'+escape(label)+'"'+blocked+'>'+
           short + (gain > option.value ? '<small>+'+(gain-option.value)+'</small>' : '')+'</button>')+'</td>';
   };
@@ -409,7 +410,8 @@ export function soloRoundHistory(round, viewed, results = 0) {
     options.join('') + '</select></label>';
 }
 
-export function soloScorecard(game, human, round, currentCell, showRound = false, {offline = false} = {}) {
+export function soloScorecard(game, human, round, currentCell, showRound = false, {offline = false,
+  split = offline && globalThis.matchMedia?.('(orientation:landscape) and (max-height:600px)').matches} = {}) {
   const players = [human, ...game.players.filter(player => player.id !== human.id)];
   const columns = players.map(player => {
     const entries = player.scores.filter(score => score.round === round);
@@ -420,19 +422,27 @@ export function soloScorecard(game, human, round, currentCell, showRound = false
   const columnGroup = offline ? '<colgroup><col>' + columns.map(({player}) =>
     player.id === rollingId ? '<col class="rolling-column">' : '<col>').join('') + '</colgroup>' : '';
   const headings = columns.map(({player}) => '<th scope="col"' +
-    (player.id === rollingId ? ' aria-current="true"' : '') + '>' + diceSetIcon(player) + avatarMarkup(player) + escape(playerName(player)) +
-    '<small>' + (player.id === human.id ? 'You' : 'Robot') + (player.id === rollingId ? ' \u00b7 Rolling' : '') + '</small></th>').join('');
+    (player.id === rollingId ? ' aria-current="true"' : '') +
+    (offline ? ' title="' + escape(playerName(player)) + '"' : '') + '>' + diceSetIcon(player) + avatarMarkup(player) + escape(playerName(player)) +
+    (offline ? '' : '<small>' + (player.id === human.id ? 'You' : 'Robot') + '</small>') + '</th>').join('');
   const rows = CATEGORIES.map((rules,category) => '<tr>' + categoryHeading(rules,category,offline) +
     columns.map(({player,entries,latest}) => scoringCell(entries.find(entry => entry.category === category),
       category,round,game,null,false,player.id === human.id && currentCell,latest,player.id,offline)).join('') + '</tr>');
   const sum = (label,value,style = '') => '<tr class="sum ' + style + '"><th scope="row">' + label +
     '</th>' + columns.map(column => '<td>' + value(column) + '</td>').join('') + '</tr>';
-  const table = columnGroup + '<thead><tr><th scope="col">Category / dice</th>' + headings + '</tr></thead><tbody>' +
-    rows.slice(0,6).join('') + sum('Upper subtotal',c => c.total.upper) + sum('Upper bonus +35',c => c.total.upperBonus) +
-    rows.slice(6).join('') + sum('Lower subtotal',c => c.total.lower) + sum('Yahtzee bonus',c => c.total.extra) +
-    sum('Round total',c => c.total.grand) + sum('Running total',c => c.running,'grand-total') + '</tbody>';
-  if (offline) return '<section class="panel card-panel solo-scorecards">' +
-    scrollTable('Table scorecards, round ' + round,table,'solo-score-table') + '</section>';
+  const header = columnGroup + '<thead><tr><th scope="col">Category / dice</th>' + headings + '</tr></thead>';
+  const upper = rows.slice(0,6).join('') + sum('Upper subtotal',c => c.total.upper) + sum('Upper bonus +35',c => c.total.upperBonus);
+  const lower = rows.slice(6).join('') + sum('Lower subtotal',c => c.total.lower) + sum('Yahtzee bonus',c => c.total.extra) +
+    sum('Round total',c => c.total.grand) + sum('Running total',c => c.running,'grand-total');
+  const wrapRows = content => header + '<tbody>' + content + '</tbody>';
+  const table = wrapRows(upper + lower);
+  if (offline) {
+    const cards = split ? scrollTable('Upper scorecard, round ' + round,wrapRows(upper),'solo-score-table') +
+      scrollTable('Lower scorecard, round ' + round,wrapRows(lower),'solo-score-table') :
+      scrollTable('Table scorecards, round ' + round,table,'solo-score-table');
+    return '<section class="panel card-panel solo-scorecards' + (split ? ' split-card' : '') +
+      '" data-player-count="' + players.length + '" style="--players:' + players.length + '">' + cards + '</section>';
+  }
   return '<section class="panel card-panel solo-scorecards"><h2>Table scorecards</h2><div class="controls">' +
     (showRound ? '<strong>Round ' + round + ' of ' + game.max_rounds + '</strong>' : '') + compareButton + '</div>' +
     (currentCell ? '<p class="choice-key">' + scoreChoiceHint(false) + ' <b>★</b> Highest score including bonuses.</p>' : '') +

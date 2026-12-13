@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as finishes from '../js/dice-sets.mjs';
 import * as model from '../offline-game.js';
 
 const setup = { playerName: 'Sam', robotCount: 1, rounds: 50 };
@@ -14,7 +15,7 @@ test('new matches default to 100 and accept one through 100 whole rounds', () =>
 });
 
 test('setup limits apply to player names and the robot roster', () => {
-  for (const robotCount of [0, 4, 1.5]) assert.throws(() => start({ robotCount }), /robot/i);
+  for (const robotCount of [0, 6, 1.5]) assert.throws(() => start({ robotCount }), /robot/i);
   assert.throws(() => start({ playerName: ' ' }), /name/i);
   assert.deepEqual(start({ robotCount: 3 }).players.map(p => p.name), ['Sam','Pip','Dot','Ace']);
 });
@@ -114,4 +115,41 @@ test('invalid robot edits leave the saved game intact', () => {
       /robot|name|dice set/i);
     assert.deepEqual(game, before);
   }
+});
+
+test('six-player offline match gives every seat white dice and thirteen turns', () => {
+  const game = start({robotCount:5});
+  assert.equal(game.players.length,6);
+  assert.ok(game.players.every(player=>player.diceSet==='offline:white:none'));
+  while (game.turn) {
+    if (game.turn.slot!=='0') act(game,'robot');
+    else {
+      act(game,'roll');
+      act(game,'score',{category:model.offlineScoreOptions(game)[0].category});
+    }
+  }
+  assert.deepEqual(game.players.map(player=>player.scores.length),[13,13,13,13,13,13]);
+  assert.equal(game.history[0].standings.length,6);
+});
+
+test('human and robot finishes accept independent colors and prints, including legacy dice', () => {
+  const game = start();
+  for (const [id,color,print] of [['0','sky','panda'],['1','mint','daisy']]) {
+    act(game,'player-profile',{id,name:'Edited',color,print});
+    assert.equal(game.players[Number(id)].diceSet,`offline:${color}:${print}`);
+  }
+  const snapshot = structuredClone(game);
+  assert.throws(()=>act(game,'player-profile',{id:'0',name:'Invalid',color:'sky',print:'constructor'}),/print/i);
+  assert.deepEqual(game,snapshot);
+});
+
+test('legacy finishes preserve their body and artwork without adding hosted choices', () => {
+  assert.equal(typeof finishes.offlineDiceSetId,'function');
+  const from = id=>finishes.diceSetFor(finishes.offlineDiceSetId(id));
+  for (const [id,legacy] of Object.entries(finishes.diceSets)) {
+    assert.equal(from(id).body,legacy.body);
+    assert.equal(Boolean(from(id).printLayers?.length),Boolean(legacy.portrait || legacy.motif));
+  }
+  assert.equal(from(undefined).body,finishes.diceSets.ivory.body);
+  assert.equal(finishes.isDiceSet('offline:mint:panda'),false);
 });

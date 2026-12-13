@@ -124,14 +124,28 @@ test('offline cards have focusable category help and numeric confirmed zeros eve
   assert.doesNotMatch(card,/choice-key|data-compare|aria-label="Crossed"/);
 });
 
-test('only the player taking the live offline turn gets a column and Rolling label', () => {
+test('only the player taking the live offline turn gets the highlighted column and accessible current heading', () => {
   const players = ['Bee','Pip','Dot','Ace'].map((name,i)=>({id:String(i),name,scores:[]}));
   const game = {players,round:2,ruleset:'column13',turn:{slot:'2'}};
   const card = (round,offline)=>soloScorecard(game,players[0],round,null,false,{offline});
   assert.match(card(2,true), /<col><col><col><col class="rolling-column"><col>/);
-  assert.match(card(2,true), /Dot<small>Robot \u00b7 Rolling<\/small>/);
+  assert.match(card(2,true), /<th scope="col" aria-current="true" title="Dot">/);
+  assert.doesNotMatch(card(2,true), /<small>(?:You|Robot)/);
   assert.doesNotMatch(card(1,true), /rolling-column| \u00b7 Rolling/);
   assert.doesNotMatch(card(2,false), /rolling-column| \u00b7 Rolling/);
   game.turn = null;
   assert.doesNotMatch(card(2,true), /rolling-column| \u00b7 Rolling/);
+});
+
+test('short landscape repeats the player headings around distinct upper and lower sections', () => {
+  const players = ['Bee','Pip','Dot','Ace','Lou','Sam'].map((name,i)=>({id:String(i),name,scores:[]}));
+  const card = soloScorecard({players,round:1,turn:{slot:'3'}},players[0],1,null,false,{offline:true,split:true});
+  const halves = card.match(/<table[\s\S]*?<\/table>/g);
+  assert.equal(halves.length,2);
+  assert.equal((halves[0].match(/data-category-help=/g) || []).length,6);
+  assert.equal((halves[1].match(/data-category-help=/g) || []).length,7);
+  for (const half of halves) {
+    assert.equal((half.match(/scope="col"/g) || []).length,7);
+    assert.equal((half.match(/aria-current="true"/g) || []).length,1);
+  }
 });

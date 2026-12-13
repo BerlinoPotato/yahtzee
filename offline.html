@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#193e33">
+  <meta name="theme-color" content="#dceaf1">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Yahtzee (offline)</title>
   <meta name="apple-mobile-web-app-title" content="Yahtzee (offline)">
   <link rel="manifest" href="./offline.webmanifest">
@@ -14,6 +15,7 @@
   <link rel="stylesheet" href="./dice-table.css">
   <link rel="stylesheet" href="./dice-focus.css">
   <link rel="stylesheet" href="./offline-ui.css">
+  <link rel="stylesheet" href="./offline-profile.css">
   <script type="module" src="./offline-install.js"></script>
   <script type="module" src="./offline-ui.js"></script>
 </head>
@@ -29,7 +31,7 @@
       <form>
         <div class="form-grid">
           <label>Your name<input name="playerName" maxlength="60" value="You" required></label>
-          <label>Robot opponents<select name="robotCount"><option value="1">1 robot</option><option value="2">2 robots</option><option value="3">3 robots</option></select></label>
+          <label>Robot opponents<select name="robotCount"><option value="1">1 robot</option><option value="2">2 robots</option><option value="3">3 robots</option><option value="4">4 robots</option><option value="5">5 robots</option></select></label>
           <label>Rounds<input name="rounds" type="number" inputmode="numeric" min="1" max="100" step="1" value="100" required></label>
         </div>
         <p class="note">Each round gives everyone a fresh 13-category scorecard. You can add rounds after the last one.</p>
@@ -40,11 +42,16 @@
     <section id="offline-match" hidden>
       <section id="offline-rail" class="online-turn">
         <div id="offline-table"></div>
+        <button type="button" id="offline-return-current" hidden></button>
       </section>
       <section id="offline-round" class="panel" hidden></section>
-      <div id="offline-history"></div>
       <div id="offline-card"></div>
     </section>
+    <dialog id="offline-menu" aria-label="Dice menu">
+      <button id="offline-show">Show dice</button>
+      <button id="offline-compare" aria-pressed="false">Compare upper scores</button>
+      <button id="offline-options">Settings</button>
+    </dialog>
     <dialog id="offline-settings" aria-labelledby="offline-settings-heading">
       <header><h2 id="offline-settings-heading">Settings</h2><button type="button" id="close-settings">Close</button></header>
         <div class="online-hud">
@@ -56,13 +63,22 @@
         <button type="button" data-side="left">Left</button><button type="button" data-side="right">Right</button>
       </div>
       <div id="offline-preferences"></div>
-      <label><input type="checkbox" id="offline-compare"> Compare upper scores</label>
+      <div id="offline-history"></div>
+      <div class="offline-table-options">
+        <label>Tray tone <select id="offline-tray-tone"><option value="mist">Mist blue</option><option value="linen">Warm linen</option><option value="lilac">Soft lilac</option></select></label>
+        <label>Center dice <select id="offline-center-dice"><option value="tray">Tray only</option><option value="mine">My rolls</option><option value="all">Everyone&#8217;s rolls</option></select></label>
+        <label>Roll speed <select id="offline-roll-speed"><option value="quick">Quick &middot; 0.9 s</option><option value="slow">Slow &middot; 2.4 s</option></select></label>
+        <label>Floating dice size <output for="offline-focus-scale" id="offline-size-label">90%</output><input type="range" id="offline-focus-scale" min="10" max="100" step="5" value="90"></label>
+        <button type="button" id="offline-play-call">Play YAHTZEEEEE!</button>
+      </div>
       <form id="robot-form">
-        <h3>Robot opponents</h3>
-        <label>Robot<select name="robot"></select></label>
+        <h3>Player profile</h3>
+        <label for="offline-profile-player">Player</label><select id="offline-profile-player" name="robot"></select>
         <label>Name<input name="robotName" maxlength="60" required></label>
-        <label>Dice color<select name="diceSet"></select></label>
-        <button type="submit">Save robot</button>
+        <fieldset><legend>Dice color</legend><div class="finish-options" data-choices="color"></div></fieldset>
+        <fieldset><legend>Print type</legend><div class="finish-options" data-choices="print"></div></fieldset>
+        <fieldset><legend>Result</legend><div class="finish-result"></div></fieldset>
+        <button type="submit">Save player</button>
         <span role="status" id="robot-status"></span>
       </form>
       <a href="./">Yahtzee Live</a>

@@ -5,7 +5,7 @@ import {diceSetFor,dicePattern,portraitImage} from './js/dice-sets.mjs';
 import { createDicePresentation, FACE_PIPS, scoringDice, scoreRecapEnabled } from './dice-model.js';
 import {mountDiceFocus} from './dice-focus.js';
 
-export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, onSettings, focusOpener = true, allowOneTap = true } = {}) {
+export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, onSettings, onOpenerMenu, focusOpener = true, allowOneTap = true } = {}) {
   const doc = container.ownerDocument;
   const window = doc.defaultView;
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -52,7 +52,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
     opener.className = 'dice-focus-open';
     opener.textContent = 'Show dice';
     root.append(opener);
-    focusTray = mountDiceFocus(opener,{onThrow,onSelect,onSettings});
+    focusTray = mountDiceFocus(opener,{onThrow,onSelect,onSettings,onOpenerMenu});
   }
   const stage = root.querySelector('.dice-tray');
   const celebration = root.querySelector('.dice-celebration');
@@ -87,6 +87,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
   const settingsControls = root.querySelector('.dice-audio');
   const playerLabels = [];
   if (onSettings) {
+    root.classList.add('offline-dice-table');
     root.querySelector('.dice-settings').hidden = true;
     for (const button of rollButtons) {
       const label = doc.createElement('small');
@@ -107,6 +108,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
     const saved = storage?.getItem('yahtzee.diceSize');
     if (Object.hasOwn(sizes, saved)) size = saved;
   } catch { /* Storage may be unavailable. */ }
+  const sceneScale = () => sizes[size] * (onSettings && playerRail ? 1.15 : 1);
   function syncSize() {
     root.dataset.diceSize = size;
     for (const button of sizeButtons) button.setAttribute('aria-pressed', String(button.dataset.size === size));
@@ -115,7 +117,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
   for (const button of sizeButtons) button.addEventListener('click', () => {
     size = button.dataset.size;
     syncSize();
-    scene?.setScale(sizes[size]);
+    scene?.setScale(sceneScale());
     try { storage?.setItem('yahtzee.diceSize', size); } catch { /* Session only. */ }
   });
   const scoringMode = root.querySelector('[data-one-tap-scoring]');
@@ -485,7 +487,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
 
   import('./dice-scene.js').then(({ createDiceScene }) => {
     if (disposed) return;
-    scene = createDiceScene(stage, { scale:sizes[size], onFrame: markFrame,
+    scene = createDiceScene(stage, { scale:sceneScale(), onFrame: markFrame,
       onUnavailable: flat });
     scene.setDiceSet(root.dataset.diceSet);
     stage.dataset.diceScene = 'webgl';
@@ -523,6 +525,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
   return {
     render,
     settingsControls,
+    openFocus: () => focusTray?.open(),
     announceYahtzee: () => sound.playRecording('shout'),
     showConfirmedDice(faces, remainingMs = 1500, score) {
       clearRecap();

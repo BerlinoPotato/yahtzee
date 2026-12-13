@@ -18,7 +18,7 @@ async function fixture(t) {
   });
   await page.goto('https://dice.test/');
   await page.evaluate(async()=>{
-    window.rolls=window.settings=0;
+    window.menus=window.holds=window.rolls=window.settings=0;
     window.starts=[];
     const start=AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start=function(...args) {
@@ -27,7 +27,7 @@ async function fixture(t) {
     };
     const {mountDiceTable}=await import('./dice-table.js');
     window.state={active:true,activeName:'Mia',turnId:'A',rollsRemaining:3,canRoll:false,dice:[],held:[]};
-    window.widget=mountDiceTable(document.querySelector('#table'),{onSettings:()=>settings++,
+    window.widget=mountDiceTable(document.querySelector('#table'),{onSettings:()=>settings++,onOpenerMenu:()=>menus++,onSelect:()=>holds++,
       onThrow:()=>{
         rolls++;
         Object.assign(state,{version:rolls,rollId:'A/'+rolls,rollAt:Date.now(),settlesAt:Date.now()+80,
@@ -100,4 +100,102 @@ test('accepted score announcement plays the bundled voice at the selected volume
     return [recordedVolume,first,starts.length,performance.getEntriesByType('resource').some(r=>r.name.endsWith('yahtzee-shout.wav'))];
   });
   assert.deepEqual(played,[0.4,1,1,true]);
+});
+
+test('offline opener is square and opens its menu with hold or keyboard',async t=>{
+  const page=await fixture(t);
+  const opener=page.getByRole('button',{name:'Show dice'});
+  const {width,height}=await opener.boundingBox();
+  assert.deepEqual([width,height],[66,66]);
+  const color = button => button.evaluate(el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el).backgroundImage]);
+  const blue = ['rgb(169, 214, 255)','none'];
+  assert.deepEqual(await color(opener),blue);
+  assert.deepEqual(await color(page.locator('.dice-throw-right')),blue);
+  await opener.focus(); await page.keyboard.press('Shift+F10');
+  await opener.hover(); await page.mouse.down(); await page.waitForTimeout(600); await page.mouse.up();
+  assert.deepEqual(await page.evaluate(()=>[menus,document.querySelectorAll('dialog[open]').length]),[2,0]);
+  await opener.click();
+  assert.equal(await page.locator('dialog[open]').count(),1);
+  assert.deepEqual(await color(page.locator('.dice-focus-grip')),blue);
+  assert.deepEqual(await color(page.locator('.dice-focus-dismiss')),blue);
+});
+test('dragging a die moves the group and Roll, dragging Roll moves it alone',async t=>{
+  const page=await fixture(t);
+  await page.evaluate(()=>widget.render(Object.assign(state,{dice:[1,2,3,4,5],canHold:true,rollsRemaining:2,focusSize:60})));
+  await page.getByRole('button',{name:'Show dice'}).click();
+  const die=page.locator('.dice-focus-die').first(), other=page.locator('.dice-focus-die').nth(2), grip=page.locator('.dice-focus-grip');
+  const before=await other.boundingBox(),rollBox=await grip.boundingBox(),box=await die.boundingBox();
+  await page.mouse.move(box.x+box.width/2,box.y+box.height/2); await page.mouse.down();
+  await page.mouse.move(box.x+box.width/2+25,box.y+box.height/2+45,{steps:5}); await page.mouse.up();
+  const after=await other.boundingBox();
+  assert.ok(after.y-before.y>30);
+  const movedGrip=await grip.boundingBox();
+  assert.equal(movedGrip.y-rollBox.y,Math.round(after.y-before.y));
+  assert.deepEqual(await page.evaluate(()=>[holds,rolls]),[0,0]);
+  const gripX=movedGrip.x+movedGrip.width/2, gripY=movedGrip.y+movedGrip.height/2;
+  await page.mouse.move(gripX,gripY); await page.mouse.down();
+  await page.mouse.move(gripX-60,gripY+24,{steps:4}); await page.mouse.up();
+  assert.ok((await grip.boundingBox()).x<rollBox.x-40);
+  assert.deepEqual(await other.boundingBox(),after);
+  const individual=await grip.boundingBox();
+  await die.press('ArrowUp');
+  assert.equal((await grip.boundingBox()).y,individual.y-12);
+  const group=await other.boundingBox();
+  await grip.press('ArrowLeft');
+  assert.deepEqual(await other.boundingBox(),group);
+  await die.click();
+  assert.equal(await page.evaluate(()=>holds),1);
+  assert.doesNotMatch(await page.locator('.dice-focus-caption').innerText(),/swipe/i);
+});
+test('automatic robot focus follows the roll, manual focus survives settlement',async t=>{
+  const page=await fixture(t);
+  await page.evaluate(()=>widget.render(Object.assign(state,{active:false,focusAvailable:true,autoFocus:true,focusSize:60,rollId:'robot/1',rollAt:Date.now(),settlesAt:Date.now()+700,dice:[1,2,3,4,5],rollsRemaining:2})));
+  await page.locator('dialog.dice-focus[open]').waitFor({timeout:1500});
+  await page.locator('.dice-focus-grip').click();
+  assert.equal(await page.evaluate(()=>rolls),0);
+  await page.locator('dialog.dice-focus[open]').waitFor({state:'hidden',timeout:2000});
+  await page.getByRole('button',{name:'Show dice'}).click();
+  await page.evaluate(()=>widget.render(Object.assign(state,{rollId:'robot/2',settlesAt:Date.now()+100})));
+  await page.waitForTimeout(160);
+  assert.equal(await page.locator('dialog.dice-focus[open]').count(),1);
+});
+
+test('touch cancellation restores both the opener and dice group without activating them',async t=>{
+  const page=await fixture(t);
+  const touch=await page.context().newCDPSession(page);
+  async function cancelDrag(element) {
+    const rect=await element.boundingBox();
+    const x=rect.x+rect.width/2,y=rect.y+rect.height/2;
+    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+    await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-27,y:y-42}]});
+    await touch.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+    return rect;
+  }
+  const opener=page.getByRole('button',{name:'Show dice'});
+  assert.deepEqual(await cancelDrag(opener),await opener.boundingBox());
+  assert.equal(await page.locator('.dice-focus[open]').count(),0);
+  await page.evaluate(()=>widget.render(Object.assign(state,{canHold:true,rollsRemaining:2,dice:[1,2,3,4,5]})));
+  await opener.tap();
+  const die=page.locator('.dice-focus-die').nth(2);
+  const grip=page.locator('.dice-focus-grip'),originalGrip=await grip.boundingBox();
+  assert.deepEqual(await cancelDrag(die),await die.boundingBox());
+  assert.deepEqual(await grip.boundingBox(),originalGrip);
+  assert.deepEqual(await page.evaluate(()=>[rolls,holds,menus]),[0,0,0]);
+  await page.evaluate(()=>widget.render(Object.assign(state,{focusSize:100})));
+  const full=await die.boundingBox();
+  await page.evaluate(()=>widget.render(Object.assign(state,{focusSize:10})));
+  assert.ok(Math.abs((await die.boundingBox()).width/full.width-.10)<.01);
+});
+
+test('expanded idle and rolling statuses remain visible through a turn',async t=>{
+  const page=await fixture(t);
+  await page.getByRole('button',{name:'Show dice'}).click();
+  const caption=page.locator('.dice-focus-caption');
+  assert.equal(await caption.isVisible(),true);
+  assert.equal(await caption.innerText(),'Roll to begin your turn');
+  await page.evaluate(()=>widget.render(Object.assign(state,{rollId:'A/1',rollAt:Date.now(),settlesAt:Date.now()+2000,dice:[1,2,3,4,5],rollsRemaining:2})));
+  assert.equal(await caption.isVisible(),true);
+  assert.equal(await caption.innerText(),'Rolling dice\u2026');
+  await page.evaluate(()=>widget.render(Object.assign(state,{settlesAt:0})));
+  assert.equal(await caption.isVisible(),false);
 });

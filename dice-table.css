@@ -355,3 +355,37 @@ button.dice-tap[aria-pressed="true"]:hover { background: transparent; }
   [data-player-rail] .dice-throw-right { font-size:1.12rem; }
   [data-player-rail] .dice-throw-right > small { font-size:.8rem; }
 }
+
+[data-player-rail] .offline-dice-table .dice-play-area {
+  border-bottom:1px solid #b8c5ce;
+  background:var(--offline-tray-color,#d4e5ef);
+}
+[data-player-rail] .offline-dice-table .dice-tray { height:76px; }
+[data-player-rail] .offline-dice-table [data-dice-scene="flat"] .dice-tap .dice-fallback-face {
+  width:min(100%,calc(var(--face-size,38px)*1.15));
+}
+[data-player-rail] .offline-dice-table .dice-waiting { color:#203747; }
+[data-player-rail] .offline-dice-table .dice-throw-right {
+  color:#183650; background:#a9d6ff; border:1px solid #b5c7d8;
+  box-shadow:0 2px 0 #a8b4bf,1px 4px 5px #26384648;
+  min-width:0; padding:2px; gap:1px; font-size:.86rem; grid-template-columns:minmax(0,1fr);
+}
+[data-player-rail] .offline-dice-table .dice-throw-right :is(.roll-player,.rail-rolls) {
+  display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  font-size:clamp(.92rem,2vw,1.3rem); font-weight:720;
+}
+@media (min-width:721px) {
+  [data-player-rail] .offline-dice-table .dice-tray { height:129px; }
+}
+
+@media (orientation:landscape) and (max-height:600px) {
+  [data-player-rail] .offline-dice-table .dice-play-area { padding-block:2px }
+  [data-player-rail] .offline-dice-table .dice-tray { height:clamp(48px,16dvh,88px) }
+  [data-player-rail] .offline-dice-table [data-dice-scene="flat"] .dice-tap:not([hidden]) { height:100% }
+  [data-player-rail] .offline-dice-table [data-dice-scene="flat"] .dice-tap .dice-fallback-face {
+    width:min(100%,14dvh,calc(var(--face-size,38px)*1.15));
+  }
+  [data-player-rail] .offline-dice-table .dice-throw-right :is(.roll-player,.rail-rolls) {
+    font-size:clamp(.82rem,3.6dvh,1.1rem);
+  }
+}

@@ -44,57 +44,82 @@
   padding:0;
   border:0;
 }
-#offline-card .score-scroll { margin:0; max-height:none }
+#offline-card {
+  --card-height:calc(100dvh - var(--offline-card-top,150px) - 4px - env(safe-area-inset-bottom));
+  --row:calc(var(--card-height) / 16.7);
+  --label-width:30%;
+  --summary-type:clamp(.67rem,min(3vw,1.8dvh),1.15rem);
+}
+#offline-card .solo-scorecards:is([data-player-count="5"],[data-player-count="6"]) { --label-width:27% }
+#offline-card .split-card { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px }
+#offline-card .split-card .score-scroll:first-child { --row:calc(var(--card-height) / 7.85) }
+#offline-card .split-card .score-scroll:last-child { --row:calc(var(--card-height) / 10.15) }
+#offline-card .score-scroll { margin:0; max-height:none; min-width:0; container-type:inline-size }
 #offline-card .solo-score-table {
   table-layout:fixed;
   width:100%;
-  font-size:clamp(15px,3vw,17px);
-  line-height:1.12;
+  font-size:clamp(.9rem,3vw,1.1rem);
+  line-height:1.05;
 }
-#offline-match:has([data-player-rail]) .solo-score-table {
-  height:calc(100dvh - var(--offline-card-top, 150px) - 4px - env(safe-area-inset-bottom));
-}
-#offline-card .score-table :is(th,td) { min-width:0; padding:1px; }
+#offline-match:has([data-player-rail]) .solo-score-table { height:var(--card-height) }
+#offline-card .score-table :is(th,td) { min-width:0; padding:0 1px }
 #offline-card .score-table tr > th:first-child {
-  width:30%;
-  padding-inline:4px;
+  width:var(--label-width);
+  padding-inline:3px;
   box-shadow:none;
 }
-#offline-card thead th {
-  font-size:clamp(13px,3vw,19px);
-  font-weight:600;
+#offline-card .solo-score-table thead th {
+  font-size:clamp(.9rem,min(4.4vw,2.65dvh),1.5rem);
+  font-weight:700;
+  line-height:1.08;
+  vertical-align:middle;
   overflow-wrap:anywhere;
 }
-#offline-card .solo-score-table thead tr { height:40px }
-#offline-card .solo-score-table tbody tr:has(.category) { height:34px }
+#offline-card thead th[title] {
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+#offline-card :is([data-player-count="5"],[data-player-count="6"]) thead th[title] {
+  font-size:clamp(.72rem,min(20cqi / var(--players),2.65dvh),1.5rem);
+}
+#offline-card thead :is(.dice-set-icon,.player-avatar) { display:none }
+#offline-card .solo-score-table thead tr { height:calc(var(--row) * .75) }
+#offline-card .solo-score-table tbody tr:has(.category) { height:var(--row) }
 #offline-card .solo-score-table .category {
-  font-size:clamp(16px,3.65vw,18px);
+  font-size:clamp(.75rem,min(3.55vw,2.15dvh,var(--row) * .42),1.5rem);
   color:#303030;
-  line-height:1.1;
+  line-height:1.03;
   margin:0;
+  text-transform:none;
 }
 #offline-card .category-help {
   display:block;
   width:100%;
   text-align:start;
-  min-height:32px;
+  min-height:0;
   padding:0;
   border:0;
   background:transparent;
   color:inherit;
   font-family:inherit;
-  font-weight:500;
+  font-weight:550;
 }
-#offline-card .category-help .dice { display:flex; gap:3px; margin:1px 0 0; padding-bottom:4px }
+#offline-card .category-help .dice {
+  display:flex;
+  gap:1px;
+  margin:clamp(2px,.38dvh,5px) 0 0;
+  padding-bottom:3px;
+}
 #offline-card .category-help .die {
-  width:clamp(13px,calc(6vw - 5px),19px);
-  height:clamp(13px,calc(6vw - 5px),19px);
+  width:min(3.8vw,1.88dvh,var(--row) * .37,24px);
+  height:auto;
+  aspect-ratio:1;
   padding:1px;
-  border:1px solid #c3c6c4;
-  border-radius:5px;
-  background:#fff;
-  box-shadow:0 1px 0 #cecece, 0 2px 0 #b9b9b9, 0 3px 0 #9d9d9d,
-    0 4px 2px rgb(24 24 24 / 40%), 1px 5px 4px rgb(24 24 24 / 24%);
+  border:1px solid #becad2;
+  border-radius:18%;
+  background:white linear-gradient(145deg,#fff 32%,#f6f8fa 76%,#e7edf1);
+  box-shadow:0 1px 0 #a5aeb6,0 2px 0 #858e97,0 3px 2px #27384669,1px 3px 3px #27384638;
 }
 #offline-card .category-help .pip { background:#000 }
 #offline-card .category-tooltip {
@@ -111,25 +136,32 @@
 }
 #offline-card .score-table th:has(.category-tooltip:not([hidden])) { z-index:4 }
 #offline-card :is(.score-square,.locked-mark,.inline-confirm) {
-  width:min(100%,48px);
-  height:36px;
-  min-height:36px;
-  padding:1px;
+  width:min(94%,calc(var(--row) * .84),66px);
+  height:auto;
+  min-height:0;
+  aspect-ratio:1;
+  padding:0;
   line-height:1;
   font-family:inherit;
-  font-weight:400;
-  font-size:clamp(15px,3vw,17px);
+  font-weight:720;
+  font-size:clamp(.875rem,min(4.6vw,2.8dvh),1.85rem);
   box-shadow:none;
   border:0;
 }
-#offline-card .locked-mark { width:36px }
-#offline-card .inline-confirm { width:100%; min-width:44px; min-height:44px; font-size:clamp(10px,2.5vw,13px) }
-#offline-card .score-square { background:#e4f2ff; color:#153c66 }
-#offline-card [data-rank="below"] .score-square { background:#fbe7e8; color:#822536 }
+#offline-card .locked-result { width:100%; justify-content:center }
+#offline-card .inline-confirm {
+  width:98%; height:clamp(26px,calc(var(--row) * .86),60px);
+  aspect-ratio:auto;
+  font-size:clamp(.625rem,min(15cqi / var(--players),2.25dvh),1.25rem);
+  color:white; background:#163961;
+}
+#offline-card .score-square { border-radius:18%; background:#a9d6ff; color:#103f66 }
+#offline-card [data-rank="below"] .score-square { background:#f5d4d9; color:#9b2645 }
 #offline-card .crossed .locked-mark { background:#ecea9b; color:#514814 }
 #offline-card .crossed[data-latest-score] .locked-mark { background:#d8b64e; color:#493400 }
-#offline-card .sum { height:20px }
-#offline-card .sum :is(th,td) { font:inherit; font-size:clamp(15px,3vw,17px); font-weight:700 }
+#offline-card .sum { height:calc(var(--row) * .49) }
+#offline-card .sum :is(th,td) { font-weight:680; line-height:1; font-size:var(--summary-type) }
+#offline-card .sum td { font-size:calc(var(--summary-type) * 1.12) }
 [data-comparing] #offline-card .locked-result:has(.score-delta) { align-items:center; }
 [data-comparing] #offline-card .locked-result:has(.score-delta) .locked-mark { width:24px; height:24px; min-height:24px }
 [data-comparing] #offline-card .score-delta { position:static; transform:none; font-size:11px; }
@@ -152,7 +184,7 @@
   color:#39353a;
   background:var(--paper);
 }
-#offline-card .solo-score-table :is(thead th:first-child,.sum th:first-child) {
+#offline-card .solo-score-table thead th:first-child {
   font-size:clamp(13px,3vw,15px);
   color:#303030;
   line-height:1.12;
@@ -165,13 +197,30 @@
 #offline-card table:has(.rolling-column) :is(thead,.sum) { background:transparent }
 #offline-card colgroup:has(.rolling-column) col:where(:not(:first-child)) { background:#f0efec }
 #offline-card colgroup:has(.rolling-column) col.rolling-column { background:white }
-#offline-card thead [aria-current="true"] small::before {
-  content:"";
-  display:inline-block;
-  width:.42em;
-  height:.42em;
-  margin-inline-end:.3em;
-  vertical-align:.12em;
-  border-radius:50%;
-  background:currentColor;
+@media (orientation:landscape) and (max-height:600px) {
+  #offline-card { --summary-type:clamp(.625rem,2.8dvh,.875rem) }
+  #offline-card .category-help .dice { margin-top:1px; padding-bottom:2px }
+  #offline-card .category-help .die { width:min(2.75dvh,16px) }
+  #offline-card .solo-score-table .category { font-size:clamp(.72rem,3.4dvh,1.06rem) }
+  #offline-card .solo-score-table thead th { font-size:clamp(.75rem,3.65dvh,1.2rem) }
+  #offline-card .inline-confirm { font-size:clamp(.625rem,min(15cqi / var(--players),3.65dvh),.95rem) }
+}
+
+/* The compact menu opens at the floating dice button and pauses robot play. */
+#offline-menu {
+  position:fixed; inset:auto; margin:0; padding:5px; max-width:calc(100vw - 8px);
+  background:white; border:1px solid #bbcbd4; border-radius:10px;
+  box-shadow:0 4px 16px rgb(22 51 75 / 14%);
+}
+#offline-menu::backdrop { background:transparent }
+#offline-menu button { display:block; text-align:start; width:100%; min-height:44px; border:0; color:#193b52; background:white }
+#offline-menu button[aria-pressed=true] { background:#dceaf1 }
+.offline-table-options { display:grid; gap:8px; margin:12px 0 }
+#offline-settings #offline-focus-scale { width:100% }
+#offline-rail[data-player-rail] {
+  background:var(--offline-tray-color,#dceaf1);
+  padding-top:env(safe-area-inset-top);
+}
+#app.offline-app:has(#offline-rail[data-player-rail]) {
+  padding-inline:max(4px,env(safe-area-inset-left)) max(4px,env(safe-area-inset-right));
 }

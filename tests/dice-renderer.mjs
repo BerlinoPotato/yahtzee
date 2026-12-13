@@ -104,6 +104,20 @@ try {
       faces.add((await die.screenshot()).toString('base64'));
     }
     assert.equal(faces.size,Object.keys(diceSets).length,'All sets produce distinct rendered dice.');
+    const screenshotSet = async (diceSet, values) => {
+      await display(page,{...base,dice:values,rollId:values.join('/'),version:100,diceSet,silent:true});
+      await page.locator('[data-dice-set="'+diceSet+'"]').waitFor();
+      if (flat) {
+        assert.ok(await dice(page).first().locator('.dice-fallback-face').evaluate(face=>
+          !face.closest('[data-character]') && face.querySelectorAll('.is-pip').length > 0));
+      }
+      return Promise.all((await dice(page).all()).map(async die=>(await die.screenshot()).toString('base64')));
+    };
+    for (const values of [[1,2,3,4,5],[6,5,4,3,2]]) {
+      const plain = await screenshotSet('offline:white:none',values);
+      const printed = await screenshotSet('offline:white:panda',values);
+      assert.ok(printed.every((image,i)=>image!==plain[i]),'Print is visible on each numbered face in '+(flat?'flat':'WebGL'));
+    }
     await page.close();
   }
   for (const width of [360, 1000]) {

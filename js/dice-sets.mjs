@@ -62,7 +62,65 @@ export const diceSets = {
 };
 
 export const isDiceSet = id => typeof id === 'string' && Object.hasOwn(diceSets,id);
-export const diceSetFor = id => diceSets[isDiceSet(id) ? id : 'ivory'];
+// Saved offline finishes are bounded pairs. The hosted dice-set allowlist stays independent.
+const newColor = (name, body, pip = '#222c36') => ({name, body, pip, side:pip});
+export const offlineColors = {
+  ...diceSets,
+  white:newColor('White','#ffffff'), sky:newColor('Sky','#d0e7f3'),
+  rose:newColor('Rose','#f3cfdb'), mint:newColor('Mint','#d2e9d8')
+};
+
+function flower(petals, fill, center) {
+  const ring = Array.from({length:petals}, (_,i)=>{
+    const angle = i*2*Math.PI/petals;
+    return ellipse(32+15*Math.cos(angle),32+15*Math.sin(angle),11,11);
+  }).join('');
+  return [[fill,ring],[center,ellipse(32,32,8,8)]];
+}
+const animalEyes = [ink,eyes(24,30,16,2.5)];
+export const offlinePrints = {
+  none:{name:'None',layers:[]},
+  daisy:{name:'Daisy',layers:flower(9,'#d8ad38','#8c641c')},
+  blossom:{name:'Cherry blossom',layers:flower(5,'#db6a9c','#ffa94c')},
+  hibiscus:{name:'Hibiscus',layers:[...flower(5,'#cb375a','#ef812b'),['#b24b23','M31 35l11-20 3 2-11 21z']]},
+  cat:{name:'Cute cat',layers:[['#d79b64','M9 35L9 7l18 12q6-2 11 0L55 7v28q5 20-23 23Q7 57 9 35z'],animalEyes,[ink,'M28 39h8l-4 5zM6 39l16 3v2zM58 39l-16 3v2z']]},
+  panda:{name:'Panda',layers:[[ink,eyes(15,14,34,10)],['#faf7e9',ellipse(32,35,24,22)],[ink,ellipse(22,32,8,7)+ellipse(42,32,8,7)+ellipse(32,43,5,3)],[white,eyes(23,30,18,2)]]},
+  monkey:{name:'Monkey',layers:[['#995d36',eyes(9,33,46,8)+ellipse(32,32,22,24)],['#f3c88f',eyes(23,29,18,11)+ellipse(32,43,16,12)],animalEyes,[ink,'M23 44q9 6 18 0-8 12-18 0z']]},
+  elephant:{name:'Elephant',layers:[['#798eac',ellipse(13,30,12,17)+ellipse(51,30,12,17)],['#a7b9cc','M15 28q0-20 17-20t17 20q0 15-11 17l-1 9q-3 10-13 3l2-3q6 3 5-3l-2-8Q15 42 15 28z'],animalEyes]}
+};
+for (const [id,theme] of Object.entries(diceSets)) {
+  const layers = theme.portrait || (theme.motif && [[theme.accent,theme.motif]]);
+  if (layers) offlinePrints[id] = {name:theme.name,layers};
+}
+
+const offlineThemes = new Map();
+export function makeOfflineDiceSet(color, print) {
+  if (!Object.hasOwn(offlineColors,color) || !Object.hasOwn(offlinePrints,print))
+    throw new Error('Choose an available dice color and print.');
+  return 'offline:' + color + ':' + print;
+}
+
+function offlineTheme(id) {
+  if (typeof id !== 'string' || !id.startsWith('offline:')) return;
+  if (offlineThemes.has(id)) return offlineThemes.get(id);
+  const parts = id.split(':');
+  const [,color,print] = parts;
+  if (parts.length !== 3 || !Object.hasOwn(offlineColors,color) || !Object.hasOwn(offlinePrints,print)) return;
+  const {name,body,pip} = offlineColors[color];
+  const art = offlinePrints[print];
+  const theme = {name:print === 'none' ? name : name + ' / ' + art.name,body,pip,side:pip,
+    offline:true,color,print,printLayers:art.layers};
+  offlineThemes.set(id,theme);
+  return theme;
+}
+
+export function offlineDiceSetId(id) {
+  if (offlineTheme(id)) return id;
+  const legacy = isDiceSet(id) ? id : 'ivory';
+  return makeOfflineDiceSet(legacy,Object.hasOwn(offlinePrints,legacy) ? legacy : 'none');
+}
+
+export const diceSetFor = id => offlineTheme(id) || diceSets[isDiceSet(id) ? id : 'ivory'];
 
 export function portraitMarkup(theme) {
   return theme.portrait.map(([fill,path]) => '<path fill="' + fill + '" d="' + path + '"/>').join('');
@@ -75,6 +133,11 @@ export function portraitImage(theme) {
 }
 
 export function dicePattern(theme) {
+  if (theme.printLayers?.length) {
+    const paths = theme.printLayers.map(([fill,path])=>'<path fill="'+fill+'" d="'+path+'"/>').join('');
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><g opacity=".28">'+paths+'</g></svg>';
+    return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+  }
   if (!theme.motif) return 'none';
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path fill="' +
     theme.accent + '" d="' + theme.motif + '"/></svg>';

@@ -77,12 +77,25 @@ dialog.dice-focus { position:fixed; inset:0; margin:auto; width:min(100%,900px);
 
 #app button.offline-dice-opener:not([hidden]) {
   display:block; position:fixed; z-index:7; right:max(8px,env(safe-area-inset-right));
-  bottom:max(12px,env(safe-area-inset-bottom)); min-width:0; min-height:44px; padding:10px 15px;
-  font-size:1rem; font-weight:600; border-radius:24px; background:#f7f8f6; color:#343d37;
-  border:1px solid #cad0c9; box-shadow:none; touch-action:none; user-select:none;
+  bottom:max(var(--offline-opener-bottom,12px),env(safe-area-inset-bottom)); width:66px; height:66px;
+  min-width:0; min-height:0; box-sizing:border-box; padding:3px 7px; white-space:normal;
+  font:650 1rem/1.05 system-ui,sans-serif; border-radius:13px;
+  background:#a9d6ff; color:#183650;
+  border:1px solid #b5c7d8; box-shadow:0 2px 0 #a8b4bf,1px 4px 5px #26384648;
+  touch-action:none; user-select:none; -webkit-touch-callout:none;
 }
-[data-player-rail] .dice-throw-right .roll-player {
-  display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
-  font-size:.76rem; font-weight:500;
+.offline-dice-focus .dice-focus-stage {
+  transform:translate(var(--group-x,0px),calc(-50% + var(--group-y,0px))) scale(var(--group-scale,.9));
+  user-select:none;
 }
-[data-player-rail] .dice-throw-right[data-roll-unavailable="true"] { background:#dcc590; color:#51442c; }
+.offline-dice-focus .dice-focus-die:disabled { pointer-events:none; }
+.offline-dice-focus .dice-focus-face { background:var(--focus-pattern,none) center/cover var(--focus-body,#fff); }
+.offline-dice-focus button:is(.dice-focus-grip,.dice-focus-dismiss) {
+  background:#a9d6ff; color:#183650;
+  border:1px solid #b5c7d8; box-shadow:0 2px 0 #a8b4bf,1px 4px 5px #26384648;
+}
+.offline-dice-focus button.dice-focus-grip { gap:1px; font-size:clamp(15px,2vw,22px); }
+.offline-dice-focus .dice-focus-grip small {
+  max-width:95%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  font-size:clamp(17px,2.7vw,27px); font-weight:750;
+}

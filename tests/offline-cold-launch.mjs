@@ -25,7 +25,7 @@ try {
   assert.equal(await rail.count(),1,'Offline Solo uses the shared player dice row');
   assert.equal(await rail.locator('.dice-throw:visible').count(),1);
   assert.equal(await rail.evaluate(el=>getComputedStyle(el).position),'sticky');
-  assert.ok((await rail.locator('.dice-tray').boundingBox()).height <= 72);
+  assert.equal((await rail.locator('.dice-tray').boundingBox()).height,76,'66px mobile tray enlarged by 15%');
   await game.evaluate(()=>window.scrollTo(0,320));
   assert.ok(Math.abs((await rail.boundingBox()).y) <= 1,'dice stay at the top while scoring');
   const openDice = game.getByRole('button',{name:'Show dice'});

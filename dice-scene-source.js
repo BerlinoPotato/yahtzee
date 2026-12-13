@@ -645,12 +645,20 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
         portraits.set(theme,map);
         resources.add(map);
       }
-      if (theme.motif && !finishes.has(theme)) {
+      if ((theme.motif || theme.printLayers?.length) && !finishes.has(theme)) {
         const map = texture(64,(ctx,size)=>{
           ctx.fillStyle = theme.body;
           ctx.fillRect(0,0,size,size);
-          ctx.fillStyle = theme.accent;
-          ctx.fill(new Path2D(theme.motif));
+          for (const [fill,path] of theme.printLayers || [[theme.accent,theme.motif]]) {
+            ctx.fillStyle = fill;
+            ctx.fill(new Path2D(path));
+          }
+          if (theme.offline) {
+            // Fade the completed illustration as one layer, as in the six-face preview.
+            ctx.globalAlpha = .72;
+            ctx.fillStyle = theme.body;
+            ctx.fillRect(0,0,size,size);
+          }
         });
         finishes.set(theme,map);
         resources.add(map);
@@ -660,10 +668,14 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
         piece.portrait.material.map = portraits.get(theme) || null;
         piece.portrait.material.needsUpdate = true;
         const normal = piece.normalBody || piece.mesh.children[0].material;
+        normal.transparent = focus && !theme.offline;
+        normal.opacity = normal.transparent ? .78 : 1;
         normal.map = finishes.get(theme) || null;
         normal.color.set(normal.map ? '#ffffff' : theme.body);
         normal.needsUpdate = true;
         if (piece.dimBody) {
+          piece.dimBody.transparent = normal.transparent;
+          piece.dimBody.opacity = normal.opacity;
           piece.dimBody.map = normal.map;
           piece.dimBody.color.copy(normal.color).multiplyScalar(0.23);
           piece.dimBody.needsUpdate = true;

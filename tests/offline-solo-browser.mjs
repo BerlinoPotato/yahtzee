@@ -24,9 +24,25 @@ try {
   await setup.getByRole('button',{name:'Start match'}).click();
   const card = page.locator('.solo-score-table');
   await card.waitFor();
-  assert.equal(await card.locator('thead small').filter({hasText:'Robot'}).count(),3);
+  assert.equal(await card.locator('thead th[scope=col]').count(),5);
   assert.equal(await card.locator('thead').getByText('A <B>',{exact:false}).count(),1);
   const isolated = await browser.newPage();
+  await isolated.addInitScript(()=>{
+    window.previewStarts = [];
+    window.previewContexts = new Set();
+    const start = AudioBufferSourceNode.prototype.start;
+    const connect = AudioNode.prototype.connect;
+    const gains = new WeakMap();
+    AudioNode.prototype.connect = function(destination,...rest) {
+      if (destination instanceof GainNode) gains.set(this,destination);
+      return connect.call(this,destination,...rest);
+    };
+    AudioBufferSourceNode.prototype.start = function(...args) {
+      window.previewContexts.add(this.context);
+      window.previewStarts.push(gains.get(this)?.gain.value);
+      return start.apply(this,args);
+    };
+  });
   await isolated.goto(site);
   await isolated.locator('#offline-setup').waitFor();
   // Build a complete second-context match through the same saved game commands.
@@ -39,7 +55,12 @@ try {
       saved = await applyOfflineAction(saved,move);
     }
   });
+  await isolated.evaluate(()=>localStorage.setItem('yahtzee.live.audio', JSON.stringify({enabled:true,volume:0.25})));
   await isolated.reload();
+  await isolated.getByRole('button',{name:'Settings',exact:true}).click();
+  await isolated.getByRole('button',{name:'Play YAHTZEEEEE!'}).click();
+  await isolated.waitForFunction(()=>window.previewStarts.includes(0.25),{},{timeout:3000});
+  await isolated.getByRole('button',{name:'Close',exact:true}).click();
   isolated.once('dialog',prompt=>prompt.dismiss());
   await isolated.getByRole('button',{name:'Finish match'}).click();
   await isolated.getByRole('heading',{name:'Round 1 complete'}).waitFor();
@@ -54,13 +75,25 @@ try {
   await isolated.getByRole('button',{name:'Start match'}).click();
   await isolated.reload();
   await isolated.getByRole('heading',{name:'Match finished'}).waitFor();
+  await isolated.getByRole('button',{name:'Settings',exact:true}).click();
+  const sample = isolated.getByRole('button',{name:'Play YAHTZEEEEE!'});
+  await sample.click();
+  await sample.click();
+  await isolated.waitForFunction(()=>window.previewStarts.length === 2);
+  assert.deepEqual(await isolated.evaluate(()=>[...window.previewStarts,window.previewContexts.size]),[0.25,0.25,1]);
+  await isolated.evaluate(()=>localStorage.setItem('yahtzee.live.audio', JSON.stringify({enabled:false,volume:0.25})));
+  await isolated.reload();
+  await isolated.getByRole('button',{name:'Settings',exact:true}).click();
+  await sample.click();
+  await isolated.getByRole('button',{name:'Close',exact:true}).click();
+  assert.deepEqual(await isolated.evaluate(()=>window.previewStarts),[]);
   assert.ok(await isolated.getByRole('link',{name:'Yahtzee Live'}).isVisible(), 'A reopened finished match has a usable home link');
   await isolated.getByRole('button',{name:'New match'}).click();
   await isolated.getByLabel('Robot opponents').selectOption('2');
   isolated.once('dialog',prompt=>prompt.accept());
   await isolated.getByRole('button',{name:'Start match'}).click();
   await isolated.locator('.dice-throw-right').filter({hasText:'You'}).waitFor();
-  assert.equal(await isolated.locator('.solo-score-table thead small').filter({hasText:'Robot'}).count(),2);
+  assert.equal(await isolated.locator('.solo-score-table thead th[scope=col]').count(),4);
   await isolated.close();
   const roll = page.locator('[data-dice-action="roll"]');
   await roll.click();
@@ -77,10 +110,10 @@ try {
   assert.equal(await page.locator('[data-one-tap-scoring]').count(),0);
   await choice.click();
   const preview = await card.locator('[data-online=confirm]').getAttribute('data-id');
-  const confirm = card.getByRole('button',{name:/^CONFIRM /});
+  const confirm = card.getByRole('button',{name:/^Confirm /});
   const box = await confirm.boundingBox();
-  assert.equal(await confirm.innerText(),'CONFIRM');
-  assert.ok(box.width>=44 && box.height>=44);
+  assert.equal(await confirm.innerText(),'Confirm');
+  assert.ok(box.width>=44 && box.height>=32);
   assert.equal(await card.locator('[data-score-key]').count(),0);
   assert.equal(await page.evaluate(()=>localStorage.getItem('yahtzee.oneTapScoring')),'true');
   await page.evaluate(()=>new Promise(resolve=>{
@@ -111,12 +144,30 @@ try {
   await roll.click();
   await choice.click();
   const currentSelection = await card.locator('[data-online="confirm"]').getAttribute('data-id');
+  await page.locator('.offline-dice-opener').click();
+  const grip = page.locator('.dice-focus[open] .dice-focus-grip');
+  await grip.press('Shift+F10');
   const history = page.getByRole('combobox',{name:'Round history',exact:true});
   await history.selectOption('round-1');
   assert.equal(await card.locator('[data-score-key]').count(),52);
-  await history.selectOption('main');
+  const back = page.getByRole('button',{name:/Round 1.*Return to (current|round 2)/i});
+  assert.equal(await back.isVisible(),true,'Scorecard identifies the historical round and offers a return');
+  assert.equal(await roll.isVisible(),false,'Live dice are hidden while reading history');
+  assert.equal(await page.locator('.dice-focus[open]').count(),0);
+  await back.click();
+  assert.equal(await back.isVisible(),false);
   assert.equal(await card.locator('[data-score-key]').count(),0);
   assert.equal(await card.locator('[data-online="confirm"]').getAttribute('data-id'),currentSelection);
+  await card.locator('[data-online="confirm"]').click();
+  await page.waitForFunction(()=>document.querySelector('#offline-title').textContent.includes('is playing'));
+  await roll.press('Shift+F10');
+  await history.selectOption('round-1');
+  const version = ()=>page.evaluate(async()=>(await (await import('./offline-game.js')).loadOfflineGame()).version);
+  const heldVersion = await version();
+  await page.waitForTimeout(450);
+  assert.equal(await version(),heldVersion,'History pauses robot commands');
+  await back.click();
+  await page.waitForFunction(async v=>(await (await import('./offline-game.js')).loadOfflineGame()).version > v,heldVersion);
   assert.equal(await page.getByText('Round 2 of 51',{exact:false}).count(),1);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.deepEqual(errors,[]);

@@ -1,9 +1,11 @@
 import './js/score-compare.js';
+import {createDiceAudio} from './dice-audio.js';
 import {createOfflineGame, loadOfflineGame, applyOfflineAction, offlineScoreOptions} from './offline-game.js';
 import {mountDiceTable} from './dice-table.js';
 import {choiceCells, soloScorecard, soloRoundHistory, installOfflineCategoryHelp} from './views.js';
 import {gameTotals, scoresForRound} from './js/dice-scoring.mjs';
-import {diceSets} from './js/dice-sets.mjs';
+import {offlineDiceSetId} from './js/dice-sets.mjs';
+import {mountFinishEditor} from './offline-profile.js';
 import {escape} from './js/html.js';
 
 const el = id => document.getElementById(id);
@@ -11,11 +13,39 @@ const setup = el('offline-setup'), match = el('offline-match'), card = el('offli
 const roundPanel = el('offline-round'), tableHost = el('offline-table');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const settings = el('offline-settings'), robotForm = el('robot-form');
-const roster = robotForm.elements.robot, diceSet = robotForm.elements.diceSet;
-for (const [id, theme] of Object.entries(diceSets)) diceSet.add(new Option(theme.name, id));
+const roster = robotForm.elements.robot;
+const finishEditor = mountFinishEditor(robotForm);
 installOfflineCategoryHelp(card);
 let game, table, selected, viewRound, replacing = false, busy = false;
 let rollAt = 0, settlesAt = 0, timer, botPaused = false;
+
+const menu = el('offline-menu');
+const tone = el('offline-tray-tone'), speed = el('offline-roll-speed');
+const center = el('offline-center-dice'), scale = el('offline-focus-scale');
+const trayColors = {mist:'#dceaf1', linen:'#f2eee4', lilac:'#edeaf3'};
+const preferenceKey = 'yahtzee.offline.tableOptions';
+let options = {};
+try { options = JSON.parse(localStorage.getItem(preferenceKey)) || {}; } catch { /* Device storage is optional. */ }
+for (const control of [tone, speed, center]) {
+  if ([...control.options].some(option => option.value === options[control.id])) control.value = options[control.id];
+}
+if (Number.isInteger(options.scale) && options.scale >= 10 && options.scale <= 100) scale.value = options.scale;
+const compare = el('offline-compare');
+compare.setAttribute('aria-pressed', String(options.compare === true));
+function applyPreferences() {
+  el('app').toggleAttribute('data-comparing', compare.getAttribute('aria-pressed') === 'true');
+  document.documentElement.style.setProperty('--offline-tray-color', trayColors[tone.value]);
+  document.querySelector('meta[name="theme-color"]').content = trayColors[tone.value];
+  el('offline-size-label').textContent = scale.value + '%';
+}
+function storePreferences() {
+  applyPreferences();
+  const values = {scale:Number(scale.value), compare:compare.getAttribute('aria-pressed') === 'true'};
+  for (const control of [tone,speed,center]) values[control.id] = control.value;
+  try { localStorage.setItem(preferenceKey,JSON.stringify(values)); } catch { /* Retain choices for this session. */ }
+}
+applyPreferences();
+for (const control of [tone,speed,center,scale]) control.addEventListener('input',storePreferences);
 
 function report(message = '') {
   el('offline-error').textContent = message;
@@ -38,7 +68,7 @@ function setGame(next, localAction = false) {
   if (!sameTurn || rolled || !localAction) {
     selected = undefined;
     rollAt = rolled && localAction ? Date.now() : 0;
-    settlesAt = rollAt ? rollAt + (motion.matches ? 80 : 900) : 0;
+    settlesAt = rollAt ? rollAt + (motion.matches ? 80 : speed.value === 'slow' ? 2400 : 900) : 0;
   }
   game = next;
 }
@@ -63,20 +93,26 @@ function sizeCard() {
   const scoreTable = card.querySelector('table');
   if (scoreTable && !match.hidden) {
     card.style.setProperty('--offline-card-top', (scoreTable.getBoundingClientRect().top + window.scrollY) + 'px');
+    const lastCategory = [...card.querySelectorAll('.category-help')].at(-1)?.closest('tr');
+    if (lastCategory) {
+      const bottom = innerHeight - lastCategory.getBoundingClientRect().bottom + 4;
+      el('app').style.setProperty('--offline-opener-bottom', Math.max(8,Math.min(innerHeight-74,bottom)) + 'px');
+    }
   }
 }
 window.addEventListener('resize', sizeCard);
+matchMedia('(orientation:landscape) and (max-height:600px)').addEventListener('change',()=>{if (game) draw()});
 const cardLayout = new ResizeObserver(sizeCard);
-for (const id of ['offline-readiness','offline-error','offline-rail','offline-history']) {
+for (const id of ['offline-readiness','offline-error','offline-rail']) {
   cardLayout.observe(el(id));
 }
 let profileSnapshot;
-function loadRobot() {
+function loadProfile() {
   profileSnapshot = {id:game.id,version:game.version};
-  const player = game.players.find(p => p.robot && p.id === roster.value);
+  const player = game.players.find(p => p.id === roster.value);
   if (!player) return;
   robotForm.elements.robotName.value = player.name;
-  diceSet.value = player.diceSet || 'ivory';
+  finishEditor.load(player.diceSet);
   el('robot-status').textContent = '';
 }
 function updateSide() {
@@ -85,17 +121,17 @@ function updateSide() {
     button.setAttribute('aria-pressed', String(button.dataset.side === side));
   });
 }
-function openSettings(robotId) {
+function openSettings(playerId) {
   if (settings.open || !game) return;
   clearTimeout(timer);
-  roster.replaceChildren(...game.players.filter(p=>p.robot).map(p=>new Option(p.name,p.id)));
-  if (typeof robotId === 'string') roster.value = robotId;
-  loadRobot();
+  roster.replaceChildren(...game.players.map(p=>new Option(p.name,p.id)));
+  if (typeof playerId === 'string') roster.value = playerId;
+  loadProfile();
   if (table) el('offline-preferences').replaceChildren(table.settingsControls);
   updateSide();
   settings.showModal();
 }
-roster.onchange = loadRobot;
+roster.onchange = loadProfile;
 el('close-settings').onclick = ()=>settings.close();
 settings.addEventListener('close', draw);
 settings.addEventListener('click', event => {
@@ -106,23 +142,61 @@ settings.addEventListener('click', event => {
   input.dispatchEvent(new Event('change'));
   updateSide();
 });
-el('offline-compare').onchange = event => {
-  el('app').toggleAttribute('data-comparing',event.target.checked);
+let menuAnchor;
+function placeMenu() {
+  if (!menu.open || !menuAnchor?.isConnected) return;
+  const anchor = menuAnchor.getBoundingClientRect();
+  const clamp = (value, max) => Math.max(4,Math.min(max-4,value));
+  menu.style.left = clamp(anchor.right-menu.offsetWidth,innerWidth-menu.offsetWidth)+'px';
+  const top = anchor.top-menu.offsetHeight-4;
+  menu.style.top = clamp(top >= 4 ? top : anchor.bottom+4,innerHeight-menu.offsetHeight)+'px';
+}
+function openMenu(anchor) {
+  if (menu.open || settings.open) return;
+  clearTimeout(timer);
+  menuAnchor = anchor;
+  menu.showModal();
+  placeMenu();
+}
+window.addEventListener('resize',placeMenu);
+menu.addEventListener('close',draw);
+menu.addEventListener('click',event=>{
+  if (event.target !== menu) return;
+  const box = menu.getBoundingClientRect();
+  if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) menu.close();
+});
+el('offline-show').onclick = ()=>{menu.close();table?.openFocus()};
+el('offline-options').onclick = ()=>{menu.close();openSettings()};
+compare.onclick = ()=>{
+  compare.setAttribute('aria-pressed',String(compare.getAttribute('aria-pressed') !== 'true'));
+  storePreferences();
+  menu.close();
+};
+let sampleAudio;
+el('offline-play-call').onclick = async ()=>{
+  if (table) { table.announceYahtzee(); return; }
+  if (!sampleAudio) {
+    let storage;
+    try { storage = window.localStorage; } catch { /* Device storage is optional. */ }
+    sampleAudio = createDiceAudio({storage});
+  }
+  const sound = sampleAudio;
+  if (sound.preferences.enabled && sound.preferences.volume && await sound.unlock()) await sound.playRecording('shout');
 };
 robotForm.onsubmit = async event => {
   event.preventDefault();
   if (busy) return;
-  const action = {type:'robot-profile',id:roster.value,name:robotForm.elements.robotName.value,diceSet:diceSet.value};
+  const action = {type:'player-profile',id:roster.value,name:robotForm.elements.robotName.value,...finishEditor.selection()};
   const saved = await save(()=>applyOfflineAction(profileSnapshot,action));
   if (saved) {
     roster.selectedOptions[0].textContent = game.players.find(p=>p.id===action.id).name;
-    loadRobot();
+    loadProfile();
     el('robot-status').textContent = 'Saved';
   } else {
     const previousId = roster.value;
-    roster.replaceChildren(...game.players.filter(p=>p.robot).map(p=>new Option(p.name,p.id)));
+    roster.replaceChildren(...game.players.map(p=>new Option(p.name,p.id)));
     if ([...roster.options].some(option=>option.value===previousId)) roster.value=previousId;
-    loadRobot();
+    loadProfile();
     el('robot-status').textContent = el('offline-error').textContent;
   }
 };
@@ -144,6 +218,7 @@ function drawRound() {
     controls = '<form>' + more + '<button class="primary" type="submit">Continue match</button></form>' +
       '<div class="controls"><button id="finish-match" type="button">Finish match</button></div>';
   }
+  controls += '<button type="button" id="round-settings">Settings</button>';
   roundPanel.innerHTML = '<h2>' + title + '</h2>' + outcome + results + controls;
 }
 
@@ -154,25 +229,31 @@ function draw() {
   el('cancel-new').hidden = !replacing;
   if (match.hidden) return;
   const {turn} = game, human = game.players[0], player = turn && game.players[Number(turn.slot)];
-  const active = Boolean(turn && !player.robot);
+  const current = viewRound === game.round;
+  const back = el('offline-return-current');
+  back.hidden = current;
+  if (!current) back.textContent = 'Viewing round ' + viewRound + ' \u00b7 Return to round ' + game.round;
+  const active = Boolean(current && turn && !player.robot);
   const remaining = Math.max(0,settlesAt-Date.now());
   const available = active && !remaining && !busy;
   el('offline-score').textContent = gameTotals(game,human.scores).grand;
   el('offline-title').textContent = turn ? active ? 'Your turn' : player.name + ' is playing' : game.status === 'finished' ? 'Final score' : 'Round result';
   el('offline-progress').textContent = 'Round ' + game.round + ' of ' + game.rounds + (turn ? ' · Turn ' + game.ordinal + ' of 13' : '');
   el('offline-rail').toggleAttribute('data-player-rail',Boolean(turn));
-  tableHost.hidden = !turn;
-  roundPanel.hidden = Boolean(turn);
+  tableHost.hidden = !turn || !current;
+  roundPanel.hidden = Boolean(turn) || !current;
   if (turn) {
-    if (!table) table = mountDiceTable(tableHost,{allowOneTap:false,onSettings:openSettings,
+    if (sampleAudio) { sampleAudio.dispose(); sampleAudio = null; }
+    if (!table) table = mountDiceTable(tableHost,{allowOneTap:false,onSettings:openSettings,onOpenerMenu:openMenu,
       onThrow:()=>act({type:'roll'}), onSelect:index=>act({type:'hold',index})
     });
-    table.render({version:game.version,active,activeName:player.name,turnId:turnId(game), rollId:turn.rolls ? turnId(game)+'/'+turn.rolls : '',
+    table.render({version:game.version,active,focusAvailable:current,focusSize:Number(scale.value),
+      autoFocus:center.value === 'all' || (active && center.value === 'mine'),activeName:player.name,turnId:turnId(game), rollId:turn.rolls ? turnId(game)+'/'+turn.rolls : '',
       dice:turn.dice,held:turn.held,rollsRemaining:3-turn.rolls,canRoll:available && turn.rolls<3 && !turn.held.every(Boolean),
       canHold:available && turn.rolls>0 && turn.rolls<3,rollAt,settlesAt,rollMs:settlesAt-rollAt,
-      waitingPlayer:turn.rolls ? null : {...player,own:active},diceSet:player.diceSet,secondsLeft:null});
+      waitingPlayer:turn.rolls ? null : {...player,own:active},diceSet:offlineDiceSetId(player.diceSet),secondsLeft:null});
     if (remaining) timer = setTimeout(draw,remaining+10);
-    else if (player.robot && !busy && !botPaused && !document.hidden && !settings.open) {
+    else if (current && player.robot && !busy && !botPaused && !document.hidden && !settings.open && !menu.open) {
       timer = setTimeout(()=>act({type:'robot'}),motion.matches ? 45 : 320);
     }
   } else {
@@ -232,7 +313,7 @@ async function save(operation, robot = false, onAccepted) {
 }
 
 function act(action) {
-  if (busy || Date.now()<settlesAt) return;
+  if (busy || viewRound !== game.round || Date.now()<settlesAt) return;
   const before = game;
   const slot = before.turn?.slot;
   return save(()=>applyOfflineAction(before,action),action.type === 'robot',next=>{
@@ -258,17 +339,25 @@ roundPanel.addEventListener('submit',event=>{
   act(field ? {type:'extend',rounds:Number(field.value)} : {type:'next'});
 });
 roundPanel.addEventListener('click',event=>{
+  if (event.target.id === 'round-settings') openSettings();
   if (event.target.id === 'new-match') { replacing=true; draw(); }
   if (event.target.id === 'finish-match' && confirm('Finish this match with the current standings?')) act({type:'finish'});
 });
+el('offline-return-current').onclick = ()=>{
+  viewRound = game.round;
+  draw();
+  (card.querySelector('[data-online="confirm"]') || tableHost.querySelector('[data-dice-action="roll"]'))?.focus({preventScroll:true});
+};
 el('offline-history').addEventListener('change',event=>{
   const value = event.target.value;
   viewRound = value === 'main' ? game.round : Number(value.slice(6));
+  if (settings.open) settings.close();
   draw();
+  if (viewRound !== game.round) el('offline-return-current').focus({preventScroll:true});
 });
 card.addEventListener('click',event=>{
   const heading = event.target.closest('th[scope="col"]');
-  if (heading && heading.cellIndex >= 2 && game?.turn) {
+  if (heading && heading.cellIndex >= 1 && game) {
     openSettings(game.players[heading.cellIndex-1].id);
     return;
   }

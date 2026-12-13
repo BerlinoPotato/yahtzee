@@ -1,7 +1,7 @@
-import { isDiceSet } from './js/dice-sets.mjs';
+import { isDiceSet, makeOfflineDiceSet } from './js/dice-sets.mjs';
 import { scoreOptions, scoresForRound, scoreTotals } from './js/dice-scoring.mjs';
 
-const robots = ['Pip', 'Dot', 'Ace'];
+const robots = ['Pip', 'Dot', 'Ace', 'Clover', 'Lucky'];
 const check = (condition, message) => { if (!condition) throw new Error(message); };
 const validRounds = (count, maximum) => Number.isInteger(count) && count >= 1 && count <= maximum;
 
@@ -19,12 +19,12 @@ export function newOfflineGame({playerName, robotCount, rounds = 100}) {
   const name = cleanName(playerName);
   check(validRounds(rounds, 100), 'Choose 1–100 whole rounds.');
   check(Number.isInteger(robotCount) && robotCount >= 1 && robotCount <= robots.length,
-    'Choose one, two or three robots.');
+    'Choose one to five robots.');
   const roster = [name, ...robots.slice(0, robotCount)];
   const game = {
     id: crypto.randomUUID(), version: 1, ruleset: 'column13', status: 'playing',
     round: 1, rounds, ordinal: 1, history: [],
-    players: roster.map((name, index) => ({id: String(index), name, robot: index > 0, scores: []}))
+    players: roster.map((name, index) => ({id: String(index), name, robot: index > 0, diceSet: 'offline:white:none', scores: []}))
   };
   beginTurn(game, 0);
   return game;
@@ -103,7 +103,13 @@ function betweenRounds(game, action) {
 
 // Mutates the private working copy retrieved inside an IndexedDB transaction.
 export function advanceOfflineGame(game, action, face = randomFace) {
-  if (action.type === 'robot-profile') {
+  if (action.type === 'player-profile') {
+    const player = game.players.find(entry => entry.id === action.id);
+    check(player, 'Choose a player in this match.');
+    const name = cleanName(action.name);
+    const diceSet = makeOfflineDiceSet(action.color, action.print);
+    Object.assign(player,{name,diceSet});
+  } else if (action.type === 'robot-profile') {
     const robot = game.players.find(player => player.id === action.id && player.robot);
     check(robot, 'Choose a robot in this match.');
     const name = cleanName(action.name);
