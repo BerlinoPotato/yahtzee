@@ -6,6 +6,8 @@ The [offline comparison](superpowers/specs/2026-12-13-offline-iphone-repair.html
 
 Local Chrome and WebKit verified the independent-height regression and 260 layouts each. Chrome verified edge taps in WebGL and flat rendering, eight safe-area cases and an offline cold launch. All 168 unit checks and 10 emulator rules checks passed.
 
+Published in [Pages run 49087345124](https://github.com/BerlinoPotato/yahtzee/actions/runs/49087345124). A live 0.16.0 match and its held die survived the upgrade and offline reload. The running total reached the test viewport edge and all five off-centre taps selected their intended dice.
+
 ## Frontend 0.16.0 - Snap Roll into the dice tray
 
 The owner approved the [interactive tray review](superpowers/specs/2026-12-13-offline-snap-tray.html). Roll can snap beside all five dice or float over the scorecard. The active match uses the available height beneath an opaque status surface. In the bottom dock, the dice stage itself extends to the edge. In the top dock, the running total extends to the edge.
