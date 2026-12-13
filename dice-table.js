@@ -5,7 +5,7 @@ import {diceSetFor,dicePattern,portraitImage} from './js/dice-sets.mjs';
 import { createDicePresentation, FACE_PIPS, scoringDice, scoreRecapEnabled } from './dice-model.js';
 import {mountDiceFocus} from './dice-focus.js';
 
-export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, onSettings, onOpenerMenu, focusOpener = true, allowOneTap = true } = {}) {
+export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, onSettings, onOpenerMenu, mountPlacement, focusOpener = true, allowOneTap = true } = {}) {
   const doc = container.ownerDocument;
   const window = doc.defaultView;
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -41,7 +41,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
     '<input name="dice-volume" aria-label="Volume" type="range" min="0" max="100" step="5"></div>' +
     '<label>Timer sound <select name="dice-timer-sound"><option value="final">Last 10s</option>' +
     '<option value="throughout">Always</option><option value="off">Off</option></select></label>' +
-    (playerRail ? '<label>Roll button side <select name="roll-side"><option value="left">Left</option><option value="right">Right</option></select></label>' : '') +
+    (playerRail && !mountPlacement ? '<label>Roll button side <select name="roll-side"><option value="left">Left</option><option value="right">Right</option></select></label>' : '') +
     '<label><input name="score-recap" type="checkbox"> Score recap</label>' +
     (allowOneTap ? scorePreferenceControl(storage) : '') + '</div></details>';
   container.replaceChildren(root);
@@ -128,6 +128,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
   let model;
   let rolling = false;
   let activeRoll;
+  let hiddenCount = 0;
   let fallbackTimer;
   let disposed = false;
 
@@ -232,12 +233,22 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
 
   function complete(id, audible) {
     if (id !== activeRoll?.id) return;
+    const settled = activeRoll;
     activeRoll = undefined;
     window.clearTimeout(fallbackTimer);
     sound.stopRoll();
     targets.forEach(target => { delete target.dataset.diceMoving; });
     rollingChanged(false);
-    if (audible && model?.yahtzee) sound.play('yahtzee');
+    if (audible && !doc.hidden && model?.yahtzee && state.rollId === settled.id && state.turnId === settled.turnId) {
+      if (onSettings) {
+        const visibleAtSettlement = hiddenCount;
+        // Let the settled faces paint before starting the recorded call.
+        window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+          if (!disposed && !doc.hidden && hiddenCount === visibleAtSettlement && !state.silent && state.focusAvailable !== false &&
+              state.rollId === settled.id && state.turnId === settled.turnId && settled.audible) sound.playRecording('shout');
+        }));
+      } else sound.play('yahtzee');
+    }
   }
 
   function flat(reason = 'initialization') {
@@ -314,7 +325,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
   }
 
   function roll(next, id, audible) {
-    activeRoll = { id, ...next.timing, indices: next.animate, audible };
+    activeRoll = { id, turnId:state.turnId, ...next.timing, indices: next.animate, audible };
     if (audible) {
       if (onSettings) sound.playRecording('roll');
       else sound.startRoll(next.timing.remaining, next.timing.duration);
@@ -383,7 +394,8 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
     suppressPointerClick = true;
     onSettings();
   }
-  if (playerRail) {
+  const disposePlacement = mountPlacement?.(root,{storage,onSettings});
+  if (playerRail && !mountPlacement) {
     const button = root.querySelector('.dice-throw-right');
     const side = root.querySelector('[name=roll-side]');
     let gesture;
@@ -464,6 +476,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
   ticks.addEventListener('change', () => sound.set({ ticks: ticks.value }));
   const visibility = () => {
     if (doc.hidden) {
+      hiddenCount++;
       sound.pause();
       if (activeRoll) {
         activeRoll.audible = false;
@@ -526,6 +539,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
     render,
     settingsControls,
     openFocus: () => focusTray?.open(),
+    closeFocus: () => focusTray?.close(),
     announceYahtzee: () => sound.playRecording('shout'),
     showConfirmedDice(faces, remainingMs = 1500, score) {
       clearRecap();
@@ -549,6 +563,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
     destroy() {
       disposed = true;
       window.clearTimeout(settingsTimer);
+      disposePlacement?.();
       focusTray?.destroy();
       window.clearTimeout(fallbackTimer);
       window.clearTimeout(confirmationTimer);

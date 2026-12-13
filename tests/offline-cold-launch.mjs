@@ -29,8 +29,10 @@ try {
   await game.evaluate(()=>window.scrollTo(0,320));
   assert.ok(Math.abs((await rail.boundingBox()).y) <= 1,'dice stay at the top while scoring');
   const openDice = game.getByRole('button',{name:'Show dice'});
+  await game.locator('.grand-total th').last().tap();
   const entry = await openDice.boundingBox();
   assert.ok(entry.width>=44 && entry.height>=44 && entry.y+entry.height<=844);
+  await game.locator('.grand-total th').last().tap();
   await openDice.tap();
   assert.equal(await rail.locator('.dice-play-area').isVisible(),false);
   const back = game.getByRole('button',{name:/^Back\b/i});
@@ -39,6 +41,7 @@ try {
   await back.tap();
   await game.getByRole('dialog',{name:'Dice tray'}).waitFor({state:'hidden'});
   assert.ok(await rail.locator('.dice-play-area').isVisible());
+  await game.locator('.grand-total th').last().tap();
   await openDice.tap();
   await game.locator('.dice-focus-grip').tap();
   const die = game.locator('.dice-focus-die').first();
@@ -51,6 +54,7 @@ try {
   const saved = await die.getAttribute('aria-label');
   await game.close();
   const resume = await launch();
+  await resume.locator('.grand-total th').last().tap();
   await resume.locator('.dice-focus-open').tap();
   const kept = resume.locator('.dice-focus-die[aria-pressed="true"]');
   await kept.waitFor();

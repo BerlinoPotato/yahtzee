@@ -1,5 +1,11 @@
 # Yahtzee Live status
 
+## Frontend 0.15.0 - Offline Solo table and celebration
+
+The owner approved the [interactive review](superpowers/specs/2026-12-13-offline-roll-celebration.html). The update includes visual dice finishes, neutral offline lighting, a stable compact landing angle, dockable dice, a movable Roll button, larger totals or tray, auto-hiding Show dice, scoring with the expanded dice visible, and safe replacement of an unfinished match. The 0.84-second winning call plays on settlement. Its source is the CC0 [recorded Yahtzee call by MutilatorBCB](https://freesound.org/people/MutilatorBCB/sounds/691376/).
+
+Local verification passed 167 unit tests, 10 Firebase Auth/Database emulator rules tests, 240 layout scenarios, and affected Chrome and Edge interaction checks. These exercised human/robot roll timing, offline installation and cold relaunch, profile and placement persistence, scoring across turns, restart/resume, and stale writes. Safe-area checks used emulation. No physical handset or tablet was used for verification.
+
 ## Frontend 0.14.0 ? Adaptive Offline Solo table
 
 Owner approved the [interactive table design](superpowers/specs/2026-12-13-adaptive-offline-table.html). The public release supports one to five robots, a responsive scorecard and movable production 3D dice, independent colors and faint six-sided prints, saved presentation settings and the extended Yahtzee cue. History is in Settings; archived cards identify the viewed round and pause live actions.

@@ -14,6 +14,15 @@ try {
   const form = page.locator('#robot-form');
   assert.equal(await form.locator('[name=robot] option').count(),2,'human and robot are editable');
   await form.getByLabel('Player',{exact:true}).selectOption('0');
+  const choices = form.locator('[data-finish]');
+  assert.ok(await choices.evaluateAll(buttons=>buttons.every(button=>
+    !button.textContent.trim() && button.title === button.getAttribute('aria-label'))));
+  for (const name of ['Burgundy','Dark green','Yellow','Pink','Black','Fire','Gold','Purple','Dark grey','Brown','Silver']) {
+    const swatch = form.getByRole('button',{name,exact:true});
+    await swatch.click();
+    assert.equal(await swatch.getAttribute('aria-pressed'),'true');
+  }
+  assert.ok(await form.getByRole('button',{name:'Panda',exact:true}).locator('svg path').count() > 2);
   await form.getByRole('button',{name:'Sky',exact:true}).click();
   await form.getByRole('button',{name:'Panda',exact:true}).click();
   const result = form.getByRole('group',{name:'Result'});

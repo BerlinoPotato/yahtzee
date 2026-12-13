@@ -14,7 +14,8 @@ function faceMarkup(theme, value) {
 export function mountFinishEditor(form) {
   const result = form.querySelector('.finish-result');
   const choices = {color:form.querySelector('[data-choices=color]'),print:form.querySelector('[data-choices=print]')};
-  const palette = ['white','ivory','sky','rose','mint','navy'];
+  const palette = ['white','ivory','sky','rose','mint','navy','burgundy','darkgreen','yellow','pink',
+    'black','fire','gold','purple','darkgrey','brown','silver'];
   const prints = [...new Set(['none','daisy','blossom','hibiscus','cat','tabby','panda','monkey','dragon','elephant',...Object.keys(offlinePrints)])];
   let color, print;
 
@@ -32,8 +33,15 @@ export function mountFinishEditor(form) {
       button.type = 'button';
       button.value = id;
       button.dataset.finish = kind;
-      button.textContent = catalog[id].name;
+      button.title = catalog[id].name;
+      button.setAttribute('aria-label',catalog[id].name);
       if (kind === 'color') button.style.setProperty('--swatch',catalog[id].body);
+      else {
+        const art = id === 'none'
+          ? '<circle cx="32" cy="32" r="21" fill="none" stroke="currentColor" stroke-width="3"/><path d="M17 47L47 17" stroke="currentColor" stroke-width="3"/>'
+          : catalog[id].layers.map(([fill,path])=>'<path fill="'+fill+'" d="'+path+'"/>').join('');
+        button.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true">'+art+'</svg>';
+      }
       button.onclick = ()=>{
         if (kind === 'color') color = id;
         else print = id;

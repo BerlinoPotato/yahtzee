@@ -192,7 +192,8 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
   const camera = new OrthographicCamera(-6, 6, 4, -4, 0.1, 60);
   camera.position.set(0, 12, 10.4);
   camera.lookAt(0, 0, 0);
-  scene.add(new HemisphereLight(0xfdf8ea, 0x4c593e, 2.15));
+  const sky = new HemisphereLight(0xfdf8ea, 0x4c593e, 2.15);
+  scene.add(sky);
   const sun = new DirectionalLight(0xffdeb4, 2.2);
   sun.position.set(-4, 8, 2);
   scene.add(sun);
@@ -479,6 +480,7 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
     if (focus) orientation.copy(rotation);
     // Level the nearest numbered face first, then turn only around the upward axis.
     else if (progress < 0.4) orientation.copy(from.rotation).slerp(path.upright, cubicOut(progress / 0.4));
+    else if (compact && activeTheme?.offline) orientation.copy(path.upright);
     else orientation.copy(path.upright).slerp(rotation, cubicOut((progress - 0.4) / 0.6));
     pose(piece, mid, orientation);
     if (progress === 1 && !move.landed) {
@@ -509,7 +511,10 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
       piece.portrait.material.color.setScalar(scoring?.[index] === false ? .23 : 1);
       body.material = scoring?.[index] === false ? piece.dimBody : piece.normalBody;
       piece.mesh.visible = piece.shadow.visible = Boolean(dice[index]);
-      if (!dice[index]) continue;
+      if (!dice[index]) {
+        if (!focus) piece.restRotation = null;
+        continue;
+      }
       if (focus) {
         piece.rest ??= new Vector3(homeX[index], level, [-0.8, 1.3, -1.4, 0.75, -0.4][index]);
         const path = paths.get(index);
@@ -522,10 +527,16 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
           piece.restRotation.multiply(new Quaternion(...rollFaceOffset(piece.restRotation.toArray(),dice[index])));
         }
       }
+      if (compact && activeTheme?.offline) {
+        const path = paths.get(index);
+        if (path) piece.restRotation = path.upright;
+        else if (piece.restRotation && topFace(piece.restRotation.toArray()) !== dice[index]) piece.restRotation = null;
+      }
       const position = focus
         ? piece.rest.clone()
         : new Vector3(homeX[index], level, held[index] ? -2.03 : homeZ[index]);
-      const rotation = (focus && piece.restRotation) || new Quaternion(...faceUp(dice[index], (index - 2) * 0.13));
+      const naturalRest = focus || (compact && activeTheme?.offline);
+      const rotation = (naturalRest && piece.restRotation) || new Quaternion(...faceUp(dice[index], (index - 2) * 0.13));
       piece.phase = held[index] ? 'held' : 'settled';
       const order = roll.indexOf(index);
       if (order >= 0) {
@@ -632,6 +643,9 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
       const theme = diceSetFor(id);
       if (activeTheme === theme) return;
       activeTheme = theme;
+      sky.color.set(theme.offline ? 0xffffff : 0xfdf8ea);
+      sky.groundColor.set(theme.offline ? 0x646971 : 0x4c593e);
+      sun.color.set(theme.offline ? 0xffffff : 0xffdeb4);
       upperPip.set(theme.pip);
       sidePip.set(theme.side);
       if (theme.portrait && !portraits.has(theme)) {

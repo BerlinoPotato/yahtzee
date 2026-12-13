@@ -76,7 +76,7 @@ try {
     await settings();
     const s = page.locator('#offline-settings');
     assert.match(await s.locator('#offline-progress').innerText(),/Round 1 of 100/);
-    await s.getByRole('button',{name:'Left',exact:true}).click();
+    await s.getByRole('button',{name:'Bottom',exact:true}).click();
     await s.getByLabel('Player',{exact:true}).selectOption('1');
     await s.getByLabel('Name',{exact:true}).fill('River <B>');
     await s.getByRole('button',{name:'Mint',exact:true}).click();
@@ -99,7 +99,7 @@ try {
       assert.equal(await s.getByLabel('Name',{exact:true}).inputValue(),'River <B>');
     }
     await s.getByRole('button',{name:'Close',exact:true}).click();
-    assert.equal(await page.locator('.dice-table').getAttribute('data-roll-side'),'left');
+    assert.equal(await page.locator('body').getAttribute('data-dock'),'bottom');
     await page.reload();
     await roll.waitFor();
     assert.match(await table.locator('thead').innerText(),/River <B>/);
@@ -122,7 +122,7 @@ try {
     await y.waitFor();
     assert.equal(await y.innerText(),'50');
     assert.equal(await table.locator('[data-choice="1"] button').innerText(),'0');
-    assert.equal(await page.evaluate(()=>window.spokenScores),0);
+    await page.waitForFunction(()=>window.spokenScores===1);
     await y.tap();
     if(width===430) {
       const heldDie=page.locator('[data-dice-index="0"]');
@@ -137,7 +137,7 @@ try {
       assert.equal(await heldDie.getAttribute('data-dice-held'),'true');
       assert.equal(await table.locator('[data-online="confirm"]').getAttribute('data-id'),'11');
     }
-    assert.equal(await page.evaluate(()=>window.spokenScores),0);
+    assert.equal(await page.evaluate(()=>window.spokenScores),1);
     await table.locator('[data-online="confirm"]').tap();
     await page.waitForFunction(()=>window.spokenScores===1);
     await table.locator('[data-score-key="0/1/11"]').waitFor();
@@ -167,13 +167,19 @@ try {
         dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
       });
       await page.getByRole('heading',{name:'Round 1 complete'}).waitFor();
-      await page.waitForFunction(()=>window.spokenScores===9);
+      assert.equal(await page.evaluate(()=>window.spokenScores),8,'loading the last settled robot hand does not announce it');
       assert.equal(await table.locator('col.rolling-column').count(),0);
     }
     await page.reload();
     assert.equal(await page.evaluate(()=>window.spokenScores),0);
+    if (width===430) {
+      await page.getByRole('button',{name:'Settings',exact:true}).click();
+      assert.equal(await s.getByRole('button',{name:'Bottom',exact:true}).getAttribute('aria-pressed'),'true');
+      await s.getByRole('button',{name:'Top',exact:true}).click();
+      assert.equal(await page.locator('body').getAttribute('data-dock'),'top');
+    }
     assert.deepEqual(errors,[]);
-    console.log('PASS '+width+'x'+height+' offline layout, Settings hold, saved robot, guided choices and one cue per committed Yahtzee or bonus');
+    console.log('PASS '+width+'x'+height+' offline layout, Settings hold, saved robot, guided choices and one cue per settled five-of-a-kind roll');
     await context.close();
   }
   const six = await browser.newPage({viewport:{width:360,height:780},hasTouch:true,reducedMotion:'reduce'});

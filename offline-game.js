@@ -182,10 +182,10 @@ function checkVersion(saved, expected) {
 
 export function loadOfflineGame() { return transact(); }
 
-export function createOfflineGame(options, expected = null) {
+export function createOfflineGame(options, expected = null, {replaceCurrent = false} = {}) {
   return transact(saved => {
     checkVersion(saved, expected);
-    check(!saved || saved.status === 'finished', 'Finish the saved match before starting another.');
+    check(!saved || saved.status === 'finished' || (replaceCurrent && expected?.id === saved.id), 'Finish the saved match before starting another.');
     return newOfflineGame(options);
   });
 }

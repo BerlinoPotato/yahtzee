@@ -67,7 +67,12 @@ const newColor = (name, body, pip = '#222c36') => ({name, body, pip, side:pip});
 export const offlineColors = {
   ...diceSets,
   white:newColor('White','#ffffff'), sky:newColor('Sky','#d0e7f3'),
-  rose:newColor('Rose','#f3cfdb'), mint:newColor('Mint','#d2e9d8')
+  rose:newColor('Rose','#f3cfdb'), mint:newColor('Mint','#d2e9d8'),
+  darkgreen:newColor('Dark green','#165139','#ffffff'), yellow:newColor('Yellow','#ffe138'),
+  pink:newColor('Pink','#ff94bf'), black:newColor('Black','#212329','#ffffff'),
+  fire:newColor('Fire','#ed4a21'), gold:newColor('Gold','#dca932'),
+  purple:newColor('Purple','#663f9d','#ffffff'), darkgrey:newColor('Dark grey','#4c5259','#ffffff'),
+  brown:newColor('Brown','#744b38','#ffffff'), silver:newColor('Silver','#c9cdd4')
 };
 
 function flower(petals, fill, center) {

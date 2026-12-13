@@ -389,3 +389,22 @@ button.dice-tap[aria-pressed="true"]:hover { background: transparent; }
     font-size:clamp(.82rem,3.6dvh,1.1rem);
   }
 }
+
+body[data-dock] #offline-rail .dice-table {container-type:normal}
+body[data-dock] #offline-rail .dice-play-area {grid-template:"tray" auto / minmax(0,1fr)}
+body[data-dock] #offline-rail .dice-throw-right {
+  --safe-left:env(safe-area-inset-left); --safe-right:env(safe-area-inset-right);
+  --safe-top:env(safe-area-inset-top); --safe-bottom:env(safe-area-inset-bottom);
+  --roll-left:max(4px,env(safe-area-inset-left));
+  --roll-right:calc(100% - 98px - max(6px,env(safe-area-inset-right)));
+  --roll-top:max(6px,env(safe-area-inset-top));
+  --roll-bottom:calc(100dvh - 65px - max(6px,env(safe-area-inset-bottom)));
+  position:fixed; z-index:8; left:var(--roll-right); top:var(--roll-top);
+  width:98px; height:65px; touch-action:none; cursor:grab; border-radius:13px; font-size:17px;
+}
+body[data-dock=bottom] #offline-rail .dice-throw-right {top:calc(100dvh - var(--tray-space,84px) - 12px)}
+body[data-dock] #offline-rail .dice-throw-right[data-corner$="-left"] {left:var(--roll-left)}
+body[data-dock] #offline-rail .dice-throw-right[data-corner^="top-"] {top:var(--roll-top)}
+body[data-dock] #offline-rail .dice-throw-right[data-corner^="bottom-"] {top:var(--roll-bottom)}
+body[data-dock] #offline-rail .dice-throw-right:active {cursor:grabbing}
+body[data-dock] #offline-rail .dice-throw-right :is(.roll-player,.rail-rolls) {font-size:18px}

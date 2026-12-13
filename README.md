@@ -8,7 +8,9 @@ Open **Offline Solo** from the start screen while connected. Wait for **Ready fo
 
 Choose one to five robots and 1 to 100 rounds (100 by default). Rolls, holds, scores and bot turns are saved on this device. Reopen the same page in the same browser or installed app to resume. Clearing site data removes the save. At the planned last round, choose how many rounds to add (1–50 at a time) or finish the game. Each extension keeps the players, completed rounds and running scores.
 
-Tap **Show dice** to expand the hand. Drag a die to move the group, or drag **Roll** separately. Hold **Show dice** (or press Shift+F10) for comparison and Settings. Settings includes round history, tray tone, quick or slow rolls, automatic expanded dice, and separate color and print choices for each player.
+Touch one of the last four total rows to reveal **Show dice**. Open it to keep the dice expanded across turns, including robot turns. You can select and confirm scores through the exposed card. Drag the dice if they cover a value, or choose **Back to scorecard** to return to the tray.
+
+Tap a player name for **Settings**. Choose the top or bottom tray, larger totals or a larger tray, and each player’s dice color and print. Drag **Roll** to a comfortable spot, move it with arrow keys while focused, or pick a corner in Settings. **Restart game** opens the start page. **Resume current game** keeps the saved hand, and **Start new match** replaces it.
 
 ## Run locally
 

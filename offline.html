@@ -35,6 +35,7 @@
           <label>Rounds<input name="rounds" type="number" inputmode="numeric" min="1" max="100" step="1" value="100" required></label>
         </div>
         <p class="note">Each round gives everyone a fresh 13-category scorecard. You can add rounds after the last one.</p>
+        <p id="restart-details" hidden>Starting a new match will replace your current game and its scorecards.</p>
         <button type="submit" class="primary">Start match</button>
         <button id="cancel-new" type="button" hidden>Back to result</button>
       </form>
@@ -54,22 +55,25 @@
     </dialog>
     <dialog id="offline-settings" aria-labelledby="offline-settings-heading">
       <header><h2 id="offline-settings-heading">Settings</h2><button type="button" id="close-settings">Close</button></header>
+        <button id="restart-game" type="button">Restart game</button>
         <div class="online-hud">
           <div><p id="offline-progress"></p><h2 id="offline-title" aria-live="polite"></h2></div>
           <div class="offline-total"><strong id="offline-score">0</strong><small>Your score</small></div>
         </div>
 
-      <div class="controls" role="group" aria-label="Roll button position"><span>Roll button position</span>
-        <button type="button" data-side="left">Left</button><button type="button" data-side="right">Right</button>
+      <div class="controls" role="group" aria-label="Dice tray position"><span>Dice tray position</span>
+        <button type="button" data-dock="top">Top</button><button type="button" data-dock="bottom">Bottom</button>
       </div>
       <div id="offline-preferences"></div>
       <div id="offline-history"></div>
       <div class="offline-table-options">
+        <label>Roll button position <select id="offline-roll-position"><option value="">Free placement</option><option value="top-left">Top left</option><option value="top-right">Top right</option><option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option></select></label>
+        <label>Table layout <select id="offline-layout"><option value="totals">Larger totals</option><option value="tray">Larger dice tray</option></select></label>
         <label>Tray tone <select id="offline-tray-tone"><option value="mist">Mist blue</option><option value="linen">Warm linen</option><option value="lilac">Soft lilac</option></select></label>
         <label>Center dice <select id="offline-center-dice"><option value="tray">Tray only</option><option value="mine">My rolls</option><option value="all">Everyone&#8217;s rolls</option></select></label>
         <label>Roll speed <select id="offline-roll-speed"><option value="quick">Quick &middot; 0.9 s</option><option value="slow">Slow &middot; 2.4 s</option></select></label>
         <label>Floating dice size <output for="offline-focus-scale" id="offline-size-label">90%</output><input type="range" id="offline-focus-scale" min="10" max="100" step="5" value="90"></label>
-        <button type="button" id="offline-play-call">Play YAHTZEEEEE!</button>
+        <button type="button" id="offline-play-call">Play Yahtzee!</button>
       </div>
       <form id="robot-form">
         <h3>Player profile</h3>

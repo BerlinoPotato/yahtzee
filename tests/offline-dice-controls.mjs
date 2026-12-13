@@ -187,15 +187,34 @@ test('touch cancellation restores both the opener and dice group without activat
   assert.ok(Math.abs((await die.boundingBox()).width/full.width-.10)<.01);
 });
 
-test('expanded idle and rolling statuses remain visible through a turn',async t=>{
+test('expanded dice keep the scorecard clear of instructions throughout a turn',async t=>{
   const page=await fixture(t);
   await page.getByRole('button',{name:'Show dice'}).click();
   const caption=page.locator('.dice-focus-caption');
-  assert.equal(await caption.isVisible(),true);
-  assert.equal(await caption.innerText(),'Roll to begin your turn');
+  assert.equal(await caption.isVisible(),false);
   await page.evaluate(()=>widget.render(Object.assign(state,{rollId:'A/1',rollAt:Date.now(),settlesAt:Date.now()+2000,dice:[1,2,3,4,5],rollsRemaining:2})));
-  assert.equal(await caption.isVisible(),true);
-  assert.equal(await caption.innerText(),'Rolling dice\u2026');
+  assert.equal(await caption.isVisible(),false);
   await page.evaluate(()=>widget.render(Object.assign(state,{settlesAt:0})));
   assert.equal(await caption.isVisible(),false);
+});
+
+test('manual dice stay open while scoring across human and robot turns',async t=>{
+  const page=await fixture(t);
+  await page.evaluate(()=>{
+    const score=document.createElement('button');
+    score.textContent='Confirm score';
+    score.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%)';
+    document.querySelector('#app').append(score);
+    score.onclick=()=>widget.render(Object.assign(state,{turnId:'B',active:false,activeName:'Robot',focusAvailable:true}));
+    widget.openFocus();
+  });
+  const tray=page.locator('.dice-focus');
+  assert.equal(await tray.evaluate(el=>el.matches(':modal')),false);
+  await page.getByRole('button',{name:'Confirm score'}).click({timeout:2000});
+  assert.equal(await tray.isVisible(),true);
+  assert.match(await page.locator('.dice-focus-grip').innerText(),/Robot/);
+  await page.evaluate(()=>widget.render(Object.assign(state,{turnId:'C',active:true,activeName:'Mia'})));
+  assert.match(await page.locator('.dice-focus-grip').innerText(),/Mia/);
+  await page.locator('.dice-focus-dismiss').click();
+  assert.equal(await tray.isVisible(),false);
 });

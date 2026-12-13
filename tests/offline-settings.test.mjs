@@ -26,7 +26,7 @@ test('Offline Solo keeps history and table preferences inside Settings',async()=
   assert.ok(!dialog.includes('id="offline-compare"'));
 });
 test('the offline shout matches the approved audio sample',async()=>{
-  const review=await readFile(new URL('../docs/superpowers/specs/2026-12-13-adaptive-offline-table.html',import.meta.url),'utf8');
-  const sample=review.match(/id="longCall"[^>]*base64,([^"]+)/)[1];
+  const review=await readFile(new URL('../docs/superpowers/specs/2026-12-13-offline-roll-celebration.html',import.meta.url),'utf8');
+  const sample=JSON.parse(review.match(/const sounds=(\[[^;]+\]);/)[1])[0];
   assert.ok((await readFile(new URL('../yahtzee-shout.wav',import.meta.url))).equals(Buffer.from(sample,'base64')));
 });

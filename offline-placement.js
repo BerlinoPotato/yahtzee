@@ -1,0 +1,158 @@
+const placementKey = 'yahtzee.offline.placement';
+const corners = ['top-left','top-right','bottom-left','bottom-right'];
+const steps = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+
+export function createOfflinePlacement(doc) {
+  const win = doc.defaultView, picker = doc.getElementById('offline-roll-position');
+  let storage, restoreButton;
+  let dock='top', corner='', point;
+  try {
+    storage = win.localStorage;
+    const saved = JSON.parse(storage.getItem(placementKey)) || {};
+    dock = saved.dock === 'bottom' ? 'bottom' : 'top';
+    if (corners.includes(saved.corner)) corner = saved.corner;
+    else if (!saved.dock && storage.getItem('yahtzee.rollSide') === 'left') corner = 'top-left';
+    if (Array.isArray(saved.point) && saved.point.length===2 && saved.point.every(Number.isFinite)) point=saved.point;
+  } catch { /* Use default placement if storage is unavailable. */ }
+  function save() {
+    try { storage?.setItem(placementKey,JSON.stringify({dock,corner,point})); } catch { /* Session only. */ }
+  }
+  function updateDock() {
+    doc.body.dataset.dock=dock;
+    for (const control of doc.querySelectorAll('#offline-settings button[data-dock]')) {
+      control.setAttribute('aria-pressed',String(dock===control.dataset.dock));
+    }
+  }
+  updateDock();
+  picker.value = corner;
+  doc.getElementById('offline-settings').addEventListener('click',event=>{
+    const next=event.target.closest('button[data-dock]')?.dataset.dock;
+    if (next==='top' || next==='bottom') { dock=next; updateDock(); save(); }
+  });
+  picker.addEventListener('change',()=>{
+    corner=picker.value; point=undefined; restoreButton?.(); save();
+  });
+
+  return (root,{onSettings}) => {
+    const rail = root.closest('#offline-rail');
+    const button = root.querySelector('.dice-throw-right');
+    const opener = root.querySelector('.offline-dice-opener');
+    const events = new AbortController();
+    const listen = (target,type,fn,capture=false) =>
+      target?.addEventListener(type,fn,{signal:events.signal,capture});
+    function syncRailHeight() {
+      doc.body.style.setProperty('--tray-space',rail.offsetHeight+'px');
+    }
+    function position(x,y) {
+      const style=win.getComputedStyle(button);
+      const inset = edge=>parseFloat(style.getPropertyValue('--safe-'+edge)) || 0;
+      const clamp = (value,min,max)=>Math.max(min+2,Math.min(value,max-2));
+      const next = [
+        clamp(x,inset('left'),doc.documentElement.clientWidth-button.offsetWidth-inset('right')),
+        clamp(y,inset('top'),win.innerHeight-button.offsetHeight-inset('bottom'))
+      ];
+      button.style.left=next[0]+'px';
+      button.style.top=next[1]+'px';
+      return next;
+    }
+    function restore() {
+      button.dataset.corner=corner;
+      if (corner || !point) {
+        button.style.removeProperty('left');
+        button.style.removeProperty('top');
+      } else position(...point);
+      if (picker) picker.value=corner;
+    }
+    restoreButton=restore;
+    restore();
+    const observer = new ResizeObserver(()=>{ syncRailHeight(); restore(); });
+    observer.observe(rail);
+    listen(win,'resize',restore);
+    let press, holdTimer, suppressClick=false;
+    button.title='Drag to move. Hold for Settings.';
+    button.setAttribute('aria-description','Use arrow keys to move. Hold or press Shift F10 for Settings and Roll button positions.');
+    function openSettings() {
+      win.clearTimeout(holdTimer);
+      if (suppressClick) return;
+      suppressClick=true;
+      onSettings();
+    }
+    listen(button,'pointerdown',event=>{
+      if (!event.isPrimary || event.button!==0) return;
+      const rect=button.getBoundingClientRect();
+      suppressClick=false;
+      press={id:event.pointerId,x:event.clientX,y:event.clientY,left:rect.left,top:rect.top};
+      holdTimer=win.setTimeout(openSettings,500);
+      button.setPointerCapture(event.pointerId);
+    });
+    function move(event) {
+      if (event.pointerId!==press?.id || (suppressClick && !press.moved)) return;
+      const dx=event.clientX-press.x, dy=event.clientY-press.y;
+      if (!press.moved && Math.hypot(dx,dy)<10) return;
+      win.clearTimeout(holdTimer);
+      press.moved=suppressClick=true;
+      press.point=position(press.left+dx,press.top+dy);
+    }
+    listen(button,'pointermove',move);
+    listen(button,'pointerup',event=>{
+      if (event.pointerId!==press?.id) return;
+      move(event);
+      win.clearTimeout(holdTimer);
+      if (press.moved) {point=press.point; corner=''; restore(); save();}
+      press=null;
+    });
+    function cancel(event) {
+      if (event.pointerId!==press?.id) return;
+      win.clearTimeout(holdTimer);
+      press=null;
+      suppressClick=true;
+      restore();
+    }
+    listen(button,'pointercancel',cancel);
+    listen(button,'lostpointercapture',cancel);
+    listen(button,'contextmenu',event=>{
+      event.preventDefault();
+      if (!press) suppressClick=false;
+      openSettings();
+    });
+    listen(button,'click',event=>{
+      if (suppressClick && event.detail) { event.preventDefault(); event.stopImmediatePropagation(); }
+    },true);
+    listen(button,'keydown',event=>{
+      if (event.key==='ContextMenu' || event.shiftKey && event.key==='F10') {
+        event.preventDefault(); onSettings(); return;
+      }
+      const step=steps[event.key];
+      if (!step) return;
+      event.preventDefault();
+      const rect=button.getBoundingClientRect(), amount=event.shiftKey?40:12;
+      corner=''; point=position(rect.left+step[0]*amount,rect.top+step[1]*amount);
+      restore(); save();
+    });
+
+    let revealTimer;
+    function reveal() {
+      root.setAttribute('data-reveal','');
+      win.clearTimeout(revealTimer);
+      revealTimer=win.setTimeout(()=>root.removeAttribute('data-reveal'),2400);
+    }
+    listen(doc,'pointerdown',event=>{
+      root.removeAttribute('data-keyboard');
+      const row=event.target.closest('#offline-card tbody tr');
+      if (opener?.contains(event.target) || row && [...doc.querySelectorAll('#offline-card tbody tr')].slice(-4).includes(row)) reveal();
+    },true);
+    listen(doc,'keydown',event=>{
+      root.setAttribute('data-keyboard','');
+      if (event.target===opener) reveal();
+    },true);
+    listen(opener,'focus',()=>{if (opener.matches(':focus-visible')) reveal();});
+    return () => {
+      events.abort();
+      observer.disconnect();
+      win.clearTimeout(holdTimer);
+      win.clearTimeout(revealTimer);
+      restoreButton=undefined;
+      doc.body.style.removeProperty('--tray-space');
+    };
+  };
+}

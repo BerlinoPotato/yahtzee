@@ -143,6 +143,21 @@ test('human and robot finishes accept independent colors and prints, including l
   assert.deepEqual(game,snapshot);
 });
 
+test('additional offline colors round-trip through saved player profiles', () => {
+  const game = start();
+  for (const [color,body,pip] of [
+    ['burgundy','#79203d','#fff5df'],['darkgreen','#165139','#ffffff'],
+    ['yellow','#ffe138','#222c36'],['pink','#ff94bf','#222c36'],['black','#212329','#ffffff'],
+    ['fire','#ed4a21','#222c36'],['gold','#dca932','#222c36'],['purple','#663f9d','#ffffff'],
+    ['darkgrey','#4c5259','#ffffff'],['brown','#744b38','#ffffff'],['silver','#c9cdd4','#222c36']
+  ]) {
+    act(game,'player-profile',{id:'1',name:'Robot',color,print:'panda'});
+    const theme = finishes.diceSetFor(game.players[1].diceSet);
+    assert.deepEqual([theme.body,theme.pip,theme.print],[body,pip,'panda']);
+    assert.equal(finishes.isDiceSet(game.players[1].diceSet),false);
+  }
+});
+
 test('legacy finishes preserve their body and artwork without adding hosted choices', () => {
   assert.equal(typeof finishes.offlineDiceSetId,'function');
   const from = id=>finishes.diceSetFor(finishes.offlineDiceSetId(id));

@@ -84,6 +84,16 @@ dialog.dice-focus { position:fixed; inset:0; margin:auto; width:min(100%,900px);
   border:1px solid #b5c7d8; box-shadow:0 2px 0 #a8b4bf,1px 4px 5px #26384648;
   touch-action:none; user-select:none; -webkit-touch-callout:none;
 }
+body[data-dock] #app button.offline-dice-opener:not([hidden]) {
+  width:132px; height:132px; font-size:30px; border-radius:26px;
+  bottom:max(20px,env(safe-area-inset-bottom)); opacity:0; pointer-events:none;
+  background:linear-gradient(150deg,#c6e5ff,#9ecbfa);
+  box-shadow:0 3px 0 #8da8bd,0 6px 14px #29435b38;
+}
+body[data-dock] #app [data-reveal] button.offline-dice-opener:not([hidden]),
+body[data-dock] #app [data-keyboard] button.offline-dice-opener:not([hidden]):focus-visible {
+  opacity:1; pointer-events:auto;
+}
 .offline-dice-focus .dice-focus-stage {
   transform:translate(var(--group-x,0px),calc(-50% + var(--group-y,0px))) scale(var(--group-scale,.9));
   user-select:none;
@@ -99,3 +109,13 @@ dialog.dice-focus { position:fixed; inset:0; margin:auto; width:min(100%,900px);
   max-width:95%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   font-size:clamp(17px,2.7vw,27px); font-weight:750;
 }
+
+/* Offline players can score through the space between the expanded dice. */
+dialog.offline-dice-focus {
+  pointer-events:none; z-index:10; background:rgb(227 237 244 / 10%);
+}
+.offline-dice-focus :is(.dice-focus-die,.dice-focus-die:disabled,.dice-focus-grip,.dice-focus-options,.dice-focus-dismiss) {
+  pointer-events:auto;
+}
+.offline-dice-focus button:is(.dice-focus-dismiss,.dice-focus-grip),
+.offline-dice-focus .dice-focus-grip small { font-size:20px; }

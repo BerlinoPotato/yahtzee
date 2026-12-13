@@ -85,6 +85,61 @@ async function openSettings(page) {
 }
 
 try {
+  // Sample the compact camera's projected die width at deterministic times.
+  // A post-landing yaw changes this width even when the numbered face stays up.
+  const landingPage = await browser.newPage();
+  await landingPage.goto('http://127.0.0.1:' + site.address().port + '/');
+  const landing = await landingPage.evaluate(async () => {
+    const {createDiceScene} = await import('./dice-scene.js');
+    const host = document.querySelector('#desk');
+    host.dataset.playerRail = '';
+    host.style.cssText = 'width:440px;height:120px';
+    let frame;
+    const scene = createDiceScene(host,{scale:.8,onFrame:next=>{frame=next;}});
+    const sample = () => [frame[0].face,frame[0].hitSize];
+    const cast = (seed,elapsed) => {
+      scene.show([3],[],{seed,roll:[0],timing:{duration:1000,elapsed,endsAt:Date.now()+1000-elapsed}});
+      return sample();
+    };
+    scene.setDiceSet('offline:white:none');
+    const late = cast('compact-1',855);
+    const rest = cast('compact-1',1000);
+    scene.show([3],[true]);
+    const held = sample();
+    const other = cast('compact-2',1000);
+    scene.setDiceSet('ivory');
+    const hosted = [cast('compact-1',1000),cast('compact-2',1000)];
+    const castWarmth = id => {
+      scene.setDiceSet(id);
+      scene.show([3],[]);
+      const image = document.createElement('canvas');
+      const source = host.querySelector('canvas');
+      image.width = source.width;
+      image.height = source.height;
+      const ctx = image.getContext('2d');
+      ctx.drawImage(source,0,0);
+      const {data} = ctx.getImageData(0,0,image.width,image.height);
+      let warmth = 0, samples = 0;
+      for (let i=0; i<data.length; i+=4) {
+        if (data[i+3] !== 255 || data[i] < 80) continue;
+        warmth += data[i] - data[i+2];
+        samples++;
+      }
+      return warmth / samples;
+    };
+    const offlineWarmth = castWarmth('offline:ivory:none');
+    const hostedWarmth = castWarmth('ivory');
+    scene.destroy();
+    return {late,rest,held,other,hosted,offlineWarmth,hostedWarmth};
+  });
+  assert.ok(Math.abs(landing.late[1]-landing.rest[1])<.001,'compact offline dice retain their physical landing angle');
+  assert.equal(landing.held[0],3);
+  assert.ok(Math.abs(landing.held[1]-landing.rest[1])<.001,'holding preserves the landing pose');
+  assert.equal(landing.rest[0],3);
+  assert.ok(Math.abs(landing.other[1]-landing.rest[1])>.01,'different offline rolls keep different natural angles');
+  assert.ok(Math.abs(landing.hosted[0][1]-landing.hosted[1][1])<.001,'hosted layout retains its standard orientation');
+  assert.ok(landing.offlineWarmth+3<landing.hostedWarmth,'offline ivory receives less warm tint than hosted ivory');
+  await landingPage.close();
   for (const flat of [true,false]) {
     const page = await open(390,'reduce',flat,true);
     const faces = new Set();

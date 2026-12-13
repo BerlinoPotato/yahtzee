@@ -224,3 +224,24 @@
 #app.offline-app:has(#offline-rail[data-player-rail]) {
   padding-inline:max(4px,env(safe-area-inset-left)) max(4px,env(safe-area-inset-right));
 }
+
+body[data-dock=bottom] #offline-match:has([data-player-rail]):not([hidden]) { display:flex; flex-direction:column }
+body[data-dock=bottom] #app.offline-app:has(#offline-rail[data-player-rail]) {padding-top:env(safe-area-inset-top); padding-bottom:0 !important}
+body[data-dock=bottom] #offline-rail[data-player-rail] { order:2; top:auto; bottom:0; padding-top:0; padding-bottom:env(safe-area-inset-bottom) }
+body[data-dock] #offline-match:has([data-player-rail]) #offline-card {
+  --card-height:calc(100dvh - var(--offline-card-top,150px) - max(18px,env(safe-area-inset-bottom)));
+  --row:calc(var(--card-height) / 18.35);
+  --summary-type:clamp(.67rem,min(3.2cqi,2.1dvh),1rem);
+}
+body[data-dock=bottom] #offline-match:has([data-player-rail]) #offline-card {
+  --card-height:calc(100dvh - var(--offline-card-top,0px) - var(--tray-space,84px) - 18px);
+}
+body[data-dock] #offline-card .sum {height:calc(var(--row) * .76)}
+body[data-layout=tray][data-dock] #offline-match:has([data-player-rail]) #offline-card {--row:calc(var(--card-height) / 17.2)}
+body[data-layout=tray][data-dock] #offline-card .sum {height:calc(var(--row) * .56)}
+body[data-layout=tray][data-dock] #offline-rail .dice-tray {height:clamp(76px,14dvh,150px)}
+@media (orientation:landscape) and (max-height:600px) {
+  body[data-layout=tray][data-dock] #offline-rail .dice-tray {height:clamp(52px,19dvh,96px)}
+  body[data-dock] #offline-card .sum {height:calc(var(--row) * .49)}
+}
+#offline-settings button,#offline-menu button {font-size:1.08rem}

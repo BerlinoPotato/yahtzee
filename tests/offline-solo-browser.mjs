@@ -58,7 +58,7 @@ try {
   await isolated.evaluate(()=>localStorage.setItem('yahtzee.live.audio', JSON.stringify({enabled:true,volume:0.25})));
   await isolated.reload();
   await isolated.getByRole('button',{name:'Settings',exact:true}).click();
-  await isolated.getByRole('button',{name:'Play YAHTZEEEEE!'}).click();
+  await isolated.getByRole('button',{name:'Play Yahtzee!'}).click();
   await isolated.waitForFunction(()=>window.previewStarts.includes(0.25),{},{timeout:3000});
   await isolated.getByRole('button',{name:'Close',exact:true}).click();
   isolated.once('dialog',prompt=>prompt.dismiss());
@@ -76,7 +76,7 @@ try {
   await isolated.reload();
   await isolated.getByRole('heading',{name:'Match finished'}).waitFor();
   await isolated.getByRole('button',{name:'Settings',exact:true}).click();
-  const sample = isolated.getByRole('button',{name:'Play YAHTZEEEEE!'});
+  const sample = isolated.getByRole('button',{name:'Play Yahtzee!'});
   await sample.click();
   await sample.click();
   await isolated.waitForFunction(()=>window.previewStarts.length === 2);
@@ -144,6 +144,7 @@ try {
   await roll.click();
   await choice.click();
   const currentSelection = await card.locator('[data-online="confirm"]').getAttribute('data-id');
+  await page.locator('.grand-total th').last().click();
   await page.locator('.offline-dice-opener').click();
   const grip = page.locator('.dice-focus[open] .dice-focus-grip');
   await grip.press('Shift+F10');

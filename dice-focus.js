@@ -139,7 +139,7 @@ export function mountDiceFocus(opener, {onThrow, onSelect, onSettings, onOpenerM
     }
   },true);
   listen(tray,'pointerdown',event=>{
-    if (onSettings && stage.contains(event.target)) return;
+    if (onSettings) return;
     if (event.isPrimary && menu.hidden && !event.target.closest('.dice-focus-grip,.dice-focus-options,.dice-focus-dismiss'))
       swipe = {id:event.pointerId,x:event.clientX,y:event.clientY};
   });
@@ -273,7 +273,7 @@ export function mountDiceFocus(opener, {onThrow, onSelect, onSettings, onOpenerM
     if (!onSettings) grip.setAttribute('aria-disabled',String(!state.canRoll || moving));
     grip.setAttribute('aria-label','Roll dice, '+(onSettings && state.activeName ? state.activeName+', ' : '')+state.rollsRemaining+' left');
     remaining.textContent = state.rollsRemaining+' left';
-    caption.hidden = Boolean(onSettings && !moving && faces.length);
+    caption.hidden = Boolean(onSettings);
     caption.textContent = moving ? 'Rolling dice…' : !faces.length ? 'Roll to begin your turn' :
       onSettings ? '' : state.rollsRemaining ? 'Tap dice to keep · Swipe up to score' : 'Swipe up to choose a score';
     if (!scene) return;
@@ -304,7 +304,8 @@ export function mountDiceFocus(opener, {onThrow, onSelect, onSettings, onOpenerM
   function open() {
     if (!available(state) || (!mobile.matches && !onSettings) || tray.open) return;
     if (!tray.isConnected) doc.body.append(tray);
-    tray.showModal(); restore(); paint(); grip.focus({preventScroll:true});
+    if (onSettings) tray.show(); else tray.showModal();
+    restore(); paint(); grip.focus({preventScroll:true});
     if (requestedScene) return;
     requestedScene = true;
     const generation = sceneGeneration;
@@ -402,15 +403,16 @@ export function mountDiceFocus(opener, {onThrow, onSelect, onSettings, onOpenerM
     } else if (!openerHeld && event.pointerType === 'touch' && Math.hypot(event.clientX-start.x,event.clientY-start.y)<8) open();
   });
   listen(opener,'click',event=>{ if ((!openerDragged && !openerHeld) || !event.detail) open(); });
-  listen(doc,'visibilitychange',()=>{if (doc.hidden) close();});
+  listen(doc,'visibilitychange',()=>{if (doc.hidden && (!onSettings || autoOpened)) close();});
   listen(win,'resize',()=>{restoreOpener(); if (!mobile.matches && !onSettings) close(); else if (tray.open) { closeMenu(); restore(); if (onSettings) moveGroup(groupX,groupY); }});
   listen(motion,'change',()=>{ lastPose = lastRoll = null; paint(); });
   return {
-    open,
+    open, close,
     render(next) {
       const newRoll = next.rollId && next.rollId !== state?.rollId;
-      if (!available(next) || state && state.turnId !== next.turnId) close();
-      if (state && state.turnId !== next.turnId) {
+      const changedTurn = state && state.turnId !== next.turnId;
+      if (!available(next) || (changedTurn && (!onSettings || autoOpened))) close();
+      if (changedTurn && !tray.open) {
         sceneGeneration++;
         scene?.destroy(); scene = null; requestedScene = false;
         lastPose = lastRoll = null; flat();

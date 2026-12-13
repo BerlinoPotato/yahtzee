@@ -12,8 +12,11 @@ try {
   // Keep the live tray and production page shell while cycling fixed hands and rosters.
   let cases = 0;
   const failures=[];
-  for (const [w,h] of [[360,780],[430,932],[744,1133],[820,1180],[1032,1376],[1366,768]]) {
-    for (const [width,height] of [[w,h],[h,w]]) {
+  const sizes=[[360,780],[430,932],[744,1133],[820,1180],[1032,1376],[1366,768]];
+  const orientations=sizes.flatMap(([w,h])=>[[w,h],[h,w]]);
+  for (const [dock,layout] of [['top','totals'],['bottom','totals'],['top','tray'],['bottom','tray']]) {
+    await page.evaluate(([dock,layout])=>{Object.assign(document.body.dataset,{dock,layout});},[dock,layout]);
+    for (const [width,height] of orientations) {
       await page.setViewportSize({width,height});
       for (let count=2; count<=6; count++) {
         const violations = await page.evaluate(async count=>{
@@ -62,7 +65,7 @@ try {
           }
           return [...new Set(violations)];
         },count);
-        if(violations.length) failures.push(width+'x'+height+', '+count+' players: '+violations.join(', '));
+        if(violations.length) failures.push(dock+' '+layout+' '+width+'x'+height+', '+count+' players: '+violations.join(', '));
         cases++;
       }
     }
