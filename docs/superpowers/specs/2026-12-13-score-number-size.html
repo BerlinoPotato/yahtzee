@@ -1,0 +1,558 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Score size review</title><style>:root {
+  color-scheme: light;
+  --page: #f3f5ef;
+  --paper: #fff;
+  --text: #173b32;
+  --muted: #546b60;
+  --felt: #193e33;
+  --green: #21744f;
+  --score-cross: #FA6B84;
+  --green-hover: #185c3e;
+  --mint: #e3ece5;
+  --line: #d9e4db;
+  --head: #edf2eb;
+  --current: #fff4d8;
+  --gold: #e2c66d;
+  --row-heading: 9rem;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 1rem/1.45 system-ui, sans-serif;
+}
+
+#app {
+  max-width: 70rem;
+  margin: 0 auto;
+  padding: max(1rem, env(safe-area-inset-top))
+    max(.75rem, env(safe-area-inset-right)) max(2rem, env(safe-area-inset-bottom))
+    max(.75rem, env(safe-area-inset-left));
+}
+
+#app:has(.score-actions) { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+
+h1, h2, p { margin: 0; }
+h1, h2, .leader { overflow-wrap: anywhere; }
+h1 { font-size: clamp(1.9rem, 6vw, 2.5rem); line-height: 1.1; letter-spacing: -.035em; }
+h2 { font-size: 1.125rem; line-height: 1.3; }
+p + p { margin-top: .5rem; }
+a { color: var(--green-hover); }
+
+button, input, select { font: inherit; }
+
+button, .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  max-width: 100%;
+  padding: .55rem .85rem;
+  border: 0;
+  border-radius: .65rem;
+  background: var(--mint);
+  color: var(--text);
+  cursor: pointer;
+  font-size: .9rem;
+  font-weight: 720;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+button:hover, .button:hover { background: #d4e3d7; }
+.primary, button[aria-pressed="true"] { background: var(--green); color: var(--paper); }
+.primary:hover, button[aria-pressed="true"]:hover { background: var(--green-hover); }
+button:disabled { background: #e0e7e1; color: var(--muted); cursor: default; }
+
+:where(button, input, select, a, summary, .score-scroll):focus-visible {
+  outline: 2px solid #254fba;
+  outline-offset: 2px;
+}
+
+input:not([type="checkbox"]), select {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid #7e9a87;
+  border-radius: .55rem;
+  padding: .45rem .65rem;
+  background: var(--paper);
+  color: inherit;
+}
+
+label { display: block; font-weight: 650; }
+label > :where(input:not([type="checkbox"]), select) { display: block; margin-top: .25rem; }
+.form-grid, .add-form { display: grid; gap: .75rem; align-items: end; }
+.round-picker { display: flex; align-items: center; gap: .25rem; margin-top: .25rem; }
+.round-picker input { min-width: 3.5rem; max-width: 6rem; }
+.round-picker button { width: 48px; height: 48px; padding: 0; flex: none; }
+
+.masthead, .hero-meta, .hero-top, .panel-head,
+.controls, .main-tools, .view-tabs {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.masthead, .hero-top, .panel-head { justify-content: space-between; }
+.masthead .online-app-icon { flex: 0 0 64px; height: 64px; background: none center / contain no-repeat; }
+.masthead > div { min-width: 0; }
+.masthead .dice { flex: none; align-self: flex-start; margin-top: .35rem; }
+.brand { display: inline-flex; align-items: center; min-height: 48px; margin-right: .55rem; font-weight: 750; }
+.view-label, .note, .score-label { font-size: .84rem; }
+.view-label, .note { color: var(--muted); }
+.note { margin-block: .55rem; }
+label .note { font-weight: 500; }
+.controls, .hero-meta, .hero-top, .panel-head, .main-tools { flex-wrap: wrap; }
+.feedback p { margin-top: .5rem; font-size: .84rem; }
+.connection { color: var(--muted); }
+.connection::before {
+  display: inline-block;
+  width: .52rem;
+  height: .52rem;
+  margin-right: .38rem;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+.connection.live { color: var(--green-hover); }
+.connection.offline { color: #944221; }
+.notice {
+  border-left: 3px solid #944221;
+  padding: .5rem .7rem;
+  background: var(--current);
+  color: #733114;
+}
+.feedback button { margin-top: .5rem; }
+
+.panel, .hero { margin-block: .9rem; padding: .8rem; border-radius: 1rem; }
+.panel { border: 1px solid var(--line); background: var(--paper); }
+.panel h2 + :where(form, p, ul, div) { margin-top: .65rem; }
+.hero { padding: 1.1rem; background: var(--felt); color: var(--paper); }
+.hero h2 + :where(p, form) { margin-top: .5rem; }
+.hero .pill {
+  flex: none;
+  padding: .25rem .6rem;
+  border-radius: 2rem;
+  background: #ffffff20;
+  color: var(--paper);
+  font-size: .8rem;
+}
+.hero-meta { justify-content: space-between; color: #d2e2d9; font-size: .84rem; }
+.hero-top h2 { min-width: 0; }
+.hero .score-label { display: block; margin-top: .6rem; color: #d2e2d9; }
+.hero .big {
+  display: block;
+  margin-bottom: .5rem;
+  font-size: clamp(3.8rem, 13vw, 6.25rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.07em;
+  line-height: 1;
+}
+.leader { font-weight: 750; }
+.admin-hero form { margin-top: .75rem; }
+.admin-hero .primary:not(:disabled) { background: var(--gold); color: var(--felt); }
+.admin-hero .primary:not(:disabled):hover { background: #f3dc8d; }
+progress {
+  display: block;
+  width: 100%;
+  height: .5rem;
+  margin-top: .75rem;
+  overflow: hidden;
+  appearance: none;
+  border: 0;
+  border-radius: 1rem;
+  background: #ffffff32;
+  color: var(--gold);
+}
+progress::-webkit-progress-bar { background: #ffffff32; }
+progress::-webkit-progress-value { background: var(--gold); }
+progress::-moz-progress-bar { background: var(--gold); }
+
+.game-list { list-style: none; padding: 0; margin: 0; }
+.game-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: .6rem 0;
+  border-bottom: 1px solid var(--line);
+  gap: .5rem;
+  overflow-wrap: anywhere;
+}
+.game-list > li > div { min-width: 0; }
+.game-list .player-status { display: block; margin-block: .1rem; }
+.add-form { margin-top: .75rem; }
+
+.main-tools { margin-top: .75rem; align-items: flex-start; }
+.view-tabs { flex: 1 1 30rem; min-width: 0; overflow: auto; padding: 3px; margin: -3px; }
+.view-tabs button { flex: none; max-width: min(13rem, 65vw); }
+
+.dice { display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; }
+.die {
+  display: grid;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 2px;
+  gap: 1px;
+  border: 1px solid #87a692;
+  border-radius: 5px;
+  background: var(--paper);
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+}
+.masthead .die { width: 25px; height: 25px; padding: 3px; gap: 2px; }
+.pip { border-radius: 50%; background: #245b43; }
+.blank { visibility: hidden; }
+
+.score-scroll {
+  max-width: 100%;
+  margin-block: .45rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  scrollbar-color: #8fa799 var(--head);
+}
+
+.score-table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.score-table :where(th, td) {
+  min-width: 3.25rem;
+  padding: .45rem .35rem;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+.score-table thead { background: var(--head); font-size: .8rem; }
+.score-table tr:last-child > * { border-bottom: 0; }
+.score-table tr > th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  min-width: var(--row-heading);
+  width: var(--row-heading);
+  padding-inline: .6rem;
+  background: var(--paper);
+  box-shadow: 2px 0 3px #193e331c;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.score-table thead tr > th:first-child { background: var(--head); }
+.score-table .current { background: var(--current); }
+.score-table .locked-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: #ACF3AE;
+  color: #14392d;
+  font-size: 1.15rem;
+  font-weight: 750;
+  line-height: 1;
+}
+.score-table .crossed .locked-mark { background: var(--score-cross); color:#491222; font-size: 1.55rem; }
+.score-table [data-latest-score] .locked-mark { background:#176044; color:white; box-shadow:inset 0 0 0 2px #104d36; }
+.locked-result { position:relative; display:inline-flex; vertical-align:middle; }
+.score-delta, .compare-target { display:none; }
+.score-table td:has(.score-delta) { min-width:7.25rem; }
+[data-comparing] .score-delta { display:inline; position:absolute; left:calc(100% + 2px); top:50%;
+  transform:translateY(-50%); white-space:nowrap; font-size:.82rem; font-weight:700; }
+.score-delta::before { content:"("; }
+.score-delta::after { content:")"; }
+.score-delta.below { color:#C42121; }
+.score-delta.above { color:#1A4B41; }
+[data-comparing] .score-table .rule:has(.compare-target) { position:relative; visibility:hidden; }
+[data-comparing] .compare-target { display:block; position:absolute; inset:0; visibility:visible; color:var(--muted); }
+.hold-compare { touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+[data-comparing] .hold-compare { background:#193e33; color:white; }
+@media (max-width:720px) {
+  .card-panel > .panel-head, .solo-scorecards > .controls { position:sticky; top:0; z-index:3; background:var(--paper); }
+}
+.score-table .empty { color: var(--muted); }
+.score-table .section-heading { background: var(--page); font-size: .8rem; }
+.score-table .section-heading > th:first-child { background: var(--page); }
+.score-table .sum { background: #e8f2e9; font-size: .85rem; font-weight: 750; }
+.score-table .sum > th:first-child { background: #e8f2e9; }
+.score-table .grand-total, .score-table .grand-total > th:first-child { background: var(--mint); }
+.score-table .grand-total > td:last-child { font-size: 1.2rem; }
+.score-table .category { display: block; margin-bottom: .15rem; font-size: .875rem; }
+.score-table .rule { display: block; margin-top: .1rem; color: var(--muted); font-size: .73rem; font-weight: 450; }
+.score-table .total { font-size: 1.3rem; font-weight: 800; }
+.standings-table th:nth-child(3) { min-width: 6.25rem; }
+.standings-table th:nth-last-child(-n+2) { min-width: 4.5rem; }
+.rank { display: inline-block; min-width: 1.3rem; color: var(--green-hover); margin-right: .2rem; }
+
+.score-scroll input.score-input {
+  width: 3.6rem;
+  padding-inline: .2rem;
+  text-align: center;
+  font-weight: 800;
+  scroll-margin-bottom: 6rem;
+}
+.check { display: flex; align-items: center; gap: .55rem; min-height: 48px; cursor: pointer; }
+.check input { width: 1.2rem; height: 1.2rem; flex: none; accent-color: var(--green); }
+summary { display: inline-list-item; min-height: 48px; padding-block: .55rem; cursor: pointer; font-weight: 650; }
+.score-actions {
+  position: fixed;
+  z-index: 3;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: center;
+  padding: .65rem max(.75rem, env(safe-area-inset-right))
+    max(.65rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+.score-actions button { width: min(100%, 26rem); }
+
+@media (min-width: 34rem) {
+  #app { --row-heading: 10rem; padding-inline: 1rem; }
+  .form-grid { grid-template-columns: 2fr 1fr; }
+  .add-form { grid-template-columns: minmax(0, 24rem) max-content; }
+  .die { width: 23px; height: 23px; padding: 3px; }
+  .panel { padding: 1rem; }
+  .hero { padding: 1.3rem; }
+}
+#admin-bar:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+  max-width: 70rem;
+  margin: 0 auto;
+  padding: max(.5rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) 0;
+}
+#admin-bar a { padding: .65rem 0; font-weight: 700; }
+#admin-catalog { max-width: 70rem; margin: -1rem auto 2rem; padding: 0 .75rem; }
+#admin-catalog .game-list strong { overflow-wrap: anywhere; }
+#admin-catalog [data-action="delete-game"]:enabled { color: #842c22; background: #f7e9e6; }
+
+.player-avatar { display:inline-block; width:2rem; height:2rem; border-radius:50%; vertical-align:middle; margin-inline-end:.45rem; object-fit:cover; }
+.profile-editor { margin:.75rem 0; }
+.profile-editor summary { cursor:pointer; font-weight:700; }
+.profile-editor form { display:grid; gap:.45rem; margin-top:.6rem; padding:.65rem 0; border-top:1px solid var(--line); }
+.profile-editor .remove-picture { display:flex; align-items:center; gap:.4rem; }
+.profile-editor .remove-picture input { width:auto; }
+.profile-editor form > button { justify-self:start; }
+.profile-editor form[data-save-profiles] {position:sticky; bottom:0; z-index:1; margin:0; background:white}
+.profile-editor [data-save-profiles] button {width:100%}
+.dice-gallery {border:0; padding:0; margin:0; min-width:0}
+.dice-gallery legend {padding:0; margin-bottom:.35rem; font-weight:700}
+.dice-gallery > div {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,5.1rem),1fr)); gap:.35rem}
+.dice-choice {position:relative; display:block; cursor:pointer}
+.dice-choice input {position:absolute; width:1px; height:1px; min-height:0; margin:0; padding:0; clip-path:inset(50%)}
+.dice-swatch {position:relative; display:grid; height:100%; box-sizing:border-box; align-content:start; justify-items:center; gap:.35rem; padding:.55rem .2rem; border:1px solid var(--line); border-radius:.6rem; background:white; text-align:center; font-size:.8rem; line-height:1.2}
+.dice-swatch .dice-set-icon {display:block; width:38px; height:38px; margin:0; border-radius:7px; box-shadow:0 3px 0 #24352b40}
+.dice-choice input:checked + .dice-swatch {background:#eaf5ed; border-color:#22734a; box-shadow:inset 0 0 0 1px #22734a}
+.dice-choice input:checked + .dice-swatch::after {content:"✓"; position:absolute; top:3px; right:3px; background:#226241; color:white; border-radius:50%; width:16px; line-height:16px; font-weight:bold}
+.dice-choice input:focus-visible + .dice-swatch {outline:3px solid #205c9c; outline-offset:1px}
+.profiles-dialog { max-height:80dvh; overflow:auto; width:min(26rem,94vw); border:1px solid var(--line); border-radius:.8rem; color:var(--text); padding:1rem; }
+.profiles-dialog::backdrop { background:#112c2399; }
+.profiles-dialog .profile-editor > summary { display:none; }
+.profile-status { color:#67420d; }
+
+label.one-tap-setting { display:flex; align-items:center; gap:.5rem; min-height:44px; grid-column:1 / -1; }
+.one-tap-setting input[type="checkbox"] { width:1.25rem; height:1.25rem; min-height:0; margin:0; flex:none; }
+
+.score-hero h2 { font-size: clamp(1.4rem, 5vw, 2rem); }
+.score-hero .player-avatar, .solo-score-table .player-avatar { width: 3rem; height: 3rem; }
+@media (max-width: 720px) {
+  :is(.category-table, .solo-score-table) tbody :where(th, td) { padding-block: .12rem; }
+  .score-table .category, .score-table .rule { margin: 0; line-height: 1.12; }
+  .score-table .dice { display: flex; gap: 2px; margin-block: 1px; }
+  .score-table .die { width: 16px; height: 16px; border-radius: 4px; padding: 1px; }
+}
+.lobby.panel {overflow:hidden; padding:0}
+.lobby > :not(.lobby-table):not([data-seat-preview]) {margin:1rem clamp(.85rem,3vw,1.6rem)}
+.lobby-table {color:#fff7db; padding:1.15rem clamp(1rem,3vw,1.7rem); background:radial-gradient(ellipse at 40% 0,#35654e,#183d32); border-bottom:4px solid #ad895a}
+.lobby-table h2 {color:inherit; margin:0; font-size:clamp(1.25rem,3vw,1.75rem)}
+.lobby-table p {color:#e2eddf; margin:.35rem 0 0}
+.lobby-seats {display:flex; flex-wrap:wrap; gap:.55rem; padding:0; margin:.9rem 0 0; list-style:none}
+.lobby-seats li {display:inline-flex; align-items:center; gap:.45rem; max-width:100%; padding:.35rem .65rem .35rem .35rem; border:1px solid #85a18b; border-radius:2rem; background:#1c4439}
+.seat-initial,.lobby-seats .player-avatar {flex:none; display:grid; place-items:center; width:2rem; height:2rem; margin:0; background:#f6dfb5; color:#334634; font-weight:750; border-radius:50%; object-fit:cover}
+.seat-name {overflow-wrap:anywhere; font-weight:650}
+.lobby-seats.vacant li {padding:.5rem 1rem; border-style:dashed; color:#e2eddf; background:transparent}
+.lobby-options {margin:.8rem 0}
+.lobby-options summary {cursor:pointer; font-weight:650; padding:.5rem 0}
+.lobby form > button.primary {min-height:48px}
+.dice-set-icon { vertical-align:middle; margin-inline-end:.3em; border-radius:4px; outline:1px solid #76766a66; }
+
+#player-entry{max-width:70rem;margin:auto;padding:.6rem max(.75rem,env(safe-area-inset-right)) 0 max(.75rem,env(safe-area-inset-left))}
+#player-entry details{background:var(--paper);border:1px solid var(--line);border-radius:.7rem;padding:.65rem .85rem}
+#player-entry summary{cursor:pointer;font-weight:700;min-height:32px;align-content:center}
+#player-entry form,#transfer-seat[open]{display:grid;gap:.5rem}
+#player-entry input{width:100%}#player-entry [hidden]{display:none}
+html:not(.invitation-codes) :is([data-action="issue-code"],[data-online="issue-code"]){display:none}
+#code-entry form:not([hidden]){display:grid;gap:.6rem}
+#code-entry input{display:block;font-size:1.4rem;letter-spacing:.12em}
+#issued-invite{border:1px solid #bacac4;border-radius:14px;padding:1.4rem;color:inherit}
+#issued-invite strong{display:block;font-size:1.65rem;letter-spacing:.12em}
+
+.mode-menu { display:flex; gap:.4rem; margin:.8rem 0 1rem; flex-wrap:wrap; }
+.mode-menu [aria-current="page"] { color:white; background:var(--felt); }
+.online-turn { margin:1rem 0 .5rem; }
+.online-hud {
+  display:flex; align-items:center; justify-content:space-between; gap:1rem;
+  background:#173e35; color:#fffcf1; padding:.9rem 1rem; border-radius:1rem 1rem 0 0;
+}
+.online-hud h2 { font-size:clamp(1.45rem,4.5vw,2.25rem); letter-spacing:-.035em; }
+.online-hud p { font-size:.85rem; color:#d3e2d5; }
+.online-hud > :first-child { min-width:0; overflow-wrap:anywhere; }
+.online-clock { text-align:right; flex:none; }
+.online-clock time { display:block; font-size:clamp(1.55rem,5vw,2.5rem); font-weight:800; font-variant-numeric:tabular-nums; line-height:1; }
+.online-clock small,.online-runners small { display:block; }
+.clock-low { color:#ffde92; }
+.online-turn > progress { display:block; height:4px; width:100%; margin:0; }
+.online-turn > progress[hidden] { display:none; }
+.online-runners { display:flex; list-style:none; flex-wrap:wrap; gap:.45rem; margin:.8rem 0; padding:0; }
+.online-runners li { display:grid; grid-template-columns:1fr auto; column-gap:.6rem; align-items:baseline;
+  padding:.4rem .65rem; border:1px solid var(--line); border-radius:.65rem; background:var(--paper); max-width:100%; }
+.online-runners li.at-table { border:2px solid #386f55; }
+.online-runners span { font-size:.86rem; font-weight:650; overflow-wrap:anywhere; }
+.online-runners strong { font-size:1.3rem; font-variant-numeric:tabular-nums; }
+.online-runners small { grid-column:1/-1; color:var(--muted); font-size:.72rem; }
+.online-choice { padding:.2rem; min-width:4.4rem; }
+.score-square { position:relative; display:inline-grid; align-content:center; justify-items:center; gap:0;
+  width:48px; height:48px; padding:0; border-radius:.45rem; border:2px solid #5682a3; background:#c6e4fb;
+  color:#102f47; font-size:1.38rem; font-weight:800; line-height:1.05; }
+.score-square small { font-size:.7rem; font-weight:650; }
+[data-rank="best"] .score-square::before { content:'★'; position:absolute; top:1px; right:3px; font-size:.62rem; }
+[data-cross-out] .score-square { color:#ae2036; font-size:1.7rem; }
+.choice-key { color:var(--muted); font-size:.8rem; margin:.45rem 0; }
+.choice-key b { color:#19567f; }
+.choice-key span { margin-inline-start:.65rem; }
+.personal-card { margin:1rem 0; }
+.personal-card > summary { font-weight:700; }
+.inline-confirm { height:48px; width:4rem; padding:0; font-size:.75rem; line-height:1; white-space:nowrap; }
+.score-table tr:has(> th .category) {height:3.3rem}
+@media (prefers-reduced-motion:no-preference) {
+  .new-roll-choices .online-choice:not(.selected) button:enabled { animation:show-choice 1s ease-out var(--pulse-delay,0ms) both; }
+  @keyframes show-choice {
+    0%, 45% { box-shadow:0 0 0 2px currentColor; }
+    100% { box-shadow:0 0 0 0 transparent; }
+  }
+}
+.online-proposal { padding:.55rem .8rem; margin:.6rem 0; background:#fff2ca; border-left:4px solid #8f6d21; color:#483610; }
+.online-last { margin:.5rem 0; color:var(--muted); font-size:.88rem; overflow-wrap:anywhere; }
+.online-start,.online-share { margin:1rem 0; }
+[data-online-form] > button { margin-top:.65rem; }
+[data-online-form] > .form-grid + .form-grid { margin-top:.7rem; }
+[data-online-table] { min-width:0; }
+.online-fallback { display:flex; align-items:center; flex-wrap:wrap; gap:.7rem; background:#24553d; color:#fff; padding:1rem; }
+.online-fallback > div { display:flex; flex-wrap:wrap; gap:.35rem; flex-basis:100%; }
+.online-fallback > div button { font-size:2rem; color:#173b32; background:#fff7df; }
+.online-fallback > div [aria-pressed="true"] { box-shadow:inset 0 0 0 3px #e0aa2b; }
+#app.online-screen :where(button,.button,select,input),.mode-menu :where(button,.button) { min-height:48px; }
+@media(max-width:430px) { .online-start button { width:100%; } }
+
+/* Score confirmation in the lightweight table fallback. */
+.online-fallback { position:relative; }
+.fallback-confirmed-dice { display:block; text-align:center; }
+
+.solo-scorecards .controls { align-items:center; margin:.5rem 0; }
+.solo-score-table thead th:not(:first-child) {
+  min-width:6rem; max-width:12rem; font-size:1.125rem; line-height:1.2; overflow-wrap:anywhere; vertical-align:bottom;
+}
+.solo-score-table thead .player-avatar { display:block; margin:0 auto .2rem; }
+.solo-score-table thead small { font-size:.75rem; display:block; font-weight:500; color:var(--muted); }
+.solo-score-table .grand-total td { font-size:1.2rem; }
+
+[data-player-rail] .hold-compare { display:none; }
+@media (max-width:720px) {
+  [data-player-rail] .hold-compare { display:block; max-width:5.4rem; min-height:44px; padding:.2rem .4rem;
+    background:transparent; border:1px solid #91b2a3; color:white; line-height:1.1; font-size:.78rem; }
+  #app:has([data-player-rail] .hold-compare) .card-panel .hold-compare { display:none; }
+}
+.rail-scores, .rail-rolls { display:none; }
+#app:has([data-player-rail]) { position:relative; padding-top:0; padding-inline:max(.25rem,env(safe-area-inset-left)); }
+#app:has([data-player-rail]) .masthead { margin:0; padding:.15rem 3rem .15rem .4rem; }
+#app:has([data-player-rail]) .masthead > div { display:flex; gap:.55rem; align-items:baseline; }
+#app:has([data-player-rail]) .masthead h1 { font-size:1rem; }
+#app:has([data-player-rail]) .masthead .view-label,
+#app:has([data-player-rail]) .masthead > :last-child:not(:first-child) { display:none; }
+#app:has([data-player-rail]) .feedback:has(.live):not(:has(.notice,button)) { position:absolute; top:.75rem; right:.5rem; margin:0; }
+.online-turn[data-player-rail] { position:sticky; top:0; z-index:6; margin:0; background:#193e31; color:white; }
+[data-player-rail] .online-hud { padding:2px 49px 2px 6px; border-radius:0; gap:.35rem; min-height:42px; }
+[data-player-rail] .online-hud > :first-child { flex:1; }
+[data-player-rail] .online-hud h2 { font-size:.92rem; line-height:1.12; }
+[data-player-rail] .online-hud p { font-size:.69rem; }
+[data-player-rail] .online-hud h2 + p { display:none; }
+[data-player-rail] .online-clock time { font-size:.84rem; }
+[data-player-rail] .online-clock small { font-size:.62rem; }
+[data-player-rail] .rail-scores { display:block; }
+.rail-scores summary { list-style:none; cursor:pointer; padding:.6rem .3rem; font-size:.82rem; }
+.rail-scores summary::-webkit-details-marker { display:none; }
+.rail-scores > div { position:absolute; top:40px; right:4px; z-index:9; background:#fffdf6; color:#193e31; border:1px solid #abc2b4; padding:.5rem; border-radius:.5rem; box-shadow:0 4px 16px #193e3133; max-width:95%; }
+.rail-scores .online-runners { margin:0; }
+[data-player-rail] ~ :is(.online-runners,.online-last,.recent-scores,.online-proposal) { display:none; }
+[data-player-rail] ~ :is(.solo-scorecards,.personal-card) { margin-block-start:0; }
+[data-player-rail] .online-fallback { display:grid; grid-template-columns:minmax(0,1fr) 60px; padding:4px; gap:3px; }
+[data-player-rail] .online-fallback > div { flex-wrap:nowrap; gap:1px; }
+[data-player-rail] .online-fallback > div button { flex:1; min-width:0; padding:0; }
+[data-player-rail] .online-fallback > button { grid-area:1/2/3/3; }
+#app:has([data-player-rail]) .score-square { scroll-margin-top:155px; }
+
+@media (min-width:721px) {
+  #app:has([data-player-rail]) { max-width:62rem; padding-inline:1rem; }
+  [data-player-rail] .online-hud { min-height:48px; padding-left:14px; border-radius:.65rem .65rem 0 0; }
+  [data-player-rail] .online-hud h2 { font-size:1.05rem; }
+  [data-player-rail] .online-hud p { font-size:.78rem; }
+}
+
+.solo-round-history { display:flex; align-items:center; gap:.65rem; margin:.65rem 0; font-weight:650; }
+.solo-round-history select { width:auto; max-width:60%; }
+
+.physical-picker{color:#17334b;background:#fcfdfe;width:min(480px,calc(100% - 20px));max-height:92dvh;overflow:auto;border:1px solid #aebec8;border-radius:18px;padding:clamp(14px,4vw,24px);box-shadow:0 12px 40px #20394b33}
+.physical-picker::backdrop{background:#20374480}.physical-picker h2{font-size:clamp(26px,5vw,36px);margin:4px 0 12px}
+.physical-picker button{color:#17334b;background:#e2edf5;border:1px solid #a3b7c6;min-height:48px}.physical-picker .primary,.physical-picker [aria-pressed=true]{color:white;background:#245777}
+.physical-picker footer,.physical-picker .choices,.physical-picker .range,.physical-picker .hand{display:flex;gap:5px;align-items:center}.physical-picker footer{margin-top:12px}.physical-picker footer button{flex:1}
+.physical-picker .choices button,.physical-picker .hand button{min-width:0;flex:1;padding:3px}.physical-picker .hand{padding:6px;background:#e3edf4;border-radius:10px;margin-bottom:12px}.physical-picker .hand button{border:0;background:transparent}.physical-picker .hand .known{background:#c4e4ff}.physical-picker .hand .unknown{opacity:.73}
+.physical-picker img{width:100%;display:block}.physical-picker .faces{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.physical-picker .faces img{width:min(100%,80px);margin:auto}
+.physical-picker #physical-points{display:block;width:6em;text-align:center;font-size:26px;margin:7px auto}.physical-picker .range input{flex:1;min-width:0;height:44px;accent-color:#236398}.physical-picker .range button{min-width:52px}.physical-picker .extra{display:flex;align-items:center;gap:6px}.physical-picker [hidden]{display:none}
+.physical-picker .finish-grid{display:flex;gap:4px;flex-wrap:wrap}.physical-picker .finish-grid button{width:42px;height:42px;min-height:42px;padding:6px}.physical-picker [data-finish=color]::after{content:'';display:block;background:var(--swatch);border-radius:50%;height:24px;width:24px;border:1px solid #99a8af}.physical-picker svg{width:100%}.physical-picker .finish-result{display:flex;margin-top:8px}.physical-picker .finish-result svg{width:16%}
+.physical-board .score-scroll{overflow:auto}.physical-board .solo-score-table{width:100%;min-width:0}.physical-board th,.physical-board td{text-align:center}.physical-board th:first-child{text-align:left}.physical-board .physical-cell{min-width:32px;min-height:38px;background:#d3e8fb;color:#193d59;padding:4px 9px}.physical-board h2{font-size:1.15rem}.physical-board .seat-settings{color:#193d59;background:#d3e8fb;min-height:36px;padding:4px 10px}
+
+.together-game {display:flex;flex-direction:column;min-width:0;color:#203747}
+#app:has(.together-game){max-width:1100px;padding:0 max(4px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px,env(safe-area-inset-left));margin:auto}
+#app:has(.together-game)>.feedback:has(.live):not(:has(.notice)){display:none}
+.table-tools{position:relative;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px;background:#f5f8fa;font-size:.85rem}
+.table-tools details[open]{background:white;position:absolute;z-index:12;right:0;top:0;padding:.65rem;border:1px solid #b8c6cb;border-radius:.5rem;max-width:95vw}
+.table-tools summary{cursor:pointer}.together-game .together-tray{position:static;margin:0;background:#d4e5ef;color:#203747;border:0;border-radius:0;overflow:visible}
+.together-tray .online-hud{padding:2px 6px;background:#dceaf1;color:inherit}.together-tray .online-hud h2{font-size:.9rem;margin:0}.together-tray .online-clock{color:inherit;font-size:.75rem}.together-tray .online-clock small{display:none}
+.together-game:not(.own-turn) .dice-throw,.together-game:not(.own-turn) .online-fallback [data-online=roll]{display:none}
+.online-together:not(.own-turn) .dice-play-area{grid-template:"tray" auto / minmax(0,1fr)}
+.together-game .dice-play-area{--roll-width:clamp(68px,20vw,100px)}
+.together-game .together-board{margin:0;padding:0;border:0;min-width:0}.together-board>h2{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.together-board .score-scroll{border:1px solid #d2dcd9;border-radius:9px;overflow-x:auto}
+.together-board .solo-score-table{width:100%;table-layout:fixed;min-width:calc(94px + var(--seats)*37px)}
+.together-board col:first-child{width:29%}.together-board col:not(:first-child){background:#f0efec}.together-board col.rolling-column{background:white}
+.together-board .score-table :is(th,td){padding:1px 3px;min-width:0;line-height:1.07}.together-board .score-table thead,.together-board .score-table .sum{background:transparent}
+.together-board thead th{overflow-wrap:anywhere;font-size:clamp(.74rem,3.1vw,1.35rem)}.together-board thead [aria-current]{background:#deedf6}
+.together-board .score-table .category{font-size:clamp(.76rem,min(3.35vw,2dvh),1.17rem)}.together-board .rule{display:none}.together-board .dice{display:flex;gap:1px}.together-board .die{width:clamp(9px,min(2.9vw,1.7dvh),17px);height:clamp(9px,min(2.9vw,1.7dvh),17px);box-shadow:0 2px 2px #52637380}
+.together-board .score-table .locked-mark{min-width:0;width:clamp(25px,6.7vw,38px);height:auto;aspect-ratio:1;font-size:clamp(.85rem,3vw,1.2rem);border-radius:50%;box-shadow:none}
+.together-board .score-square,.together-board .physical-cell{width:clamp(26px,min(7vw,4.1dvh),42px);height:auto;aspect-ratio:1;min-width:0;min-height:0;padding:1px;border:0;border-radius:6px;font-weight:750;background:#add6fc;color:#163c60}
+.together-board [data-rank=below] .score-square{background:#f2d3d9;color:#862d42}.together-board .inline-confirm{background:#193e60;color:white;padding:2px;min-width:0;width:100%;font-size:clamp(.65rem,2vw,.95rem)}
+.together-board .player-avatar,.together-board .dice-set-icon{max-width:16px;height:16px}.together-board .seat-settings{font:inherit;padding:2px;min-height:28px}
+.physical-tray{display:flex;align-items:center;justify-content:space-around;min-height:76px}.physical-tray>div{max-width:23%;overflow-wrap:anywhere}.physical-tray small{display:block}.unknown-die{width:min(13%,66px);aspect-ratio:1;background:none center / contain no-repeat;color:transparent}
+html[data-together-dock=bottom] .together-game .together-tray{order:2}
+.together-board .score-scroll{margin:0}
+.together-board .score-table tr>th:first-child{width:auto;min-width:0;padding-inline:3px}
+.together-board .solo-score-table thead th:not(:first-child){min-width:0;max-width:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(.75rem,2.8vw,1.1rem);vertical-align:middle}
+.together-board thead :is(.dice-set-icon,.player-avatar){display:none}
+.together-board .seat-settings{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.table-tools :is(a,summary){min-height:26px;padding:3px 5px}
+.table-tools details:not([open]){padding:0;margin:0}
+.together-board .sum{height:clamp(16px,2.35dvh,27px)}
+html[data-together-dock=bottom] .together-game .personal-card{order:3}
+.together-board .score-table tr:has(> th .category){height:auto}
+[data-comparing] .together-board .score-table .rule:has(.compare-target){display:block}
+.together-board .solo-score-table{height:max(490px,calc(100dvh - 112px))}
+.online-together .together-board .solo-score-table{height:max(490px,calc(100dvh - 168px))}
+
+.online-together [data-player-rail] .dice-throw-right{align-self:center;height:calc(100% - 8px)}
+
+body{padding:12px;max-width:900px;margin:auto}header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:1.3rem}#sample{max-width:430px;background:white}.after .together-board .score-table :is(.score-square,.locked-mark){font:700 1.2rem/1 system-ui;font-variant-numeric:tabular-nums;white-space:nowrap;overflow-wrap:normal;display:inline-grid;place-content:center;width:1.8em;height:1.8em;min-width:max-content;box-sizing:border-box;padding:0}.after .score-scroll{overflow:auto}.after .together-board .solo-score-table{min-width:16rem}.after .sum td{font-size:1rem}footer{margin:1rem 0}</style><h1>Should the badge grow with the score?</h1><header><label>Design <select id=design><option>After</option><option>Before</option></select></label><label>Simulated text size <select id=size><option>100%</option><option>125%</option><option>150%</option><option>200%</option></select></label></header><p>Compare the proposed 24 with the confirmed 18 in Sixes.</p><main id=sample class=after><aside style="display:flex;justify-content:flex-end;align-items:center;background:#d4e5ef;padding:5px"><button id=cast>Beee · Roll · 2 left</button><details style="position:relative"><summary aria-label="Game menu">Menu ▾</summary><div style="position:absolute;z-index:4;right:0;background:white;width:12em;padding:10px">Round 1<br>Scores<br>Compare upper scores<br>Settings<br>Games</div></details></aside><section class="panel physical-board together-board" style="--seats:2"><h2>Round 1</h2><div class="score-scroll" tabindex="0" role="region" aria-label="All player scores for round 1"><table class="score-table solo-score-table"><colgroup><col><col class="rolling-column"><col></colgroup><thead><tr><th scope="col">Category / dice</th><th scope="col" aria-current="true" title="Lala"><svg class="dice-set-icon" role="img" aria-label="Ivory dice" viewBox="0 0 64 64" width="20" height="20"><title>Ivory dice</title><rect width="64" height="64" rx="10" fill="#fff0d5"/><g fill="#101713"><circle cx="16" cy="16" r="6"/><circle cx="48" cy="16" r="6"/><circle cx="32" cy="32" r="6"/><circle cx="16" cy="48" r="6"/><circle cx="48" cy="48" r="6"/></g></svg><button class="seat-settings" data-action="physical-settings">Lala (you)</button></th><th scope="col" title="Pip"><svg class="dice-set-icon" role="img" aria-label="Ivory dice" viewBox="0 0 64 64" width="20" height="20"><title>Ivory dice</title><rect width="64" height="64" rx="10" fill="#fff0d5"/><g fill="#101713"><circle cx="16" cy="16" r="6"/><circle cx="48" cy="16" r="6"/><circle cx="32" cy="32" r="6"/><circle cx="16" cy="48" r="6"/><circle cx="48" cy="48" r="6"/></g></svg>Pip</th></tr></thead><tbody><tr><th scope="row"><button type="button" class="category-help" data-category-help="offline-category-help-0" aria-describedby="offline-category-help-0"><span class="category">Ones</span><span class="dice" aria-hidden="true"><span class="die"><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span></span></span><span class="offline-compare-target">Target 3</span></button><span class="category-tooltip" role="tooltip" id="offline-category-help-0" hidden>Sum of ones. Target 3.</span></th><td data-score-player="0" data-score-key="0/1/0" class="locked" data-latest-score title="Latest confirmed score"><span class="locked-mark">3</span></td><td class="empty">–</td></tr><tr><th scope="row"><button type="button" class="category-help" data-category-help="offline-category-help-1" aria-describedby="offline-category-help-1"><span class="category">Twos</span><span class="dice" aria-hidden="true"><span class="die"><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span></span></span><span class="offline-compare-target">Target 6</span></button><span class="category-tooltip" role="tooltip" id="offline-category-help-1" hidden>Sum of twos. Target 6.</span></th><td class="online-choice" data-choice="1" data-rank="below" data-online-eligible><button type="button" data-online="select" data-id="1" class="score-square" aria-label="Preview Twos, 0 points" title="Preview Twos, 0 points">0</button></td><td class="empty">–</td></tr><tr><th scope="row"><button type="button" class="category-help" data-category-help="offline-category-help-2" aria-describedby="offline-category-help-2"><span class="category">Threes</span><span class="dice" aria-hidden="true"><span class="die"><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span></span></span><span class="offline-compare-target">Target 9</span></button><span class="category-tooltip" role="tooltip" id="offline-category-help-2" hidden>Sum of threes. Target 9.</span></th><td class="online-choice" data-choice="2" data-rank="below" data-online-eligible><button type="button" data-online="select" data-id="2" class="score-square" aria-label="Preview Threes, 0 points" title="Preview Threes, 0 points">0</button></td><td class="empty">–</td></tr><tr><th scope="row"><button type="button" class="category-help" data-category-help="offline-category-help-3" aria-describedby="offline-category-help-3"><span class="category">Fours</span><span class="dice" aria-hidden="true"><span class="die"><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span></span></span><span class="offline-compare-target">Target 12</span></button><span class="category-tooltip" role="tooltip" id="offline-category-help-3" hidden>Sum of fours. Target 12.</span></th><td class="online-choice" data-choice="3" data-rank="below" data-online-eligible><button type="button" data-online="select" data-id="3" class="score-square" aria-label="Preview Fours, 0 points" title="Preview Fours, 0 points">0</button></td><td class="empty">–</td></tr><tr><th scope="row"><button type="button" class="category-help" data-category-help="offline-category-help-4" aria-describedby="offline-category-help-4"><span class="category">Fives</span><span class="dice" aria-hidden="true"><span class="die"><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span></span></span><span class="offline-compare-target">Target 15</span></button><span class="category-tooltip" role="tooltip" id="offline-category-help-4" hidden>Sum of fives. Target 15.</span></th><td class="online-choice" data-choice="4" data-rank="below" data-online-eligible><button type="button" data-online="select" data-id="4" class="score-square" aria-label="Preview Fives, 5 points" title="Preview Fives, 5 points">5</button></td><td class="empty">–</td></tr><tr><th scope="row"><button type="button" class="category-help" data-category-help="offline-category-help-5" aria-describedby="offline-category-help-5"><span class="category">Sixes</span><span class="dice" aria-hidden="true"><span class="die"><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span></span></span><span class="offline-compare-target">Target 18</span></button><span class="category-tooltip" role="tooltip" id="offline-category-help-5" hidden>Sum of sixes. Target 18.</span></th><td class="online-choice" data-choice="5" data-rank="met" data-online-eligible><button type="button" data-online="select" data-id="5" class="score-square" aria-label="Preview Sixes, 24 points" title="Preview Sixes, 24 points">24</button></td><td data-score-player="1" data-score-key="1/1/5" class="locked" data-latest-score title="Latest confirmed score"><span class="locked-mark">18</span></td></tr><tr class="sum "><th scope="row">Upper subtotal</th><td>3</td><td>18</td></tr><tr class="sum "><th scope="row">Upper bonus +35</th><td>0</td><td>0</td></tr><tr><th scope="row"><button type="button" class="category-help" data-category-help="offline-category-help-6" aria-describedby="offline-category-help-6"><span class="category">3 of a kind</span><span class="dice" aria-hidden="true"><span class="die"><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span></span></span></button><span class="category-tooltip" role="tooltip" id="offline-category-help-6" hidden>Sum of all dice. Target 20.</span></th><td class="online-choice" data-choice="6" data-rank="met" data-online-eligible><button type="button" data-online="select" data-id="6" class="score-square" aria-label="Preview 3 of a kind, 29 points" title="Preview 3 of a kind, 29 points">29</button></td><td class="empty">–</td></tr><tr><th scope="row"><button type="button" class="category-help" data-category-help="offline-category-help-7" aria-describedby="offline-category-help-7"><span class="category">4 of a kind</span><span class="dice" aria-hidden="true"><span class="die"><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span></span></span></button><span class="category-tooltip" role="tooltip" id="offline-category-help-7" hidden>Sum of all dice. Target 20.</span></th><td class="online-choice" data-choice="7" data-rank="met" data-online-eligible><button type="button" data-online="select" data-id="7" class="score-square" aria-label="Preview 4 of a kind, 29 points" title="Preview 4 of a kind, 29 points">29</button></td><td class="empty">–</td></tr><tr><th scope="row"><button type="button" class="category-help" data-category-help="offline-category-help-8" aria-describedby="offline-category-help-8"><span class="category">Full house</span><span class="dice" aria-hidden="true"><span class="die"><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span></span></span></button><span class="category-tooltip" role="tooltip" id="offline-category-help-8" hidden>25 points. Target 25.</span></th><td class="online-choice" data-choice="8" data-rank="below" data-online-eligible><button type="button" data-online="select" data-id="8" class="score-square" aria-label="Preview Full house, 0 points" title="Preview Full house, 0 points">0</button></td><td class="empty">–</td></tr><tr><th scope="row"><button type="button" class="category-help" data-category-help="offline-category-help-9" aria-describedby="offline-category-help-9"><span class="category">Small straight</span><span class="dice" aria-hidden="true"><span class="die"><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span></span></span></button><span class="category-tooltip" role="tooltip" id="offline-category-help-9" hidden>30 points. Target 30.</span></th><td class="online-choice" data-choice="9" data-rank="below" data-online-eligible><button type="button" data-online="select" data-id="9" class="score-square" aria-label="Preview Small straight, 0 points" title="Preview Small straight, 0 points">0</button></td><td class="empty">–</td></tr><tr><th scope="row"><button type="button" class="category-help" data-category-help="offline-category-help-10" aria-describedby="offline-category-help-10"><span class="category">Large straight</span><span class="dice" aria-hidden="true"><span class="die"><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span></span></span></button><span class="category-tooltip" role="tooltip" id="offline-category-help-10" hidden>40 points. Target 40.</span></th><td class="online-choice" data-choice="10" data-rank="below" data-online-eligible><button type="button" data-online="select" data-id="10" class="score-square" aria-label="Preview Large straight, 0 points" title="Preview Large straight, 0 points">0</button></td><td class="empty">–</td></tr><tr><th scope="row"><button type="button" class="category-help" data-category-help="offline-category-help-11" aria-describedby="offline-category-help-11"><span class="category">Yahtzee</span><span class="dice" aria-hidden="true"><span class="die"><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span></span></span></button><span class="category-tooltip" role="tooltip" id="offline-category-help-11" hidden>50 points. Target 50.</span></th><td class="online-choice" data-choice="11" data-rank="below" data-online-eligible><button type="button" data-online="select" data-id="11" class="score-square" aria-label="Preview Yahtzee, 0 points" title="Preview Yahtzee, 0 points">0</button></td><td class="empty">–</td></tr><tr><th scope="row"><button type="button" class="category-help" data-category-help="offline-category-help-12" aria-describedby="offline-category-help-12"><span class="category">Chance</span><span class="dice" aria-hidden="true"><span class="die"><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="blank"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span></span><span class="die"><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span><span class="pip"></span><span class="blank"></span><span class="pip"></span></span></span></button><span class="category-tooltip" role="tooltip" id="offline-category-help-12" hidden>Sum of all dice. Target 20.</span></th><td class="online-choice" data-choice="12" data-rank="met" data-online-eligible><button type="button" data-online="select" data-id="12" class="score-square" aria-label="Preview Chance, 29 points" title="Preview Chance, 29 points">29</button></td><td class="empty">–</td></tr><tr class="sum "><th scope="row">Lower subtotal</th><td>0</td><td>0</td></tr><tr class="sum "><th scope="row">Yahtzee bonus</th><td>0</td><td>0</td></tr><tr class="sum "><th scope="row">Round total</th><td>3</td><td>18</td></tr><tr class="sum grand-total"><th scope="row">Running total</th><td>3</td><td>18</td></tr></tbody></table></div></section></main><footer><details><summary>Implementation and verification</summary>Give category numbers one scalable font size. Size their square and circle in units of that font and keep digits together. Retain a separate total-row size. Check Offline Solo, Online and Physical with two to six players, Safari text enlargement, zero, two-digit scores, bonus indicators and four-digit totals. This review simulates text scaling on a sample team card.</details></footer><script>let left=2;cast.onclick=()=>{if(left)left--;cast.textContent=left?'Beee · Roll · '+left+' left':'Beee · Menu';if(!left)cast.onclick=()=>sample.querySelector('details').open=true};design.onchange=()=>sample.className=design.value.toLowerCase();size.onchange=()=>document.documentElement.style.fontSize=size.value;</script></html>

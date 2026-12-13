@@ -424,7 +424,7 @@ export function soloScorecard(game, human, round, currentCell, showRound = false
     player.id === rollingId ? '<col class="rolling-column">' : '<col>').join('') + '</colgroup>' : '';
   const headings = columns.map(({player}) => '<th scope="col"' +
     (player.id === rollingId ? ' aria-current="true"' : '') +
-    (offline || together ? ' title="' + escape(playerName(player)) + '"' : '') + '>' + diceSetIcon(player) + avatarMarkup(player) + (physical === true && player.id === human.id ? '<button class="seat-settings" data-action="physical-settings">'+escape(playerName(player))+' (you)</button>' : escape(playerName(player)) + (together && player.id === human.id ? ' (you)' : '')) +
+    (offline || together ? ' title="' + escape(playerName(player)) + '"' : '') + '>' + diceSetIcon(player) + avatarMarkup(player) + escape(playerName(player)) + (together && player.id === human.id ? ' (you)' : '') +
     (offline || physical ? '' : '<small>' + (player.id === human.id ? 'You' : 'Robot') + '</small>') + '</th>').join('');
   const rows = CATEGORIES.map((rules,category) => '<tr>' + categoryHeading(rules,category,offline) +
     columns.map(({player,entries,latest}) => scoringCell(entries.find(entry => entry.category === category),
@@ -587,6 +587,12 @@ export function trayPositionControl() {
   return '<label>Dice tray position <select data-tray-position><option value="top">Top</option><option value="bottom"'+(bottom?' selected':'')+'>Bottom</option></select></label>';
 }
 
+export function teamMenu(game, label, controls) {
+  return '<div class="team-menu"><details class="score-settings"><summary aria-label="Game menu"><span class="team-menu-label">' + escape(label) +
+    '</span><span aria-hidden="true">▾</span></summary><div class="team-menu-panel"><strong>' + escape(game.name) +
+    ' · Round ' + Number(game.round) + '</strong>' + controls + '<a href="#">Games</a></div></details></div>';
+}
+
 function physicalBoard(model,game,player){
   if(game.status!=='playing')return game.status==='setup' || !model.data.players?.length?'':soloScorecard({...game,players:model.data.players},player,game.round,null,false,{physical:'observer',together:true});
   const column=game.ruleset==='column13';
@@ -599,8 +605,13 @@ function physicalBoard(model,game,player){
 function showPlay(model, game, player) {
   if(game.status==='playing'){
     const active=model.data.players?.find(p=>p.id===game.activeSlot);
-    const tray='<section class="together-tray physical-tray" aria-label="Physical dice"><div><strong>'+escape(active?.name||(game.activeSlot==null||game.activeSlot===player.id?player.name:'Current player'))+'</strong><small>Physical dice</small></div>'+Array.from({length:5},()=>'<span class="unknown-die" aria-label="Unknown die">?</span>').join('')+'</section>';
-    return feedback(model)+'<div class="together-game"><div class="table-tools"><a href="#">Yahtzee</a><span>'+escape(game.name)+' &middot; Round '+Number(game.round)+'</span><details class="score-settings"><summary>Settings</summary>'+trayPositionControl()+scorePreferenceControl()+profileEditor([player],{diceSetsEnabled:Boolean(game.readyGate)})+'</details></div>'+tray+physicalBoard(model,game,player)+'</div>'+personalReview(game,player,scorecard(game,player,model,true),game.ruleset!=='column13');
+    const review=personalReview(game,player,scorecard(game,player,model,true),false);
+    const menu=teamMenu(game,(active?.name || player.name)+' · Menu',
+      '<button type="button" data-action="physical-settings">Dice color and print</button>'+
+      trayPositionControl()+scorePreferenceControl()+profileEditor([player],{diceSetsEnabled:Boolean(game.readyGate)})+compareButton+review);
+    const tray='<section class="together-tray physical-tray" aria-label="Physical dice">'+
+      Array.from({length:5},()=>'<span class="unknown-die" aria-label="Unknown die">?</span>').join('')+menu+'</section>';
+    return feedback(model)+'<div class="together-game">'+tray+physicalBoard(model,game,player)+'</div>';
   }
   return masthead(game.name, 'Player scorecard') + feedback(model) + profileEditor([player],{diceSetsEnabled:Boolean(game.readyGate)}) +
     '<details class="panel score-settings"><summary>Settings</summary>' + scorePreferenceControl() + '</details>' +

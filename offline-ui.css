@@ -151,6 +151,7 @@
   box-shadow:none;
   border:0;
 }
+#offline-card .solo-score-table {min-width:calc(var(--players) * (2.8rem + max(0px,1rem - 16px)))}
 #offline-card .locked-result { width:100%; justify-content:center }
 #offline-card .inline-confirm {
   width:98%; height:clamp(26px,calc(var(--row) * .86),60px);
@@ -164,9 +165,9 @@
 #offline-card .crossed[data-latest-score] .locked-mark { background:#d8b64e; color:#493400 }
 #offline-card .sum { height:calc(var(--row) * .49) }
 #offline-card .sum :is(th,td) { font-weight:680; line-height:1; font-size:var(--summary-type) }
-#offline-card .sum td { font-size:calc(var(--summary-type) * 1.12) }
+#offline-card .sum td { font-size:calc(var(--summary-type) * 1.12 + max(0px,1rem - 16px)) }
 [data-comparing] #offline-card .locked-result:has(.score-delta) { align-items:center; }
-[data-comparing] #offline-card .locked-result:has(.score-delta) .locked-mark { width:24px; height:24px; min-height:24px }
+
 [data-comparing] #offline-card .score-delta { position:static; transform:none; font-size:11px; }
 
 #offline-settings .online-hud p{color:#526158}
@@ -265,3 +266,11 @@ body[data-dock] #offline-rail .dice-tray {height:calc(var(--stage-height) + var(
   #offline-card .inline-confirm {width:100%}
 }
 #offline-settings button,#offline-menu button {font-size:1.08rem}
+
+/* Fit the default badge to a short row; add the reader's text enlargement to both dimensions. */
+#offline-card .solo-score-table :is(.score-square,.locked-mark) {
+  --extra-type:max(0px,1.2rem - 19.2px);
+  font-size:calc(min(19.2px,4.6vw,2.8dvh) + var(--extra-type));
+  width:calc(min(94%,var(--row) * .84,34.56px) + var(--extra-type) * 1.8);
+  height:auto;aspect-ratio:1;min-height:0;
+}

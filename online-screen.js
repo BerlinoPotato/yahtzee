@@ -146,7 +146,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
       if (!current() || !tableNode) return;
       const together=Boolean(tableNode.closest('.online-together'));
       renderer = mountDiceTable(tableNode,{focusOpener:false,
-        onSettings:together?()=>{const panel=root.querySelector('.table-tools details');if(panel)panel.open=true;}:undefined, allowOneTap:!s.game.solo,
+        onSettings:together?()=>{const panel=root.querySelector('.team-menu details');if(panel)panel.open=true;}:undefined, allowOneTap:!s.game.solo,
         onThrow:() => play('roll'), onSelect:index => play('hold',index),
         onRollingChange:rolling => {
           if (current() && s.rolling !== rolling) { s.rolling = rolling; queueMicrotask(draw); }

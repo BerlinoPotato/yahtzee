@@ -111,3 +111,10 @@
 
 .solo-round-history { display:flex; align-items:center; gap:.65rem; margin:.65rem 0; font-weight:650; }
 .solo-round-history select { width:auto; max-width:60%; }
+
+/* Size the score and its square or circle together, including browser font enlargement. */
+:is(#offline-card,.together-board) .solo-score-table :is(.score-square,.locked-mark,.physical-cell) {
+  font-size:1.2rem;line-height:1;font-weight:720;font-variant-numeric:tabular-nums;
+  display:inline-grid;place-content:center;box-sizing:border-box;white-space:nowrap;overflow-wrap:normal;
+  width:1.8em;height:1.8em;min-width:max-content;min-height:0;padding:0;
+}

@@ -2,7 +2,7 @@ import {getOneTapScoring,scorePreferenceControl} from './client-state.js';
 import {avatarMarkup} from './profile.js';
 import {soloSeats,tableSeats} from './lobby.js';
 import { CATEGORIES, choiceCells, escape as e, gameLengthField, linkActions, masthead, modeMenu, optionLabel, personalReview, scorecard, standings } from './views.js';
-import {resultActions, soloScorecard, soloRoundHistory, compareButton,trayPositionControl} from './views.js';
+import {resultActions, soloScorecard, soloRoundHistory, compareButton,trayPositionControl,teamMenu} from './views.js';
 import { scoreOptions, scoresForRound, gameTotals } from './js/dice-scoring.mjs';
 
 const list = value => Object.values(value || {}).filter(item => item != null);
@@ -184,7 +184,7 @@ function activeChoices(s, active, controls) {
   return settled ? choiceCells(game,scores,scoreOptions(turn.dice,scores),turn.selection?.category,
     {online:true,offline:!game.solo && game.ruleset==='column13',disabled:!controls.score,oneTap:!game.solo && getOneTapScoring()}) : null;
 }
-function table(s) {
+function table(s, menuOptions) {
   const {game} = s, turn = game.turn;
   const active = slotOf(game, turn.slot), next = slotOf(game,turn.nextSlot), controls = onlineControls(game,s,s.now);
   const label = controls.active ? 'Your turn' : display(active) + '’s turn';
@@ -194,11 +194,19 @@ function table(s) {
     (game.solo ? compactScores(game) : '<p>Your score &middot; ' + gameTotals(game,own?.scores || []).grand + '</p>') +
     (next ? '<p>Next &middot; ' + e(display(next)) + '</p>' : '') + (game.solo ? proposed(game,turn) : '') + lastConfirmation(game) + recentScores(game) +
     (s.profiles ? button('Player profiles','profiles') : '') + '</div></details>' : '';
-  return '<section class="online-turn'+(playerView&&!game.solo?' together-tray':'')+'"' + (playerView ? ' data-player-rail' : '') + '><div class="online-hud"><div><p>Round ' + game.round + ' of ' + game.max_rounds +
+  const hud = '<div class="online-hud"><div><p>Round ' + game.round + ' of ' + game.max_rounds +
     (game.ruleset === 'column13' ? ' · Turn ' + Number(turn.ordinal) + ' of 13' : '') + '</p><h2>' +
     avatarMarkup(active) + e(label) + '</h2><p>' + (controls.active ? e(display(active)) + ' · ' : '') + (next ? 'Next · ' + e(display(next)) : 'Final turn') +
-    '</p></div>' + (playerView ? compareButton : '') + '<div class="online-clock"><time data-online-clock>' + timerText(turn.deadlineAt,s.now) + '</time>' +
-    '<small data-clock-label>Turn time</small></div>' + railScores + '</div><progress data-clock-progress' + (turn.deadlineAt ? '' : ' hidden') + ' max="1" value="1" aria-label="Time remaining"></progress>' +
+    '</p></div>' + (playerView && !menuOptions ? compareButton : '') + '<div class="online-clock"><time data-online-clock>' + timerText(turn.deadlineAt,s.now) + '</time>' +
+    '<small data-clock-label>Turn time</small></div>' + railScores + '</div><progress data-clock-progress' + (turn.deadlineAt ? '' : ' hidden') + ' max="1" value="1" aria-label="Time remaining"></progress>';
+  if (menuOptions) {
+    const showRoll = controls.active && turn.rolls < 3;
+    const menu = teamMenu(game,showRoll ? '' : display(active)+' · Menu',
+      hud+menuOptions+compareButton+personalReview(game,own,scorecard(game,own,{scope:'all',tableOnly:true,draft:{}}),false));
+    return '<section class="online-turn together-tray team-dice-row'+(showRoll?'':' menu-only')+
+      '" data-player-rail><div data-online-table></div>'+menu+'</section>';
+  }
+  return '<section class="online-turn"'+(playerView?' data-player-rail':'')+'>'+hud+
     '<div data-online-table></div></section>' + (playerView ? '' :
       compactScores(game) + proposed(game,turn));
 }
@@ -218,6 +226,7 @@ function history(s) {
     }
     const common=soloScorecard({...game,activeSlot:game.turn?.slot},player,game.round,
       controls.active?activeChoices(s,player,controls):null,false,{physical:'observer',together:true});
+    if (game.status==='playing' && game.turn) return common;
     const review=scorecard(game,player,{scope:'all',tableOnly:true,draft:{}});
     return common + personalReview(game,player,review,false);
   }
@@ -290,8 +299,9 @@ export function renderOnline(s) {
   if(play && !game.solo && game.status==='playing' && game.turn){
     const ownTurn=onlineControls(game,s,s.now).active;
     const previous=completedRound(game);
-    return feedback(s)+'<div class="together-game online-together'+(ownTurn?' own-turn':'')+'"><div class="table-tools"><a href="#">Yahtzee</a><span>'+e(game.name)+' &middot; Round '+game.round+'</span><details><summary>Settings</summary>'+trayPositionControl()+scorePreferenceControl()+(previous?button('Round '+previous+' results','round-results'):'')+'<button type="button" data-open-dice>Show dice</button>'+compareButton+'</details></div>'+
-      table(s)+history(s)+'</div>';
+    const options=trayPositionControl()+scorePreferenceControl()+(previous?button('Round '+previous+' results','round-results'):'')+
+      '<button type="button" data-open-dice>Show dice</button>';
+    return feedback(s)+'<div class="together-game online-together'+(ownTurn?' own-turn':'')+'">'+table(s,options)+history(s)+'</div>';
   }
   const previous = completedRound(game);
   const controls = onlineControls(game,s,s.now);

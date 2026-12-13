@@ -31,8 +31,8 @@ async function add(host, name, slot) {
   await host.waitForFunction(()=>Boolean(window.invite));
   return host.evaluate(()=>window.invite);
 }
-const active = p => p.getByRole('heading',{name:'Your turn',exact:true});
-const watcher = (p,name) => p.getByRole('heading',{name:name+'’s turn',exact:true});
+const active = p => p.locator('.online-together.own-turn');
+const watcher = (p,name) => p.locator('.team-menu summary').filter({hasText:name+' · Menu'}).or(p.getByRole('heading',{name:name+'’s turn',exact:true}));
 async function fits(p) {
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
 }
@@ -125,7 +125,9 @@ try {
   stage = 'live roll and holds';
   await verifyTableTurn(a,b,main);
   assert.equal(await reviewOpen(),null);
+  await b.getByLabel('Game menu',{exact:true}).click();
   await b.locator('[data-score-review] summary').click();
+  await b.getByLabel('Game menu',{exact:true}).click();
   await b.context().setOffline(true);
   await b.locator('.connection').filter({hasText:/Offline|Reconnecting/}).waitFor();
   const chance = a.locator('td [data-online="select"][data-id="12"]');
@@ -138,9 +140,9 @@ try {
   await Promise.all([watcher(a,'Bo').waitFor(),active(b).waitFor(),watcher(main,'Bo').waitFor()]);
   stage = 'complete six rounds';
   for (const p of [a,b]) {
-    await p.locator('.table-tools summary').click();
-    await p.locator('.table-tools [data-one-tap-scoring]').check();
-    await p.locator('.table-tools summary').click();
+    await p.locator('.team-menu > details > summary').click();
+    await p.locator('.team-menu [data-one-tap-scoring]').check();
+    await p.locator('.team-menu > details > summary').click();
   }
   for(let turn=1;turn<2*6*13;turn++) {
     if (turn % 26 === 0) {

@@ -13,6 +13,14 @@ const action = (page, name) => page.locator('[data-action="' + name + '"]');
 const submit = (page, name) => action(page, name).locator('button[type=submit]');
 const field = (page, name) => page.locator('[name="' + name + '"]');
 
+async function openReview(page) {
+  const menu=page.locator('.team-menu > details');
+  await menu.waitFor({state:'attached'});
+  if (await menu.getAttribute('open')===null) await menu.locator(':scope > summary').click();
+  const review=menu.locator('[data-score-review]');
+  if (await review.getAttribute('open')===null) await review.locator(':scope > summary').click();
+}
+
 async function session(width) {
   const context = await browser.newContext({ viewport: { width, height: 780 }, hasTouch: true });
   const page = await context.newPage();
@@ -28,7 +36,7 @@ async function ensureFits(page) {
 
 async function inspectMatrix(page) {
   await ensureFits(page);
-  const scroller = page.locator('.score-scroll').last();
+  const scroller = page.locator('.score-scroll:has(.category-table)').last();
   await scroller.waitFor();
   assert.ok(await scroller.evaluate(el => {
     const label = el.querySelector('tbody tr th, tbody tr td');
@@ -99,6 +107,7 @@ try {
   await Promise.all([a.goto(p0.url.href), b.goto(p1.url.href), main.goto(site+'#main/'+columnId)]);
   await loginAdmin(main);
   await submit(admin,'advance').click();
+  await a.getByLabel('Game menu',{exact:true}).click();
   await a.locator('.profile-editor summary').click();
   assert.equal(await a.locator('[data-profile-slot]').count(),1);
   assert.equal(await main.locator('[data-profile-slot]').count(),0);
@@ -110,7 +119,7 @@ try {
   await a.getByRole('button',{name:'Save all changes'}).click();
   await main.locator('.standings-table img.player-avatar').waitFor();
   await a.reload();
-  await Promise.all([a,b].map(page=>page.locator('[data-score-review] > summary').click()));
+  await Promise.all([a,b].map(openReview));
   await a.locator('.score-hero img.player-avatar').waitFor();
   await admin.locator('.profile-editor summary').click();
   const hostProfile = admin.locator('[data-profile-slot="0"]');
@@ -144,7 +153,6 @@ try {
   const firstCard = (await readGame(columnId)).players[0].cards[1];
   assert.equal(firstCard[1].crossed,true);
   assert.equal(firstCard[2].value,50);
-  await b.locator('details').filter({has:b.getByText('Settings',{exact:true})}).locator('summary').click();
   await b.locator('[data-one-tap-scoring]').check();
   await field(b,'faces').fill('12345');
   await b.locator('td [data-action="assisted"][data-id="11"]').click();
@@ -172,6 +180,7 @@ try {
   await a.getByRole('button', {name:'Save all changes'}).click();
   await main.getByRole('button', { name, exact: false }).first().waitFor();
   await submit(admin, 'advance').click();
+  await Promise.all([a,b].map(openReview));
   const input = a.locator('input[data-category="0"]');
   await input.fill('0');
   assert.equal(await submit(admin, 'advance').isEnabled(), false);
@@ -205,6 +214,7 @@ try {
   assert.equal(lost.committed, true, 'the write acknowledgement was intercepted and withheld');
   assert.deepEqual((await readGame(id)).players[alice.slot].scores[1], { category: 0, value: 0, extra: 0 });
   await a.reload();
+  await openReview(a);
   await a.locator('output').first().waitFor();
   assert.equal(await a.locator('input[data-category]:enabled').count(), 0);
   const publicMarkup = await main.locator('body').innerHTML();

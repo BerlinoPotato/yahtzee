@@ -25,6 +25,14 @@ document.addEventListener('change',event=>{
   document.documentElement.dataset.togetherDock=event.target.value;
   try {localStorage.setItem('yahtzee.togetherTray',event.target.value);}catch{/* Session preference. */}
 });
+document.addEventListener('pointerdown',event=>{
+  const menu=app.querySelector('.team-menu > details[open]');
+  if(menu && !menu.contains(event.target) && !document.querySelector('dialog[open]')) menu.open=false;
+});
+document.addEventListener('keydown',event=>{
+  const menu=event.target.closest('.team-menu > details[open]');
+  if(event.key==='Escape' && menu){menu.open=false;menu.querySelector('summary').focus();}
+});
 const accounts = {admin:{status:'checking'},solo:{status:'checking'}};
 const observed = new Set();
 let catalogState;

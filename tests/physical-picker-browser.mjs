@@ -32,10 +32,10 @@ try{
   await a.waitForURL(url=>url.href===copied);
   assert.ok(await a.locator('#transfer-seat').isHidden());
   await loginAdmin(main);await submit(host,'advance').click();
-  const dock=a.locator('.table-tools [data-tray-position]');
-  await a.locator('.table-tools summary').first().click();
+  const dock=a.locator('.team-menu [data-tray-position]');
+  await a.locator('.team-menu summary').first().click();
   await dock.selectOption('bottom');
-  await a.locator('.table-tools summary').first().click();
+  await a.locator('.team-menu summary').first().click();
   const geometry=await a.locator('.together-game').evaluate(el=>({
     tray:el.querySelector('.physical-tray').getBoundingClientRect().top,
     board:el.querySelector('.physical-board').getBoundingClientRect().bottom,
@@ -43,10 +43,12 @@ try{
   }));
   assert.equal(geometry.dice,5);
   assert.ok(geometry.tray>=geometry.board-1);
+  await a.getByLabel('Game menu',{exact:true}).click();
   await a.locator('[data-action=physical-settings]').click();
   await a.getByRole('button',{name:'Sky',exact:true}).click();
   await a.getByRole('button',{name:'Cute cat',exact:true}).click();
   await a.locator('.physical-picker button.primary').click();
+  await a.getByLabel('Game menu',{exact:true}).click();
   await a.getByRole('button',{name:'Enter Chance score',exact:true}).click();
   for(const [i,face] of [2,2,4,6,3].entries()){
     await a.locator('.physical-picker .hand button').nth(i).tap();

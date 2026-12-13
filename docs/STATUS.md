@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## Score scaling and team tray menu - 0.20.0
+
+The category score and its badge scale together across Offline, Online and Physical play. The team tray menu holds game details, score history, comparison and settings. Verified 174 unit tests, 260 default-size Offline layouts, six-seat score sizing in Chromium and WebKit at 100%, 150%, and 200%, six rounds of Online play and current and legacy Physical score workflows against local emulators. Real iOS Safari hardware was unavailable.
+
 ## Dice presentation 0.19.1
 
 Settled digital dice share a heading and custom finishes use softer side pips. Docked Roll fills the usable tray with a small vertical gap. Local renderer checks and all 174 unit tests passed. Offline viewport measurements were 68/76 px on phone and 121/129 px on tablet.
