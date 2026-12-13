@@ -6,6 +6,8 @@ The owner approved the [interactive review](superpowers/specs/2026-12-13-offline
 
 Local verification passed 167 unit tests, 10 Firebase Auth/Database emulator rules tests, 240 layout scenarios, and affected Chrome and Edge interaction checks. These exercised human/robot roll timing, offline installation and cold relaunch, profile and placement persistence, scoring across turns, restart/resume, and stale writes. Safe-area checks used emulation. No physical handset or tablet was used for verification.
 
+Published commit 77585e3 in [Pages run 49083458287](https://github.com/BerlinoPotato/yahtzee/actions/runs/49083458287). The live upgrade check started with a held hand on 0.14.0, reopened after the previous app closed, then verified the identical saved match offline on 0.15.0. It also verified the published shout bytes, bottom tray, print picker, and restart/resume flow.
+
 ## Frontend 0.14.0 ? Adaptive Offline Solo table
 
 Owner approved the [interactive table design](superpowers/specs/2026-12-13-adaptive-offline-table.html). The public release supports one to five robots, a responsive scorecard and movable production 3D dice, independent colors and faint six-sided prints, saved presentation settings and the extended Yahtzee cue. History is in Settings; archived cards identify the viewed round and pause live actions.
