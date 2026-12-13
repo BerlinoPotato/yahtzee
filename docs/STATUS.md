@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## Dice presentation 0.19.1
+
+Settled digital dice share a heading and custom finishes use softer side pips. Docked Roll fills the usable tray with a small vertical gap. Local renderer checks and all 174 unit tests passed. Offline viewport measurements were 68/76 px on phone and 121/129 px on tablet.
+
 ## Play Together scorecard and dice tray - 0.19.0
 
 The Physical and Online player screens use a current-round table with one column per authorized player. Your seat comes first and the active column is highlighted. Online uses server dice, tap-to-hold controls and equal resting angles. Physical uses five unknown dice and its existing score-entry dialog. Both trays support top and bottom docking.

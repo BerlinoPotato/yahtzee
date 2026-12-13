@@ -44,3 +44,5 @@ html[data-together-dock=bottom] .together-game .personal-card{order:3}
 [data-comparing] .together-board .score-table .rule:has(.compare-target){display:block}
 .together-board .solo-score-table{height:max(490px,calc(100dvh - 112px))}
 .online-together .together-board .solo-score-table{height:max(490px,calc(100dvh - 168px))}
+
+.online-together [data-player-rail] .dice-throw-right{align-self:center;height:calc(100% - 8px)}

@@ -136,7 +136,7 @@ try {
   assert.equal(landing.held[0],3);
   assert.ok(Math.abs(landing.held[1]-landing.rest[1])<.001,'holding preserves the landing pose');
   assert.equal(landing.rest[0],3);
-  assert.ok(Math.abs(landing.other[1]-landing.rest[1])>.01,'different offline rolls keep different natural angles');
+  assert.ok(Math.abs(landing.other[1]-landing.rest[1])<.001,'different offline rolls settle at equal size');
   assert.ok(Math.abs(landing.hosted[0][1]-landing.hosted[1][1])<.001,'hosted layout retains its standard orientation');
   assert.ok(landing.offlineWarmth+3<landing.hostedWarmth,'offline ivory receives less warm tint than hosted ivory');
   await landingPage.close();

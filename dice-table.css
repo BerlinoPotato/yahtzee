@@ -404,7 +404,7 @@ body[data-dock] #offline-rail .dice-play-area[data-slot="left"] {grid-template:"
 body[data-dock] #offline-rail .dice-play-area[data-slot="right"] {grid-template:"tray slot" auto / minmax(0,1fr) var(--slot-width)}
 body[data-dock] #offline-rail .dice-throw-right[data-snapped] {
   position:absolute; grid-area:slot; inset:0 0 var(--stage-inset,0px); margin:auto;
-  height:min(65px,calc(100% - var(--stage-inset,0px)));
+  height:calc(100% - var(--stage-inset,0px) - 8px);
 }
 body[data-dock] #offline-rail .dice-throw-right {
   --safe-left:env(safe-area-inset-left); --safe-right:env(safe-area-inset-right);

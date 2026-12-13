@@ -198,7 +198,6 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
   sun.position.set(-4, 8, 2);
   scene.add(sun);
   const resources = new Set();
-  const sharedTray = !focus && Boolean(host.closest('.online-together'));
   const compact = !focus && Boolean(host.closest('[data-player-rail]'));
   if (!compact && !focus) tray(scene, resources);
   const pieces = buildDice(scene, resources);
@@ -442,6 +441,10 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
       for (const sample of path.samples) sample.rotation.multiply(offset);
       const normal = new Vector3(...FACE_NORMALS[dice[index]]).applyQuaternion(endpoint.rotation);
       path.upright = new Quaternion().setFromUnitVectors(normal, upward).multiply(endpoint.rotation);
+      // Align the whole throw with its final heading so the cube never turns after landing.
+      const heading = new Quaternion(...faceUp(dice[index], 0.12)).multiply(path.upright.clone().invert());
+      for (const sample of path.samples) sample.rotation.premultiply(heading);
+      path.upright.premultiply(heading);
       path.contacts = path.contacts.filter(contact => contact.step <= last);
     }
     return paths;
@@ -512,32 +515,16 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
       piece.portrait.material.color.setScalar(scoring?.[index] === false ? .23 : 1);
       body.material = scoring?.[index] === false ? piece.dimBody : piece.normalBody;
       piece.mesh.visible = piece.shadow.visible = Boolean(dice[index]);
-      if (!dice[index]) {
-        if (!focus) piece.restRotation = null;
-        continue;
-      }
+      if (!dice[index]) continue;
       if (focus) {
         piece.rest ??= new Vector3(homeX[index], level, [-0.8, 1.3, -1.4, 0.75, -0.4][index]);
         const path = paths.get(index);
-        if (path) {
-          const last = path.samples[path.samples.length - 1];
-          piece.rest.copy(last.position);
-          piece.restRotation = last.rotation.clone();
-        } else if (piece.restRotation && topFace(piece.restRotation.toArray()) !== dice[index]) {
-          // A silent catch-up may include a die rolled and then held while the tray was closed.
-          piece.restRotation.multiply(new Quaternion(...rollFaceOffset(piece.restRotation.toArray(),dice[index])));
-        }
-      }
-      if (compact && activeTheme?.offline) {
-        const path = paths.get(index);
-        if (path) piece.restRotation = path.upright;
-        else if (piece.restRotation && topFace(piece.restRotation.toArray()) !== dice[index]) piece.restRotation = null;
+        if (path) piece.rest.copy(path.samples[path.samples.length - 1].position);
       }
       const position = focus
         ? piece.rest.clone()
         : new Vector3(homeX[index], level, held[index] ? -2.03 : homeZ[index]);
-      const naturalRest = focus || (!sharedTray && compact && activeTheme?.offline);
-      const rotation = (naturalRest && piece.restRotation) || new Quaternion(...faceUp(dice[index], sharedTray ? 0.12 : (index - 2) * 0.13));
+      const rotation = new Quaternion(...faceUp(dice[index], 0.12));
       piece.phase = held[index] ? 'held' : 'settled';
       const order = roll.indexOf(index);
       if (order >= 0) {
@@ -649,6 +636,7 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
       sun.color.set(theme.offline ? 0xffffff : 0xffdeb4);
       upperPip.set(theme.pip);
       sidePip.set(theme.side);
+      if (theme.offline) sidePip.lerp(new Color(theme.body), 0.62);
       if (theme.portrait && !portraits.has(theme)) {
         const map = texture(128,ctx => {
           ctx.scale(2,2);
