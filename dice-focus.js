@@ -234,6 +234,10 @@ export function mountDiceFocus(opener, {onThrow, onSelect, onSettings, onOpenerM
       stage.style.setProperty('--focus-throw-delay',-timing.elapsed+'ms');
     }
     const theme = diceSetFor(state.diceSet);
+    if (state.finish) {
+      stage.dataset.dotStyle=state.finish.dotStyle;
+      stage.style.setProperty('--lamp-x',50+state.finish.light*3+'%');
+    }
     stage.style.setProperty('--focus-body',theme.body);
     stage.style.setProperty('--focus-pip',theme.pip);
     if (onSettings) {
@@ -277,12 +281,12 @@ export function mountDiceFocus(opener, {onThrow, onSelect, onSettings, onOpenerM
     caption.textContent = moving ? 'Rolling dice…' : !faces.length ? 'Roll to begin your turn' :
       onSettings ? '' : state.rollsRemaining ? 'Tap dice to keep · Swipe up to score' : 'Swipe up to choose a score';
     if (!scene) return;
-    const key = [state.turnId,state.rollId,faces.join(),held.join(),state.diceSet,idle].join('/');
+    const key = [state.turnId,state.rollId,faces.join(),held.join(),state.diceSet,state.finish?.dotStyle,state.finish?.light,idle].join('/');
     if (key === lastPose) return;
     lastPose = key;
     const newRoll = state.rollId && state.rollId !== lastRoll;
     lastRoll = state.rollId;
-    scene.setDiceSet(state.diceSet);
+    scene.setDiceSet(state.diceSet,state.finish);
     if (idle) {
       scene.showIdle(idleFaces,!motion.matches);
       return;

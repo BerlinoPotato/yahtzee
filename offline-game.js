@@ -1,4 +1,4 @@
-import { isDiceSet, makeOfflineDiceSet } from './js/dice-sets.mjs';
+import { dotStyles, validLight, offlineFinish, isDiceSet, makeOfflineDiceSet } from './js/dice-sets.mjs';
 import { scoreOptions, scoresForRound, scoreTotals } from './js/dice-scoring.mjs';
 
 const robots = ['Pip', 'Dot', 'Ace', 'Clover', 'Lucky'];
@@ -24,7 +24,7 @@ export function newOfflineGame({playerName, robotCount, rounds = 100}) {
   const game = {
     id: crypto.randomUUID(), version: 1, ruleset: 'column13', status: 'playing',
     round: 1, rounds, ordinal: 1, history: [],
-    players: roster.map((name, index) => ({id: String(index), name, robot: index > 0, diceSet: 'offline:white:none', scores: []}))
+    players: roster.map((name, index) => ({id: String(index), name, robot: index > 0, diceSet: 'offline:white:none', dotStyle:'raised', light:-7, scores: []}))
   };
   beginTurn(game, 0);
   return game;
@@ -108,7 +108,10 @@ export function advanceOfflineGame(game, action, face = randomFace) {
     check(player, 'Choose a player in this match.');
     const name = cleanName(action.name);
     const diceSet = makeOfflineDiceSet(action.color, action.print);
-    Object.assign(player,{name,diceSet});
+    const previous = offlineFinish(player);
+    const {dotStyle = previous.dotStyle, light = previous.light} = action;
+    check(dotStyles.includes(dotStyle) && validLight(light), 'Choose a dot style and light direction.');
+    Object.assign(player,{name,diceSet,dotStyle,light});
   } else if (action.type === 'robot-profile') {
     const robot = game.players.find(player => player.id === action.id && player.robot);
     check(robot, 'Choose a robot in this match.');

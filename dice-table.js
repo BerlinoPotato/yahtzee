@@ -59,7 +59,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
   const confirmed = root.querySelector('.dice-confirmed');
   const waiting = root.querySelector('.dice-waiting');
   let waitingImage;
-  function applyDiceSet(id) {
+  function applyDiceSet(id,finish=state?.finish) {
     const theme = diceSetFor(id);
     const selected = theme === diceSetFor() ? 'ivory' : id;
     if (root.dataset.diceSet !== selected) {
@@ -70,7 +70,11 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
       root.style.setProperty('--dice-portrait',portraitImage(theme));
       root.style.setProperty('--dice-pattern',dicePattern(theme));
     }
-    scene?.setDiceSet(selected);
+    if (finish) {
+      root.dataset.dotStyle=finish.dotStyle;
+      root.style.setProperty('--lamp-x',50+finish.light*3+'%');
+    }
+    scene?.setDiceSet(selected,finish);
   }
   let confirmationTimer;
   let recapFaces;
@@ -349,7 +353,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
     const unchanged = model && model.dice.join() === next.dice.join() && model.held.join() === next.held.join();
     const changedTurn = state && state.turnId !== newState.turnId;
     if (recapFaces && next.dice.length && (changedTurn || !unchanged || next.animate.length)) clearRecap(false);
-    if (!recapFaces) applyDiceSet(newState.diceSet);
+    if (!recapFaces) applyDiceSet(newState.diceSet,newState.finish);
     const waitingPlayer = !next.dice.length && newState.waitingPlayer;
     if (waitingPlayer) {
       const label = waitingPlayer.own ? waitingPlayer.name + ', roll the dice' : 'Waiting for ' + waitingPlayer.name + ' to roll';
@@ -507,7 +511,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
     if (disposed) return;
     scene = createDiceScene(stage, { scale:sceneScale(), onFrame: markFrame,
       onUnavailable: flat });
-    scene.setDiceSet(root.dataset.diceSet);
+    scene.setDiceSet(root.dataset.diceSet,state?.finish);
     stage.dataset.diceScene = 'webgl';
     confirmed.replaceChildren();
     if (activeRoll) animateActiveRoll();

@@ -6,7 +6,8 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Body, Box, Vec3, World } from 'cannon-es';
 import { FACE_NORMALS, FACE_PIPS, faceUp, rollFaceOffset, topFace } from './dice-model.js';
-import { diceSetFor } from './js/dice-sets.mjs';
+import { createRelief } from './dice-relief.js';
+import { diceSetFor, offlineFinish } from './js/dice-sets.mjs';
 
 const edge = 1.02;
 const level = edge / 2 + 0.025;
@@ -207,7 +208,25 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
   const viewDirection = new Vector3(), normal = new Vector3(), origin = new Vector3();
   const artRotation = new Matrix4(), artQuaternion = new Quaternion();
   const hiddenPip = new Matrix4().makeScale(0,0,0);
-  let activeTheme;
+  let activeTheme, activeStyle='classic', activeLight=-7, relief, fill;
+  function setLighting(style,light) {
+    const lit=style!=='classic';
+    if (!fill) {
+      fill=new DirectionalLight(0xddeaff,0);
+      fill.position.set(4,3,-4);
+      scene.add(fill);
+      relief=createRelief(pieces[0],sun,resources);
+    }
+    sky.intensity=lit ? 1.15 : 2.15;
+    sun.intensity=lit ? 3.15 : 2.2;
+    fill.intensity=lit ? .62 : 0;
+    sun.position.set(lit ? light : -4,8,lit ? -.8 : 2);
+    canvas.style.filter=lit ? 'drop-shadow('+(-light*.27)+'px 2px 1.6px #14283760)' : '';
+    relief(pieces,style);
+    activeStyle=style;
+    activeLight=light;
+    resize();
+  }
   if (focus) {
     const shell = pieces[0].mesh.children[0].material;
     shell.transparent = true;
@@ -327,7 +346,9 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
     camera.top = halfHeight;
     camera.bottom = -halfHeight;
     camera.updateProjectionMatrix();
-    widthDpr = Math.min(dprCap, globalThis.devicePixelRatio || 1, width < 650 ? 1.3 : 1.65);
+    const dpr=globalThis.devicePixelRatio || 1;
+    widthDpr = activeStyle==='classic' ? Math.min(dprCap,dpr,width<650 ? 1.3 : 1.65)
+      : Math.min(dprCap, Math.max(2,dpr), compact ? 3 : 2);
     renderer.setPixelRatio(widthDpr);
     renderer.setSize(width, height, false);
     if (compact || focus) for (const piece of pieces) {
@@ -627,8 +648,12 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
   return {
     show,
     showIdle,
-    setDiceSet(id) {
+    setDiceSet(id,finish) {
       const theme = diceSetFor(id);
+      const {dotStyle,light}=offlineFinish(theme.offline ? finish : undefined);
+      if (activeStyle!==dotStyle || (dotStyle!=='classic' && activeLight!==light)) {
+        setLighting(dotStyle,light);
+      }
       if (activeTheme === theme) return;
       activeTheme = theme;
       sky.color.set(theme.offline ? 0xffffff : 0xfdf8ea);

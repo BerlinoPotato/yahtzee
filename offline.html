@@ -78,9 +78,15 @@
         <h3>Player profile</h3>
         <label for="offline-profile-player">Player</label><select id="offline-profile-player" name="robot"></select>
         <label>Name<input name="robotName" maxlength="60" required></label>
+        <fieldset><legend>Dots</legend><div id="dot-styles"></div></fieldset>
+        <label for="dot-light">Light</label>
+        <div class="light-control"><span aria-hidden="true">☀</span>
+          <input id="dot-light" type="range" min="-12" max="12" step="1" value="-7">
+          <span aria-hidden="true">☀</span>
+        </div>
+        <fieldset><legend>Result</legend><div class="finish-result"></div></fieldset>
         <fieldset><legend>Dice color</legend><div class="finish-options" data-choices="color"></div></fieldset>
         <fieldset><legend>Print type</legend><div class="finish-options" data-choices="print"></div></fieldset>
-        <fieldset><legend>Result</legend><div class="finish-result"></div></fieldset>
         <button type="submit">Save player</button>
         <span role="status" id="robot-status"></span>
       </form>

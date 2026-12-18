@@ -5,7 +5,7 @@ import {createOfflinePlacement} from './offline-placement.js';
 import {mountDiceTable} from './dice-table.js';
 import {choiceCells, soloScorecard, soloRoundHistory, installOfflineCategoryHelp} from './views.js';
 import {gameTotals, scoresForRound} from './js/dice-scoring.mjs';
-import {offlineDiceSetId} from './js/dice-sets.mjs';
+import {offlineFinish,offlineDiceSetId} from './js/dice-sets.mjs';
 import {mountFinishEditor} from './offline-profile.js';
 import {escape} from './js/html.js';
 
@@ -128,7 +128,7 @@ function loadProfile() {
   const player = game.players.find(p => p.id === roster.value);
   if (!player) return;
   robotForm.elements.robotName.value = player.name;
-  finishEditor.load(player.diceSet);
+  finishEditor.load(player.diceSet,player);
   el('robot-status').textContent = '';
 }
 function openSettings(playerId) {
@@ -139,6 +139,8 @@ function openSettings(playerId) {
   loadProfile();
   if (table) el('offline-preferences').replaceChildren(table.settingsControls);
   settings.showModal();
+  settings.scrollTop = typeof playerId === 'string'
+    ? robotForm.offsetTop - settings.querySelector('header').offsetHeight - 12 : 0;
 }
 roster.onchange = loadProfile;
 el('close-settings').onclick = ()=>settings.close();
@@ -272,7 +274,7 @@ function draw() {
       autoFocus:center.value === 'all' || (active && center.value === 'mine'),activeName:player.name,turnId:turnId(game), rollId:turn.rolls ? turnId(game)+'/'+turn.rolls : '',
       dice:turn.dice,held:turn.held,rollsRemaining:3-turn.rolls,canRoll:available && turn.rolls<3 && !turn.held.every(Boolean),
       canHold:available && turn.rolls>0 && turn.rolls<3,rollAt,settlesAt,rollMs:settlesAt-rollAt,
-      waitingPlayer:turn.rolls ? null : {...player,own:active},diceSet:offlineDiceSetId(player.diceSet),secondsLeft:null});
+      waitingPlayer:turn.rolls ? null : {...player,own:active},diceSet:offlineDiceSetId(player.diceSet),finish:offlineFinish(player),secondsLeft:null});
     if (remaining) timer = setTimeout(draw,remaining+10);
     else if (current && player.robot && !busy && !botPaused && !document.hidden && !settings.open && !menu.open) {
       timer = setTimeout(()=>act({type:'robot'}),motion.matches ? 45 : 320);

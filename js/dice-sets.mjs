@@ -98,6 +98,15 @@ for (const [id,theme] of Object.entries(diceSets)) {
   if (layers) offlinePrints[id] = {name:theme.name,layers};
 }
 
+export const dotStyles = ['classic','recessed','raised'];
+export const validLight = value => Number.isInteger(value) && value >= -12 && value <= 12;
+export function offlineFinish(player) {
+  return {
+    dotStyle:dotStyles.includes(player?.dotStyle) ? player.dotStyle : 'classic',
+    light:validLight(player?.light) ? player.light : -7
+  };
+}
+
 const offlineThemes = new Map();
 export function makeOfflineDiceSet(color, print) {
   if (!Object.hasOwn(offlineColors,color) || !Object.hasOwn(offlinePrints,print))

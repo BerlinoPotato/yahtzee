@@ -129,6 +129,16 @@ try {
     };
     const offlineWarmth = castWarmth('offline:ivory:none');
     const hostedWarmth = castWarmth('ivory');
+    const render = (id,dotStyle,light) => {
+      scene.setDiceSet(id,{dotStyle,light});
+      scene.show([3,1,2,4,6],[]);
+      return host.querySelector('canvas').toDataURL();
+    };
+    const finish = 'offline:black:panda';
+    const samples = [render(finish,'classic',-7),render(finish,'raised',-7),
+      render(finish,'recessed',-7),render(finish,'recessed',12)];
+    if (new Set(samples).size!==4) throw Error('Finishes and lighting must produce distinct images');
+    if (render('ivory','raised',12)!==render('ivory','classic',-7)) throw Error('Hosted finish changed');
     scene.destroy();
     return {late,rest,held,other,hosted,offlineWarmth,hostedWarmth};
   });

@@ -1,5 +1,11 @@
 # Yahtzee Live status
 
+## Offline Solo dice finishes - 0.21.0
+
+Tap a player name on the scorecard to open the profile. Pick the original, recessed or raised dots by sight and adjust the light for the curved styles. New players and robots start with raised dots. Older matches retain their original dots until edited. Saved finishes apply to the tray and enlarged view. The picker uses SVG examples, with actual curved surfaces in WebGL and shaded dots in the flat fallback.
+
+Local verification on 2026-12-18 passed 175 unit tests, 10 Auth and Realtime Database emulator checks, the WebGL renderer suite, 10 offline control checks, profile edits and stale writes, IndexedDB concurrency, offline cold launch and a full round with three robots. Headless Chrome covered a phone viewport, including holds, edits, close without saving, reload and enlarged dice. Physical phone performance and iOS Safari remain unverified. No hosted profile, permission, setup or audio changes.
+
 ## Score scaling and team tray menu - 0.20.0
 
 The category score and its badge scale together across Offline, Online and Physical play. The team tray menu holds game details, score history, comparison and settings. Verified 174 unit tests, 260 default-size Offline layouts, six-seat score sizing in Chromium and WebKit at 100%, 150%, and 200%, six rounds of Online play and current and legacy Physical score workflows against local emulators. Real iOS Safari hardware was unavailable.

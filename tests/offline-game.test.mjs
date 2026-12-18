@@ -5,6 +5,30 @@ import * as model from '../offline-game.js';
 
 const setup = { playerName: 'Sam', robotCount: 1, rounds: 50 };
 const start = options => model.newOfflineGame({ ...setup, ...options });
+test('offline finishes are per seat, validated and independent of the turn', () => {
+  const game = start({robotCount:5});
+  assert.ok(game.players.every(p=>p.dotStyle==='raised' && p.light===-7));
+  act(game,'roll');
+  act(game,'hold',{index:1});
+  const turn=structuredClone(game.turn);
+  const profile={id:'1',name:'Pip',color:'black',print:'panda'};
+  act(game,'player-profile',{...profile,dotStyle:'recessed',light:12});
+  act(game,'player-profile',profile);
+  assert.deepEqual(game.turn,turn);
+  assert.equal(game.players[1].light,12);
+  assert.equal(game.players[1].dotStyle,'recessed');
+  assert.equal(game.players[0].light,-7);
+  const before=structuredClone(game);
+  for(const invalid of [{light:13},{light:-13},{light:1.2},{light:'4'},{dotStyle:'other'}]){
+    assert.throws(()=>act(game,'player-profile',{...profile,name:'Invalid',...invalid}));
+    assert.deepEqual(game,before);
+  }
+  delete game.players[1].dotStyle;
+  delete game.players[1].light;
+  act(game,'player-profile',profile);
+  assert.equal(game.players[1].dotStyle,'classic');
+  assert.equal(game.players[1].light,-7);
+});
 const act = (game, type, fields = {}, face = () => 6) =>
   model.advanceOfflineGame(game, { type, ...fields }, face);
 
