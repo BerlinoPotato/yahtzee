@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {loginAdmin} from './live.mjs';
 
-const site='http://127.0.0.1:4175/yahtzee/';
+const site='http://127.0.0.1:'+(Number(process.env.SITE_PORT)||4175)+'/yahtzee/';
 const browser=await chromium.launch({channel:'chrome'});
 try {
   const [host,a,b]=await Promise.all(Array.from({length:3},()=>browser.newPage({viewport:{width:390,height:844}})));
@@ -13,13 +13,31 @@ try {
   await host.locator('form['+attr+'=create] button[type=submit]').click();
   await host.locator('[name=playerName]').fill('Beee');
   await host.locator('form['+attr+'=add] button[type=submit]').click();
-  await host.getByRole('button',{name:'Get new code'}).click();
+  await host.getByRole('button',{name:online?'Invite badge':'Get new code'}).click();
   const issued=host.locator('#issued-invite');
   await issued.locator('[data-expiry]').filter({hasText:'Expires'}).waitFor();
-  const code=await issued.locator('[data-code]').innerText(),pin=await issued.locator('[data-pin]').innerText();
+  if(online){
+    await issued.locator('canvas').waitFor();
+    const previous=await issued.locator('a').getAttribute('href');
+    const pin=await issued.locator('[data-pin]').textContent();
+    await issued.getByText('Close').click();
+    await host.getByRole('button',{name:'Invite badge'}).click();
+    await issued.locator('canvas').waitFor();
+    await a.goto(previous);
+    await a.getByLabel('Verification PIN').fill(pin);
+    await a.getByRole('button',{name:'Find my seat'}).click();
+    await a.getByText('Check the invitation details',{exact:false}).waitFor();
+  }
+  const code=await issued.locator('[data-code]').textContent(),pin=await issued.locator('[data-pin]').textContent();
   for(const page of [a,b]) {
-    await page.goto(site);await page.getByText('Join with code',{exact:true}).click();
-    await page.getByLabel('Invitation code').fill(code);
+    if(online){
+      await page.goto(await issued.locator('a').getAttribute('href'));
+      await page.getByLabel('Invitation code').waitFor();
+      assert.equal(await page.getByLabel('Invitation code').inputValue(),code);
+    }else{
+      await page.goto(site);await page.getByText('Join with code',{exact:true}).click();
+      await page.getByLabel('Invitation code').fill(code);
+    }
     await page.getByLabel('Verification PIN').fill(pin==='9999'?'0000':'9999');
     await page.getByRole('button',{name:'Find my seat'}).click();
     await page.getByText('Check the invitation details',{exact:false}).waitFor();

@@ -33,7 +33,7 @@ async function lastSeat() {
     if(row)return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:row.iv},row.key,row.data));
   } finally {db.close();}
 }
-let home=false,available=false,device='',revision=0;
+let prefill='',home=false,available=false,device='',revision=0;
 
 async function request(action,body,token) {
   const headers={'Content-Type':'application/json'};
@@ -49,7 +49,12 @@ function reset() {
 }
 export async function updateCodeEntry(join) {
   home=join;entry.hidden=!join||!available;resume.hidden=true;
-  if(!join){reset();entry.open=false;return;}
+  const code=join?readRoute(location.hash).code||'':'';
+  if(code!==prefill||!join){
+    reset();entry.open=!!code;prefill=code;
+    if(code)form.elements.code.value=code.slice(0,3)+' '+code.slice(3);
+  }
+  if(!join)return;
   try {
     const hash=playerInviteHash(await lastSeat(),location.href);
     if(hash&&home){resume.href=hash;resume.hidden=false;}
@@ -97,15 +102,20 @@ confirm.querySelector('[data-claim]').onclick=async e=>{
   finally {if(turn===revision)button.disabled=false;}
 };
 let issueSequence=0;
-dialog.addEventListener('close',()=>{ issueSequence++; for(const field of dialog.querySelectorAll('[data-code],[data-pin]'))field.textContent=''; });
+function clearPass(){
+  dialog.querySelector('[data-pass]').replaceChildren();
+  dialog.querySelector('[data-details]').hidden=false;
+  for(const field of dialog.querySelectorAll('[data-seat],[data-code],[data-pin],[data-expiry]'))field.textContent='';
+}
+dialog.addEventListener('close',()=>{if(!dialog.open){issueSequence++;clearPass();}});
 document.addEventListener('click',async event=>{
   const button=event.target.closest('[data-action="issue-code"],[data-online="issue-code"]');
   if(!button||!available)return;
   event.preventDefault();event.stopImmediatePropagation();
   const original=location.hash,route=readRoute(original);
   if(route.kind!=='admin')return;
+  clearPass();
   dialog.querySelector('[data-seat]').textContent='Preparing invitation...';
-  for(const key of ['code','pin','expiry'])dialog.querySelector('[data-'+key+']').textContent='';
   const seq=++issueSequence;
   dialog.showModal();
   try{
@@ -116,6 +126,15 @@ document.addEventListener('click',async event=>{
     dialog.querySelector('[data-code]').textContent=result.code.slice(0,3)+' '+result.code.slice(3);
     dialog.querySelector('[data-pin]').textContent=result.pin;
     dialog.querySelector('[data-expiry]').textContent='Expires '+new Date(result.expires).toLocaleString();
+    if(route.mode==='online'){
+      try{
+        const {boardingPass}=await import('./boarding-pass.js');
+        const pass=await boardingPass(result,Number(button.dataset.rounds));
+        if(location.hash!==original||!dialog.open||seq!==issueSequence)return;
+        dialog.querySelector('[data-pass]').replaceChildren(pass);
+        dialog.querySelector('[data-details]').hidden=true;
+      }catch{ /* Keep the issued code and PIN usable if image generation fails. */ }
+    }
   }catch(error){if(dialog.open&&seq===issueSequence)dialog.querySelector('[data-seat]').textContent=error.message;}
 },true);
 window.addEventListener('hashchange',()=>{if(dialog.open)dialog.close();});

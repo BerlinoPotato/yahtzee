@@ -5,6 +5,7 @@ const capability = /^[0-9a-f]{32}$/;
 export function readRoute(hash) {
   const path = hash.replace(/^#/, '');
   if (!path) return { kind: 'home' };
+  if (/^join[/][0-9]{6}$/.test(path)) return {kind:'home',code:path.slice(5)};
   const parts = path.split('/');
   if (parts[0] === 'solo') {
     if (parts.length === 1) return {kind:'home',mode:'online',solo:true};

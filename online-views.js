@@ -10,9 +10,9 @@ const display = player => player?.name || (player ? 'Player ' + (Number(player.i
 const slotOf = (game, slot) => game.players.find(player => player.id === String(slot));
 const disable = disabled => disabled ? ' disabled' : '';
 const attr = (key, val) => val == null ? '' : ' data-' + key + '="' + e(val) + '"';
-const button = (label, action, { id, disabled, primary, pressed } = {}) =>
-  '<button type="button" data-online="' + action + '"' + attr('id', id) + disable(disabled) +
-  (primary ? ' class="primary"' : '') + (pressed == null ? '' : ' aria-pressed="' + Boolean(pressed) + '"') + '>' + e(label) + '</button>';
+const button = (label, action, { id, disabled, primary, pressed, rounds } = {}) =>
+  '<button type="button" data-online="' + action + '"' + attr('id', id) + (action==='issue-code'?attr('rounds',rounds):'') + disable(disabled) +
+  (primary || action==='issue-code' ? ' class="primary"' : '') + (pressed == null ? '' : ' aria-pressed="' + Boolean(pressed) + '"') + '>' + e(action==='issue-code'?'Invite badge':label) + '</button>';
 
 export function normalizeOnline(raw) {
   if (!raw) return null;
@@ -122,7 +122,7 @@ function management(s) {
       (!player?.name ? '<span class="note"> · Needs a name</span>' : '') + '</div><div class="controls">' +
       (setup && i > 0 ? button('Move up','up',{id,disabled:blocked}) : '') +
       (setup && i < order.length-1 ? button('Move down','down',{id,disabled:blocked}) : '') +
-      (s.links[id] ? linkActions(button,'player',{id,disabled:blocked}) :
+      (s.links[id] ? linkActions(button,'player',{id,disabled:blocked,rounds:game.max_rounds}) :
         !player?.robot && (!game.solo || game.soloInvitation) ? '<small>Replace this link once to share it again.</small>' : '') +
       (player?.robot || (game.solo && !game.soloInvitation) ? '' : button('Replace link','rotate',{id,disabled:blocked})) + '</div></li>';
   }).join('');
