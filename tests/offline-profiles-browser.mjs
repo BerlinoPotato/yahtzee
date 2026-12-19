@@ -1,3 +1,4 @@
+import {startAsHuman} from './offline-draw.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 
@@ -10,10 +11,11 @@ try {
   await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
   await context.setOffline(true);
   await page.getByRole('button',{name:'Start match'}).click();
-  await page.locator('.solo-score-table thead th').nth(2).click();
+  await startAsHuman(page);
+  await page.locator('.solo-score-table thead th').nth(1).click();
   const form = page.locator('#robot-form');
   assert.equal(await form.locator('[name=robot] option').count(),2,'human and robot are editable');
-  await form.getByLabel('Player',{exact:true}).selectOption('0');
+  assert.equal(await form.locator('[name=robot]').inputValue(),'0');
   const dots=form.getByRole('group',{name:'Dots',exact:true});
   assert.equal(await dots.getByRole('button').count(),3);
   const light=form.getByRole('slider',{name:'Light',exact:true});
@@ -45,7 +47,7 @@ try {
   assert.deepEqual(pips,[1,2,3,4,5,6]);
   assert.equal(await result.locator('g[opacity] path').count()>5,true);
   await form.getByRole('button',{name:'Save player'}).click();
-  await form.getByText('Saved',{exact:true}).waitFor();
+  await form.waitFor({state:'hidden'});
   await page.reload();
   await page.locator('.solo-score-table thead th').nth(1).click();
   assert.equal(await form.getByRole('button',{name:'Panda',exact:true}).getAttribute('aria-pressed'),'true');
@@ -80,7 +82,7 @@ try {
   await page.locator('.solo-score-table thead th').nth(2).click();
   await light.fill('-12');
   await form.getByRole('button',{name:'Save player'}).click();
-  await form.getByText('Saved',{exact:true}).waitFor();
+  await form.waitFor({state:'hidden'});
   await page.reload();
   const edited=await savedGame();
   assert.deepEqual(edited.turn,held.turn);

@@ -90,17 +90,15 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
   const rollButtons = root.querySelectorAll('.dice-throw');
   const settingsControls = root.querySelector('.dice-audio');
   const playerLabels = [];
-  const soloRoll = onSettings && !container.closest('.online-together');
+  const compactRoll = Boolean(onSettings);
   if (onSettings) {
     root.classList.add('offline-dice-table');
     root.querySelector('.dice-settings').hidden = true;
     for (const button of rollButtons) {
       const label = doc.createElement('small');
       label.className = 'roll-player';
-      if (soloRoll) {
-        button.classList.add('solo-roll');
-        button.replaceChildren(button.querySelector('.rail-rolls'),label);
-      } else button.prepend(label);
+      button.classList.add('solo-roll');
+      button.replaceChildren(button.querySelector('.rail-rolls'),label);
       playerLabels.push(label);
       button.title = 'Hold for Settings';
       button.setAttribute('aria-description', 'Hold for Settings, or press Shift F10.');
@@ -183,7 +181,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
     for (const button of rollButtons) {
       button.disabled = (!onSettings || root.closest('.online-together')) && unavailable;
       if (onSettings) button.dataset.rollUnavailable = String(unavailable);
-      if (soloRoll) {
+      if (compactRoll) {
         button.toggleAttribute('data-empty', rollsRemaining === 0);
         button.setAttribute('aria-label', ['Roll dice',state?.activeName,
           Number.isInteger(rollsRemaining) && rollsRemaining + (rollsRemaining === 1 ? ' roll left' : ' rolls left')
@@ -194,7 +192,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
     const summary = Number.isInteger(rollsRemaining)
       ? count + (model?.dice.length ? ' to reroll' : ' dice') + ' · ' + rollsRemaining +
         (rollsRemaining === 1 ? ' roll left' : ' rolls left') : '';
-    const remaining = Number.isInteger(rollsRemaining) ? rollsRemaining + (soloRoll ? '' : ' left') : '';
+    const remaining = Number.isInteger(rollsRemaining) ? rollsRemaining + (compactRoll ? '' : ' left') : '';
     for (const label of root.querySelectorAll('.rail-rolls')) {
       if (label.textContent !== remaining) label.textContent = remaining;
     }

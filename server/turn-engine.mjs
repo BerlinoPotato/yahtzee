@@ -531,7 +531,7 @@ function createGame(uid, request, context) {
   };
   if (!solo && request.openingRoll === true) {
     game.openingRoll = true;
-    if ([1000, 2000, 3000].includes(request.rollDurationMs)) game.settings.rollDurationMs = request.rollDurationMs;
+    game.settings.rollDurationMs = [1000, 2000, 3000].includes(request.rollDurationMs) ? request.rollDurationMs : 1000;
   }
   mark(game, context, 'game-created');
   const record = { hostUid: uid, nextDeadlineAt: 0, public: game };

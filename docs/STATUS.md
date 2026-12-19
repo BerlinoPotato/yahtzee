@@ -1,5 +1,15 @@
 # Yahtzee Live status
 
+## Round flow · client 0.25.0 and trusted service 0.14.0 · local branch
+
+[Approved interactive design](superpowers/specs/2026-12-19-round-flow.html) and [implementation plan](superpowers/plans/2026-12-19-round-flow.md). A single opening die decides the starter in each new Offline Solo round and newly created multiplayer rooms on the updated service. Established turns and older Online rooms retain their existing order. Connected Solo keeps its existing opening. Physical rules are unchanged. No production deployment for this build.
+
+Score confirmation is local to the scoring player until submission. The movable dialog uses their dice and shows only newly earned bonuses. Round standings stay over the scorecard with separate first-place and runner-up cues. Profile headers expose only authorized seats. Compact roll controls show remaining rolls above the player name. Speed changes affect animation and settlement time, with no changes to the dice distribution.
+
+December 19 local verification passed 202 unit and engine tests. Firebase rules passed 10 checks and the trusted service passed 7 multiplayer emulator cases. Review caught a blocked host invitation panel, a connected Solo readiness issue and a centering offset. The client now exposes player links during a draw, sends Solo readiness explicitly and measures the dialog before centering.
+
+Headless Chrome passed the six-round multiplayer run with host, MAIN and two players. Another two rounds on the revised build verified access to player links during the draw, readiness, reconnects, spectator animation and final results. Connected Solo passed invitation, access revocation, reload, three-robot rotation and a full one-robot round. Offline checks passed a 78-turn match, saved strategy edits, stale profiles, score confirmation placement, both result audio cues and mute, cold offline launch, resume, restart, history, extension, finish, 260 layouts, eight safe-area configurations, all 11 dice controls and WebGL and fallback hit areas. The renderer suite checked XL edges at all three speeds. No physical device or production tests were performed for this build.
+
 ## Offline Solo saved strategies and throws - 0.24.0
 
 [Approved review](superpowers/specs/2026-12-19-edit-robot-strategy-design.html). Robot profiles now support strategy changes from the next turn. Older saves retain Original. The bonus row shows the 63 point threshold. Three compact tray animations cycle at existing speeds, with the same saved faces and score rules. The Online client keeps manual Ready until the service advertises automatic readiness.

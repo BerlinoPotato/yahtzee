@@ -1,3 +1,4 @@
+import {startAsHuman,openPreferences} from './offline-draw.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 
@@ -6,10 +7,11 @@ try {
   const page = await browser.newPage({viewport:{width:430,height:932}});
   await page.goto(process.env.OFFLINE_SITE || 'http://127.0.0.1:4173/yahtzee/offline.html');
   await page.getByRole('button',{name:'Start match'}).click();
+  await startAsHuman(page);
   const settings = page.locator('#offline-settings');
   const setup = page.locator('#offline-setup');
   async function restartSetup() {
-    await page.locator('#offline-card thead th').nth(1).click();
+    await openPreferences(page);
     await settings.getByRole('button',{name:'Restart game'}).click({timeout:3500});
     await setup.waitFor();
   }
@@ -33,6 +35,7 @@ try {
   await setup.getByLabel('Your name').fill('River');
   await setup.getByRole('group',{name:'Robot opponents'}).getByRole('radio',{name:'2'}).check();
   await setup.getByRole('button',{name:'Start new match'}).click();
+  await startAsHuman(page);
   await page.locator('#offline-card th[title="River"]').first().waitFor();
   await page.reload();
   const next = await saved();
@@ -41,8 +44,8 @@ try {
   assert.equal(next.turn.rolls,0);
   assert.ok(next.players.every(p=>p.scores.length===0));
   console.log('PASS restart an unfinished match, resume the rolled hand, reject stale replacement, and persist a fresh match');
-  await page.locator('#offline-card thead th').nth(1).click();
-  await settings.getByLabel('Roll speed').selectOption('slow');
+  await openPreferences(page);
+  await settings.getByLabel('Roll speed').selectOption('3000');
   await page.evaluate(()=>{
     const start = AudioBufferSourceNode.prototype.start;
     window.recordingDurations = [];

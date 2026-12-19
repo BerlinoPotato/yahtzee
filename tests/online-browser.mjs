@@ -100,15 +100,16 @@ async function verifyTableTurn(a,b,main) {
   }));
   assert.ok(Math.max(...seconds)-Math.min(...seconds)<=2);
 }
+const rounds=Number(process.env.TEST_ROUNDS||6);
 let stage = 'create';
 try {
-  const [host,a,b,main] = await Promise.all([390,360,390,360].map(pageFor));
+  let [host,a,b,main] = await Promise.all([390,360,390,360].map(pageFor));
   await host.goto(site);
   await loginAdmin(host);
   await host.getByRole('link',{name:'Online dice'}).click();
   await form(host,'create').locator('[name=gameName]').fill('Friday online table');
-  await form(host,'create').locator('[name=rounds]').fill('6');
-  assert.equal(await form(host,'create').locator('[name=rollDurationMs]').count(),0);
+  await form(host,'create').locator('[name=rounds]').fill(String(rounds));
+  assert.equal(await form(host,'create').locator('[name=rollDurationMs]').inputValue(),'1000');
   await submit(host,'create').click();
   await form(host,'add').waitFor();
   const invites = [await add(host,'Alice',0),await add(host,'Bo',1)];
@@ -160,13 +161,38 @@ try {
   assert.deepEqual(readyCalls.get(host),[]);
   assert.deepEqual(readyCalls.get(main),[]);
   await action(host,'start').click();
-  await Promise.all([active(a).waitFor(),watcher(b,'Alice').waitFor(),watcher(main,'Alice').waitFor()]);
+  async function drawStarter(){
+    for(let i=0;i<16;i++){
+      await b.locator('[data-draw]').click();
+      await main.locator('.gridroll .rolling').waitFor();
+      assert.equal(await main.locator('[data-draw]').count(),0);
+      await a.locator('[data-draw]').click();
+      await a.locator('.opening-layer h2').filter({hasText:/starts!|Deuce!/}).waitFor();
+      if((await a.locator('.opening-layer h2').innerText()).includes('Deuce')) continue;
+      await a.locator('.opening-layer').waitFor({state:'detached'});
+      await a.locator('.online-turn').waitFor();
+      if(!await active(a).count()) [a,b]=[b,a];
+      await active(a).waitFor();
+      return;
+    }
+    throw Error('Too many redraws');
+  }
+  stage='shared opening';
+  await host.click('[data-manage-opening]');
+  await action(host,'rotate').first().waitFor();
+  await action(host,'show-opening').click();
+  await host.locator('.opening-layer').waitFor();
+  await drawStarter();
+  const nextName=(await b.locator('.together-board thead th').nth(1).innerText()).includes('Alice')?'Alice':'Bo';
+  await a.locator('[data-profile-seat]').first().click();
+  await a.locator('.profiles-dialog [data-close]').click();
   await Promise.all([fits(a),fits(b),fits(main)]);
   const reviewOpen = () => b.locator('[data-score-review]').getAttribute('open');
   assert.equal(await reviewOpen(),null);
   assert.equal(await b.locator('.together-board thead th').count(),3);
-  assert.equal(await b.locator('.category-table thead th').count(),8);
+  assert.equal(await b.locator('.category-table thead th').count(),rounds+2);
   stage = 'live roll and holds';
+  assert.equal(await rollButton(a).locator('.rail-rolls').textContent(),'3');
   await verifyTableTurn(a,b,main);
   assert.equal(await reviewOpen(),null);
   await b.getByLabel('Game menu',{exact:true}).click();
@@ -176,20 +202,23 @@ try {
   await b.locator('.connection').filter({hasText:/Offline|Reconnecting/}).waitFor();
   const chance = a.locator('td [data-online="select"][data-id="12"]');
   await chance.click();
-  await action(a,'confirm').waitFor();
+  await a.locator('.confirm-layer').waitFor();
+  assert.equal(await main.locator('.confirm-layer').count(),0);
+  await a.click('.confirm-layer [data-back]');
+  await chance.click();
   await b.context().setOffline(false);
   await b.locator('.connection').filter({hasText:'Live'}).waitFor({state:'attached'});
   await main.reload();
-  await action(a,'confirm').click();
-  await Promise.all([watcher(a,'Bo').waitFor(),active(b).waitFor(),watcher(main,'Bo').waitFor()]);
+  await a.click('.confirm-layer [data-online=confirm]');
+  await Promise.all([watcher(a,nextName).waitFor(),active(b).waitFor(),watcher(main,nextName).waitFor()]);
   console.log('PASS setup, rejected request retry, profile close, foreground player, host start, explicit confirmation and live controls');
-  stage = 'complete six rounds';
+  stage = 'complete rounds';
   for (const p of [a,b]) {
     await p.locator('.team-menu > details > summary').click();
     await p.locator('.team-menu [data-one-tap-scoring]').check();
     await p.locator('.team-menu > details > summary').click();
   }
-  for(let turn=1;turn<2*6*13;turn++) {
+  for(let turn=1;turn<2*rounds*13;turn++) {
     if (turn % 26 === 0) {
       const round=turn/26;
       stage='readiness after round '+round;
@@ -199,13 +228,15 @@ try {
         await b.locator('[data-podium-action="dismiss"]').waitFor();
         await b.context().setOffline(true);
         await a.locator('[data-podium-action="dismiss"]').click();
-        await a.locator('.ready-panel li strong').first().filter({hasText:'Ready'}).waitFor();
+        await a.locator('.ready-panel li strong').filter({hasText:'Ready'}).waitFor();
         await action(a,'round-results').click();
         await a.locator('[data-podium-action="dismiss"]').click();
         assert.equal(readyCalls.get(a).filter(n=>n===1).length,1);
         await b.context().setOffline(false);
       }
-      await active(a).waitFor();
+      if(round!==1)await a.locator('[data-podium-action="dismiss"]').click();
+      await b.locator('[data-podium-action="dismiss"]').click();
+      await drawStarter();
       for(const page of [a,b])assert.equal(readyCalls.get(page).filter(n=>n===round).length,1);
       for(const page of [host,main])assert.deepEqual(readyCalls.get(page),[]);
     }
@@ -222,7 +253,7 @@ try {
   assert.match(total,/^\d+$/);
   for(const p of [host,a,b,main]) await fits(p);
   assert.deepEqual(errors,[]);
-  console.log('PASS Online game creation, two private invitations, three independent table views, holds, rerolls, timer, score review, snapshot restoration, automatic progression and six-round finish.');
+  console.log('PASS Online game creation, two private invitations, three independent table views, holds, rerolls, timer, score review, snapshot restoration, automatic progression and '+rounds+'-round finish.');
 } catch(error) {
   // Private invitation hashes can be included in Playwright errors. Keep logs public-safe.
   console.error(stage, String(error.message).replace(/#[^\s"']+\/[0-9a-f]{32}[^\s"']*/gi,'[private route]'));

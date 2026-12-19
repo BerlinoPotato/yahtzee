@@ -1,3 +1,4 @@
+import {createRoundUI} from './round-ui.js';
 import {strategies} from './js/robot-strategy.mjs';
 import './js/score-compare.js';
 import {createDiceAudio} from './dice-audio.js';
@@ -8,7 +9,7 @@ import {choiceCells, soloScorecard, soloRoundHistory, installOfflineCategoryHelp
 import {gameTotals, scoresForRound} from './js/dice-scoring.mjs';
 import {offlineFinish,offlineDiceSetId} from './js/dice-sets.mjs';
 import {mountFinishEditor} from './offline-profile.js';
-import {escape} from './js/html.js';
+const roundUI=createRoundUI();
 
 const el = id => document.getElementById(id);
 const setup = el('offline-setup'), match = el('offline-match'), card = el('offline-card');
@@ -19,7 +20,7 @@ const roster = robotForm.elements.robot;
 const mountOfflinePlacement = createOfflinePlacement(document);
 const finishEditor = mountFinishEditor(robotForm);
 installOfflineCategoryHelp(card);
-let game, table, selected, viewRound, replacing = false, busy = false;
+let game, table, viewRound, replacing = false, busy = false;
 let restartSnapshot;
 const strategyIcons = [
  ['#356492','<path d="M12 3v17M7 21h10M3 6h18M5 6l-4 9h8L5 6m14 0-4 9h8l-4-9"/><path fill="currentColor" d="M1 15q4 6 8 0m6 0q4 6 8 0"/><circle cx="12" cy="6" r="2" fill="currentColor"/>'],
@@ -61,11 +62,14 @@ let rollAt = 0, settlesAt = 0, timer, botPaused = false;
 const menu = el('offline-menu');
 const layout = el('offline-layout');
 const tone = el('offline-tray-tone'), speed = el('offline-roll-speed');
+const rollDuration=()=>motion.matches?80:Number(speed.value);
 const center = el('offline-center-dice'), scale = el('offline-focus-scale');
 const trayColors = {mist:'#dceaf1', linen:'#f2eee4', lilac:'#edeaf3'};
 const preferenceKey = 'yahtzee.offline.tableOptions';
 let options = {};
 try { options = JSON.parse(localStorage.getItem(preferenceKey)) || {}; } catch { /* Device storage is optional. */ }
+if(options[speed.id]==='slow')options[speed.id]='2000';
+if(options[speed.id]==='quick')options[speed.id]='1000';
 for (const control of [tone, speed, center, layout]) {
   if ([...control.options].some(option => option.value === options[control.id])) control.value = options[control.id];
 }
@@ -111,13 +115,15 @@ function setGame(next, localAction = false) {
     replacing = false;
     restartSnapshot = undefined;
   }
+  roundUI.invalidate(next?.version);
+  if(next?.id!==game?.id)roundUI.closeScore();
+  openingUntil=localAction&&next?.opening?.rolls.length>game?.opening?.rolls.length?Date.now()+rollDuration():0;
   if (game?.round !== next?.round || game?.id !== next?.id) viewRound = next?.round;
   const sameTurn = next?.turn && turnId(next) === turnId(game);
   const rolled = sameTurn && next.turn.rolls > game.turn.rolls;
   if (!sameTurn || rolled || !localAction) {
-    selected = undefined;
     rollAt = rolled && localAction ? Date.now() : 0;
-    settlesAt = rollAt ? rollAt + (motion.matches ? 80 : speed.value === 'slow' ? 2400 : 900) : 0;
+    settlesAt = rollAt ? rollAt + rollDuration() : 0;
   }
   game = next;
 }
@@ -132,10 +138,14 @@ function drawCard(available) {
   if (picker) picker.value = viewRound === game.round ? 'main' : 'round-' + viewRound;
   const human = game.players[0];
   const choose = available && viewRound === game.round && game.turn?.rolls ?
-    choiceCells(game, scoresForRound(game,human.scores), offlineScoreOptions(game), selected,{online:true,disabled:busy,oneTap:false,offline:true}) : null;
+    choiceCells(game, scoresForRound(game,human.scores), offlineScoreOptions(game), undefined,{online:true,disabled:busy,oneTap:false,offline:true}) : null;
   const scroll = card.querySelector('.score-scroll')?.scrollLeft || 0;
-  card.innerHTML = soloScorecard({...game,max_rounds:game.rounds},human,viewRound,choose,false,{offline:true});
+  card.innerHTML = soloScorecard({...game,max_rounds:game.rounds},human,viewRound,choose,false,{offline:true,profileAccess:()=>true});
   card.querySelector('.score-scroll').scrollLeft = scroll;
+  for(const th of card.querySelectorAll('th[scope=col]:not(:first-child)')){
+    th.tabIndex=0;
+    th.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();th.click()}};
+  }
 }
 
 function sizeCard() {
@@ -179,9 +189,12 @@ function openSettings(playerId) {
   if (typeof playerId === 'string') roster.value = playerId;
   loadProfile();
   if (table) el('offline-preferences').replaceChildren(table.settingsControls);
+  const profileOnly=typeof playerId==='string';
+  settings.classList.toggle('profile-only',profileOnly);
+  el('offline-settings-heading').textContent=profileOnly?(game.players[Number(playerId)].robot?'Robot profile':'Player profile'):'Settings';
+  el('close-settings').textContent=profileOnly?'Cancel':'Close';
   settings.showModal();
-  settings.scrollTop = typeof playerId === 'string'
-    ? robotForm.offsetTop - settings.querySelector('header').offsetHeight - 12 : 0;
+  settings.scrollTop = 0;
 }
 roster.onchange = loadProfile;
 el('close-settings').onclick = ()=>settings.close();
@@ -256,6 +269,7 @@ robotForm.onsubmit = async event => {
     roster.selectedOptions[0].textContent = game.players.find(p=>p.id===action.id).name;
     loadProfile();
     el('robot-status').textContent = 'Saved';
+    if(settings.classList.contains('profile-only'))settings.close();
   } else {
     const previousId = roster.value;
     roster.replaceChildren(...game.players.map(p=>new Option(p.name,p.id)));
@@ -265,27 +279,42 @@ robotForm.onsubmit = async event => {
   }
 };
 
-function drawRound() {
-  const finished = game.status === 'finished';
-  const standings = [...game.history.at(-1).standings].sort((a,b)=>b.runningTotal-a.runningTotal);
-  const names = game.players.map(player=>player.name);
-  const winners = finished ? game.winners.map(id=>names[Number(id)]) : [];
-  const title = finished ? 'Match finished' : 'Round ' + game.round + ' complete';
-  const outcome = winners.length ? '<p>' + escape(winners.join(' & ')) + (winners.length === 1 ? ' wins.' : ' tie for first.') + '</p>' : '';
-  const results = '<ol>' + standings.map(({id,total,runningTotal})=>'<li><strong>' + escape(names[Number(id)]) +
-    '</strong> · ' + total + ' this round · ' + runningTotal + ' overall</li>').join('') + '</ol>';
-  let controls;
-  if (finished) controls = '<button id="new-match" type="button">New match</button>';
-  else {
-    const more = game.round === game.rounds ?
-      '<label>Additional rounds<input name="additional" type="number" inputmode="numeric" min="1" max="50" value="1" required></label>' : '';
-    controls = '<form>' + more + '<button class="primary" type="submit">Continue match</button></form>' +
-      '<div class="controls"><button id="finish-match" type="button">Finish match</button></div>';
-  }
-  controls += '<button type="button" id="round-settings">Settings</button>';
-  roundPanel.innerHTML = '<h2>' + title + '</h2>' + outcome + results + controls;
+let presented;
+function drawRound(replay=false) {
+  const finished=game.status==='finished';
+  const key=[game.id,game.round,game.status].join('/');
+  roundPanel.innerHTML='<button type="button" id="round-results">Results</button><button type="button" id="round-settings">Settings</button><a href="./">Yahtzee Live</a>';
+  if(!replay&&presented===key)return;
+  presented=key;
+  const extend=game.round===game.rounds;
+  const actions=finished?'<button data-podium-action="new" id="new-match">New match</button>':
+    (extend?'<label>Additional rounds <input type="number" name="additional" value="1" min="1" max="50" required></label>':'')+
+    '<button data-podium-action="next">Next round</button><button data-podium-action="finish" id="finish-match">Finish match</button>';
+  roundUI.showResults({game,round:game.round,finished,own:'0',replay,actions,dismiss:()=>roundUI.closeResults(),
+    onAction:async action=>{
+      if(busy)return;
+      if(action==='new'){roundUI.closeResults();replacing=true;draw();return}
+      if(action==='finish'&&!confirm('Finish this match with the current standings?'))return;
+      const field=document.querySelector('.result-layer [name=additional]');
+      if(action==='next'&&field&&!field.reportValidity())return;
+      const change=action==='next'&&extend?{type:'extend',rounds:Number(field.value)}:{type:action};
+      roundUI.closeResults();
+      presented=null;
+      await act(change);
+    }});
 }
 
+let openingUntil=0;
+function drawOpening(){
+  const {eligible,rolls}=game.opening;
+  const slot=eligible[rolls.length];
+  const remaining=Math.max(0,openingUntil-Date.now());
+  const roll=()=>act({type:'opening-roll',slot});
+  roundUI.showOpening({game,own:'0',duration:rollDuration(),remaining,enabled:!busy,roll,
+    advance:tie=>act({type:tie?'redraw':'start-round'}),message:el('offline-error').textContent});
+  if(remaining)timer=setTimeout(draw,remaining+10);
+  else if(slot&&slot!=='0'&&!busy&&!document.hidden&&!botPaused)timer=setTimeout(roll,motion.matches?50:300);
+}
 function draw() {
   clearTimeout(timer);
   setup.hidden = Boolean(game) && !replacing;
@@ -296,6 +325,9 @@ function draw() {
   el('cancel-new').textContent = restarting ? 'Resume current game' : 'Back to result';
   setup.querySelector('[type="submit"]').textContent = restarting ? 'Start new match' : 'Start match';
   if (match.hidden) { syncStatusColor(); return; }
+  if(game.status==='opening'){drawOpening();return}
+  roundUI.closeOpening();
+  if(game.turn)roundUI.closeResults();
   const {turn} = game, human = game.players[0], player = turn && game.players[Number(turn.slot)];
   const current = viewRound === game.round;
   const back = el('offline-return-current');
@@ -307,7 +339,7 @@ function draw() {
   el('offline-score').textContent = gameTotals(game,human.scores).grand;
   el('offline-title').textContent = turn ? active ? 'Your turn' : player.name + ' is playing' : game.status === 'finished' ? 'Final score' : 'Round result';
   el('offline-progress').textContent = 'Round ' + game.round + ' of ' + game.rounds + (turn ? ' · Turn ' + game.ordinal + ' of 13' : '');
-  el('offline-rail').toggleAttribute('data-player-rail',Boolean(turn));
+  el('offline-rail').toggleAttribute('data-player-rail',true);
   syncStatusColor();
   tableHost.hidden = !turn || !current;
   roundPanel.hidden = Boolean(turn) || !current;
@@ -327,7 +359,7 @@ function draw() {
     }
   } else {
     table?.closeFocus();
-    drawRound();
+    if(current)drawRound();
   }
   drawCard(active && !remaining);
   sizeCard();
@@ -383,7 +415,7 @@ async function save(operation, robot = false) {
 function act(action) {
   if (busy || viewRound !== game.round || Date.now()<settlesAt) return;
   const before = game;
-  return save(()=>applyOfflineAction(before,action),action.type === 'robot');
+  return save(()=>applyOfflineAction(before,action),action.type === 'robot'||action.type==='opening-roll');
 }
 
 setup.querySelector('form').addEventListener('submit', event=>{
@@ -395,16 +427,10 @@ setup.querySelector('form').addEventListener('submit', event=>{
     strategies:robots.slice(0,count).map((_,i)=>data.get('style'+i))};
   save(()=>createOfflineGame(options,restartSnapshot || game,{replaceCurrent:Boolean(restartSnapshot)}));
 });
-el('cancel-new').onclick = ()=>{ replacing=false; restartSnapshot=undefined; draw(); };
-roundPanel.addEventListener('submit',event=>{
-  event.preventDefault();
-  const field = event.target.elements.additional;
-  act(field ? {type:'extend',rounds:Number(field.value)} : {type:'next'});
-});
+el('cancel-new').onclick = ()=>{ replacing=false; restartSnapshot=undefined; presented=null; draw(); };
 roundPanel.addEventListener('click',event=>{
-  if (event.target.id === 'round-settings') openSettings();
-  if (event.target.id === 'new-match') { replacing=true; draw(); }
-  if (event.target.id === 'finish-match' && confirm('Finish this match with the current standings?')) act({type:'finish'});
+  if(event.target.id==='round-settings')openSettings();
+  if(event.target.id==='round-results')drawRound(true);
 });
 el('offline-return-current').onclick = ()=>{
   viewRound = game.round;
@@ -418,6 +444,13 @@ el('offline-history').addEventListener('change',event=>{
   draw();
   if (viewRound !== game.round) el('offline-return-current').focus({preventScroll:true});
 });
+card.addEventListener('keydown',event=>{
+  const heading=event.target.closest('[data-profile-seat]');
+  if(heading&&['Enter',' '].includes(event.key)){
+    event.preventDefault();
+    openSettings(heading.dataset.profileSeat);
+  }
+});
 card.addEventListener('click',event=>{
   const heading = event.target.closest('th[scope="col"]');
   if (heading && heading.cellIndex >= 1 && game) {
@@ -427,9 +460,10 @@ card.addEventListener('click',event=>{
   const button = event.target.closest('button');
   if (!button || busy) return;
   if (button.dataset.online === 'select') {
-    selected = Number(button.dataset.id);
-    draw();
-    card.querySelector('[data-online="confirm"]')?.focus({preventScroll:true});
+    const category=Number(button.dataset.id);
+    const snapshot=game;
+    roundUI.confirmScore({game,player:game.players[0],category,row:button.closest('tr'),
+      accept:()=>game?.id===snapshot.id&&snapshot.version===game.version&&act({type:'score',category})});
   } else if (button.dataset.online === 'confirm') act({type:'score',category:Number(button.dataset.id)});
 });
 document.addEventListener('visibilitychange',()=>{ if (!document.hidden) refresh(); else clearTimeout(timer); });

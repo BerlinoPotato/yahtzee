@@ -1,6 +1,6 @@
 // Only these browser assets may be served locally or published to Pages.
 export const assets = [
-  'offline.html', 'offline-ui.js', 'offline-ui.css', 'offline-game.js', 'offline-install.js', 'offline-profile.js', 'offline-profile.css', 'offline-placement.js',
+  'round-ui.js', 'round-ui.css', 'round-audio.js', 'offline.html', 'offline-ui.js', 'offline-ui.css', 'offline-game.js', 'offline-install.js', 'offline-profile.js', 'offline-profile.css', 'offline-placement.js',
   'offline-sw.js', 'offline.webmanifest', 'offline-icon-192.png', 'offline-icon-512.png',
   'yahtzee-app-192.png', 'yahtzee-app-512.png', 'yahtzee-maskable-512.png', 'yahtzee-touch-180.png', 'yahtzee-favicon-32.png',
   'dice-focus.js', 'dice-focus.css', 'js/score-compare.js',

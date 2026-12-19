@@ -17,6 +17,8 @@ const button = (label, action, { id, disabled, primary, pressed } = {}) =>
 export function normalizeOnline(raw) {
   if (!raw) return null;
   return { ...raw,
+    opening:raw.opening ? {...raw.opening,eligible:list(raw.opening.eligible).map(String),
+      rolls:list(raw.opening.rolls).map(r=>({...r,slot:String(r.slot)}))} : null,
     settings:{rollDurationMs:900,...raw.settings},
     players: list(raw.players).map(player => ({ ...player, id:String(player.id), scores:list(player.scores) })),
     turnOrder:list(raw.turnOrder).map(String), events:list(raw.events).sort((a,b) => a.seq - b.seq),
@@ -106,7 +108,7 @@ function create(s) {
   }
   return masthead('Yahtzee') + (s.notice ? feedback(s) : '') + '<section class="panel lobby">' + tableSeats([],'Create a game') + modeMenu(true,true) +
     '<form data-online-form="create"><div class="form-grid">' + inputName('gameName','Game name',form.gameName) +
-    gameLengthField(form.rounds) + '</div><details class="lobby-options"><summary>Turn settings</summary>' + timerFields(form) + '</details>' +
+    gameLengthField(form.rounds) + '</div><details class="lobby-options"><summary>Turn settings</summary>' + timerFields(form) + select('rollDurationMs','Roll speed',{1000:'1 second',2000:'2 seconds',3000:'3 seconds'},form.rollDurationMs||1000) + '</details>' +
     submit('Create online game',s.busy || s.pending) + '</form></section><a class="button" href="#online/solo-invite">Create a solo invitation</a>';
 }
 function management(s) {
@@ -218,16 +220,21 @@ function history(s) {
     const player = slotOf(game,s.slot);
     const controls = onlineControls(game,s,s.now);
     if (!player) return '';
+    const profileAccess = p=>s.profiles && s.role==='player' && (p.id===s.slot || (game.solo&&p.robot));
     if (game.solo) {
       const selected = Number(/^round-(\d+)$/.exec(s.tab)?.[1]);
       const round = selected >= 1 && selected < game.round ? selected : game.round;
       const currentCell = round === game.round && controls.active ? activeChoices(s,player,controls) : null;
       return (game.status === 'finished' ? standings(game,game.players) : '') +
         soloRoundHistory(game.round,round,completedRound(game)) +
-        soloScorecard(game,player,round,currentCell,game.status !== 'playing' && round === game.round);
+        soloScorecard(game,player,round,currentCell,game.status !== 'playing' && round === game.round,{profileAccess});
     }
-    const common=soloScorecard({...game,activeSlot:game.turn?.slot},player,game.round,
-      controls.active?activeChoices(s,player,controls):null,false,{physical:'observer',together:true});
+    const order=game.turnOrder||[];
+    const first=order.indexOf(player.id);
+    const seats=first<0?[]:order.slice(first).concat(order.slice(0,first)).map(id=>slotOf(game,id));
+    const players=seats.length===game.players.length&&seats.every(Boolean)?seats:game.players;
+    const common=soloScorecard({...game,players,activeSlot:game.turn?.slot},player,game.round,
+      controls.active?activeChoices(s,player,controls):null,false,{physical:'observer',together:true,profileAccess});
     if (game.status==='playing' && game.turn) return common;
     const review=scorecard(game,player,{scope:'all',tableOnly:true,draft:{}});
     return common + personalReview(game,player,review,false);
@@ -333,13 +340,18 @@ export function renderOnline(s) {
       '<button type="button" data-open-dice>Show dice</button>';
     return feedback(s)+'<div class="together-game online-together'+(ownTurn?' own-turn':'')+'">'+table(s,options)+history(s)+'</div>';
   }
+  if(play && !game.solo && ['opening','intermission','finished'].includes(game.status)){
+    const results=completedRound(game)?button('Results','round-results'):'';
+    return feedback(s)+'<div class="together-game online-together"><div class="controls">'+results+
+      '<a href="#">Games</a></div>'+history(s)+'</div>'+readyPanel(s)+lastConfirmation(game);
+  }
   const previous = completedRound(game);
   const controls = onlineControls(game,s,s.now);
   const focusButton = play && controls.active && s.online ?
     '<button type="button" class="dice-focus-open" data-open-dice aria-haspopup="dialog">Show dice</button>' : '';
   const summary = previous && !(game.solo && play) ?
     '<div class="controls">' + button('Round ' + previous + ' results','round-results') + '</div>' : '';
-  return head + readyPanel(s) + summary + (game.status === 'playing' && game.turn ? table(s) : '') +
+  return head + (admin&&game.status==='opening'?button('Show draw','show-opening'):'') + readyPanel(s) + summary + (game.status === 'playing' && game.turn ? table(s) : '') +
     (game.status === 'finished' && s.hadTable ? '<div data-online-table></div>' : '') +
     (play && game.status === 'playing' ? '' : lastConfirmation(game) + recentScores(game)) + (admin ? management(s) : '') +
     (!admin && !play ? '<div class="controls online-share">' + linkActions(button,'main') + '</div>' : '') + history(s) +

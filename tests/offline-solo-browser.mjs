@@ -1,3 +1,4 @@
+import {startAsHuman} from './offline-draw.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 
@@ -22,6 +23,7 @@ try {
   await setup.getByRole('group',{name:'Robot opponents'}).getByRole('radio',{name:'3'}).check();
   await setup.getByLabel('Rounds').fill('1');
   await setup.getByRole('button',{name:'Start match'}).click();
+  await startAsHuman(page);
   const card = page.locator('.solo-score-table');
   await card.waitFor();
   assert.equal(await card.locator('thead th[scope=col]').count(),5);
@@ -48,7 +50,7 @@ try {
   // Build a complete second-context match through the same saved game commands.
   await isolated.evaluate(async()=>{
     const {createOfflineGame,applyOfflineAction,offlineScoreOptions} = await import('./offline-game.js');
-    let saved = await createOfflineGame({playerName:'Finish tester',robotCount:1,rounds:1});
+    let saved = await createOfflineGame({openingRoll:false,playerName:'Finish tester',robotCount:1,rounds:1});
     while (saved.status === 'playing') {
       const move = saved.turn.slot !== '0' ? {type:'robot'} : !saved.turn.rolls ? {type:'roll'} :
         {type:'score',category:offlineScoreOptions(saved)[0].category};
@@ -57,24 +59,27 @@ try {
   });
   await isolated.evaluate(()=>localStorage.setItem('yahtzee.live.audio', JSON.stringify({enabled:true,volume:0.25})));
   await isolated.reload();
+  await isolated.click('[data-podium-action=dismiss]');
   await isolated.getByRole('button',{name:'Settings',exact:true}).click();
   await isolated.getByRole('button',{name:'Play Yahtzee!'}).click();
   await isolated.waitForFunction(()=>window.previewStarts.includes(0.25),{},{timeout:3000});
   await isolated.getByRole('button',{name:'Close',exact:true}).click();
+  await isolated.click('#round-results');
   isolated.once('dialog',prompt=>prompt.dismiss());
   await isolated.getByRole('button',{name:'Finish match'}).click();
-  await isolated.getByRole('heading',{name:'Round 1 complete'}).waitFor();
+  await isolated.locator('.result-layer').waitFor();
   isolated.once('dialog',prompt=>prompt.accept());
   await isolated.getByRole('button',{name:'Finish match'}).click();
-  await isolated.getByRole('heading',{name:'Match finished'}).waitFor();
+  await isolated.locator('.result-layer #new-match').waitFor();
   await isolated.getByRole('button',{name:'New match'}).click();
   await isolated.getByRole('button',{name:'Back to result'}).click();
-  await isolated.getByRole('heading',{name:'Match finished'}).waitFor();
+  await isolated.locator('.result-layer #new-match').waitFor();
   await isolated.getByRole('button',{name:'New match'}).click();
   isolated.once('dialog',prompt=>prompt.dismiss());
   await isolated.getByRole('button',{name:'Start match'}).click();
   await isolated.reload();
-  await isolated.getByRole('heading',{name:'Match finished'}).waitFor();
+  await isolated.locator('.result-layer #new-match').waitFor();
+  await isolated.click('[data-podium-action=dismiss]');
   await isolated.getByRole('button',{name:'Settings',exact:true}).click();
   const sample = isolated.getByRole('button',{name:'Play Yahtzee!'});
   await sample.click();
@@ -83,15 +88,18 @@ try {
   assert.deepEqual(await isolated.evaluate(()=>[...window.previewStarts,window.previewContexts.size]),[0.25,0.25,1]);
   await isolated.evaluate(()=>localStorage.setItem('yahtzee.live.audio', JSON.stringify({enabled:false,volume:0.25})));
   await isolated.reload();
+  await isolated.click('[data-podium-action=dismiss]');
   await isolated.getByRole('button',{name:'Settings',exact:true}).click();
   await sample.click();
   await isolated.getByRole('button',{name:'Close',exact:true}).click();
   assert.deepEqual(await isolated.evaluate(()=>window.previewStarts),[]);
   assert.ok(await isolated.getByRole('link',{name:'Yahtzee Live'}).isVisible(), 'A reopened finished match has a usable home link');
+  await isolated.click('#round-results');
   await isolated.getByRole('button',{name:'New match'}).click();
   await isolated.getByRole('group',{name:'Robot opponents'}).getByRole('radio',{name:'2'}).check();
   isolated.once('dialog',prompt=>prompt.accept());
   await isolated.getByRole('button',{name:'Start match'}).click();
+  await startAsHuman(isolated);
   await isolated.locator('.dice-throw-right').filter({hasText:'You'}).waitFor();
   assert.equal(await isolated.locator('.solo-score-table thead th[scope=col]').count(),4);
   await isolated.close();
@@ -109,10 +117,10 @@ try {
   assert.equal(await die.getAttribute('data-dice-face'),face);
   assert.equal(await page.locator('[data-one-tap-scoring]').count(),0);
   await choice.click();
-  const preview = await card.locator('[data-online=confirm]').getAttribute('data-id');
-  const confirm = card.getByRole('button',{name:/^Confirm /});
+  const preview = await page.locator('.confirm-layer [data-online=confirm]').getAttribute('data-id');
+  const confirm = page.getByRole('button',{name:/^Confirm /});
   const box = await confirm.boundingBox();
-  assert.equal(await confirm.innerText(),'Confirm');
+  assert.match(await confirm.innerText(),/^Confirm \d+$/);
   assert.ok(box.width>=44 && box.height>=32);
   assert.equal(await card.locator('[data-score-key]').count(),0);
   assert.equal(await page.evaluate(()=>localStorage.getItem('yahtzee.oneTapScoring')),'true');
@@ -121,8 +129,8 @@ try {
     observer.observe(document.querySelector('#offline-card'),{childList:true});
     dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
   }));
-  assert.equal(await card.locator('[data-online=confirm]').getAttribute('data-id'),preview);
-  const blockedDuringSave = await card.locator('[data-online="confirm"]:enabled').evaluate(button=>{
+  assert.equal(await page.locator('.confirm-layer [data-online=confirm]').getAttribute('data-id'),preview);
+  const blockedDuringSave = await page.locator('.confirm-layer [data-online="confirm"]:enabled').evaluate(button=>{
     button.click();
     return document.querySelector('[data-dice-action="roll"]').dataset.rollUnavailable === 'true';
   });
@@ -132,18 +140,20 @@ try {
     await page.waitForFunction(()=>document.querySelector('[data-dice-action="roll"]').dataset.rollUnavailable !== 'true');
     await roll.click();
     await choice.click();
-    await card.locator('[data-online="confirm"]').click();
+    await page.locator('.confirm-layer [data-online="confirm"]').click();
   }
-  await page.getByRole('heading',{name:'Round 1 complete'}).waitFor();
+  await page.locator('.result-layer').waitFor();
   assert.equal(await card.locator('[data-score-key]').count(),52);
   await page.getByLabel('Additional rounds').fill('50');
-  await page.getByRole('button',{name:'Continue match'}).click();
+  await page.getByRole('button',{name:'Next round'}).click();
+  await startAsHuman(page);
   await page.waitForFunction(()=>document.querySelector('#offline-progress').textContent.includes('Round 2 of 51'));
   await page.reload();
   await page.waitForFunction(()=>document.querySelector('#offline-progress').textContent.includes('Round 2 of 51'));
   await roll.click();
   await choice.click();
-  const currentSelection = await card.locator('[data-online="confirm"]').getAttribute('data-id');
+  const currentSelection = await page.locator('.confirm-layer [data-online="confirm"]').getAttribute('data-id');
+  await page.click('.confirm-layer [data-back]');
   await page.locator('.grand-total th').last().click();
   await page.locator('.offline-dice-opener').click();
   const grip = page.locator('.dice-focus[open] .dice-focus-grip');
@@ -158,8 +168,9 @@ try {
   await back.click();
   assert.equal(await back.isVisible(),false);
   assert.equal(await card.locator('[data-score-key]').count(),0);
-  assert.equal(await card.locator('[data-online="confirm"]').getAttribute('data-id'),currentSelection);
-  await card.locator('[data-online="confirm"]').click();
+  await choice.click();
+  assert.equal(await page.locator('.confirm-layer [data-online="confirm"]').getAttribute('data-id'),currentSelection);
+  await page.locator('.confirm-layer [data-online="confirm"]').click();
   await page.waitForFunction(()=>document.querySelector('#offline-title').textContent.includes('is playing'));
   await roll.press('Shift+F10');
   await history.selectOption('round-1');

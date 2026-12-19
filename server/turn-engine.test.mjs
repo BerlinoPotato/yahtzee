@@ -235,8 +235,8 @@ test('opening rolls serialize by seat, retain only high ties and wrap the fixed 
 });
 
 test('opening rooms use their validated duration on both opening and regular rolls', () => {
-  for (const duration of [1000,2000,3000,4000]) {
-    const expected = duration === 4000 ? 900 : duration;
+  for (const duration of [1000,2000,3000,4000,undefined]) {
+    const expected = duration===4000 || duration===undefined ? 1000 : duration;
     let room = lobby({openingRoll:true,rollDurationMs:duration});
     room = move(room,host,'settings',{timerSeconds:30,rollDurationMs:5000});
     room = move(room,host,'start');

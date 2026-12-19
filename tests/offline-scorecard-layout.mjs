@@ -1,3 +1,4 @@
+import {startAsHuman} from './offline-draw.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 
@@ -8,6 +9,7 @@ try {
   await page.goto(site);
   await page.getByText('Ready for offline play',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Start match'}).click();
+  await startAsHuman(page);
   await page.locator('.dice-throw-right').waitFor();
   const menu=page.locator('#offline-menu'),settings=page.locator('#offline-settings');
   await page.getByRole('button',{name:'Show dice',exact:true}).press('Shift+F10');

@@ -1,3 +1,4 @@
+import {playResult} from './round-audio.js';
 const KEY = 'yahtzee.live.audio';
 const defaults = { enabled: true, volume: 0.65, ticks: 'final' };
 
@@ -33,6 +34,7 @@ const chimes = {
   'upper-bonus': [659, 784, 988, 1175],
   'yahtzee-scored': [523, 659, 784, 1047, 1319],
   yahtzee: [392, 494, 587, 784, 988],
+  accepted: [659, 988],
   winner: [392, 523, 659, 784, 659, 1047],
 };
 
@@ -156,7 +158,15 @@ export function createDiceAudio({
     if (!canPlay()) return;
     try {
       const at = ctx.currentTime;
-      if (cue === 'hold' || cue === 'release') {
+      if (cue === 'first-place' || cue === 'runner-up') {
+        const source = playResult(ctx,cue==='first-place');
+        source.connect(bus);
+        track(source);
+        source.start();
+        return source;
+      } else if (cue === 'select-cell') {
+        tone(at,485,.044,.08);
+      } else if (cue === 'hold' || cue === 'release') {
         burst(at, 1000, 0.052, 0.045);
         tone(at, cue === 'hold' ? 420 : 285, 0.027, 0.08);
       } else if (cue === 'tick') {

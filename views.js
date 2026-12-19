@@ -412,7 +412,7 @@ export function soloRoundHistory(round, viewed, results = 0) {
 }
 
 export function soloScorecard(game, human, round, currentCell, showRound = false, {offline = false,
-  physical = false, together = false, split = offline && globalThis.matchMedia?.('(orientation:landscape) and (max-height:600px)').matches} = {}) {
+  physical = false, together = false, profileAccess = null, split = offline && globalThis.matchMedia?.('(orientation:landscape) and (max-height:600px)').matches} = {}) {
   const players = [human, ...game.players.filter(player => player.id !== human.id)];
   const columns = players.map(player => {
     const entries = player.scores.filter(score => score.round === round);
@@ -423,6 +423,7 @@ export function soloScorecard(game, human, round, currentCell, showRound = false
   const columnGroup = offline || together ? '<colgroup><col>' + columns.map(({player}) =>
     player.id === rollingId ? '<col class="rolling-column">' : '<col>').join('') + '</colgroup>' : '';
   const headings = columns.map(({player}) => '<th scope="col"' +
+    (profileAccess?.(player) ? ' data-profile-seat="'+escape(player.id)+'" tabindex="0" aria-haspopup="dialog"' : '') +
     (player.id === rollingId ? ' aria-current="true"' : '') +
     (offline || together ? ' title="' + escape(playerName(player)) + '"' : '') + '>' + diceSetIcon(player) + avatarMarkup(player) + escape(playerName(player)) + (together && player.id === human.id ? ' (you)' : '') +
     (offline || physical ? '' : '<small>' + (player.id === human.id ? 'You' : 'Robot') + '</small>') + '</th>').join('');

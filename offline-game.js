@@ -10,13 +10,43 @@ function beginTurn(game, slot) {
   game.turn = {slot: String(slot), rolls: 0, dice: [], held: Array(5).fill(false)};
 }
 
+function beginRound(game) {
+  game.firstSlot = '0';
+  if (game.openingRoll === false) return beginTurn(game,0);
+  game.status = 'opening';
+  game.turn = null;
+  game.opening = {attempt:1,eligible:game.players.map(p=>p.id),rolls:[]};
+}
+
+function openingAction(game,action,face) {
+  const draw = game.opening;
+  const next = draw.eligible[draw.rolls.length];
+  if (next !== undefined) {
+    check(action.type==='opening-roll' && action.slot===next,'Wait for the next eligible player.');
+    draw.rolls.push({slot:next,face:face()});
+    return;
+  }
+  const high = Math.max(...draw.rolls.map(r=>r.face));
+  const leaders = draw.rolls.filter(r=>r.face===high).map(r=>r.slot);
+  if (leaders.length>1) {
+    check(action.type==='redraw','Only tied leaders roll again.');
+    game.opening = {attempt:draw.attempt+1,eligible:leaders,rolls:[]};
+    return;
+  }
+  check(action.type==='start-round','Start this round first.');
+  game.firstSlot = leaders[0];
+  game.status = 'playing';
+  delete game.opening;
+  beginTurn(game,Number(game.firstSlot));
+}
+
 function cleanName(value) {
   const name = typeof value === 'string' ? value.trim() : '';
   check(name.length >= 1 && name.length <= 60, 'Enter a name of 1–60 characters.');
   return name;
 }
 
-export function newOfflineGame({playerName, robotCount, rounds = 100, strategies}) {
+export function newOfflineGame({playerName, robotCount, rounds = 100, strategies, openingRoll = true}) {
   const name = cleanName(playerName);
   check(validRounds(rounds, 100), 'Choose 1–100 whole rounds.');
   check(Number.isInteger(robotCount) && robotCount >= 1 && robotCount <= robots.length,
@@ -27,10 +57,10 @@ export function newOfflineGame({playerName, robotCount, rounds = 100, strategies
   const roster = [name, ...robots.slice(0, robotCount)];
   const game = {
     id: crypto.randomUUID(), version: 1, ruleset: 'column13', status: 'playing',
-    round: 1, rounds, ordinal: 1, history: [],
+    round: 1, rounds, openingRoll, ordinal: 1, history: [],
     players: roster.map((name, index) => ({id: String(index), name, robot: index > 0, ...(index ? {strategy:strategies[index-1]} : {}), diceSet: 'offline:white:none', dotStyle:'raised', light:-7, scores: []}))
   };
-  beginTurn(game, 0);
+  beginRound(game);
   return game;
 }
 
@@ -73,10 +103,11 @@ function lockScore(game, category) {
   delete game.players[slot].turnStrategy;
   game.players[slot].scores.push({round: game.round, ordinal: game.ordinal, ...option,
     ...(option.value === 0 ? {crossed: true} : {})});
-  if (slot + 1 < game.players.length) return beginTurn(game, slot + 1);
+  const next = (slot+1)%game.players.length;
+  if (next !== Number(game.firstSlot ?? 0)) return beginTurn(game,next);
   if (game.ordinal < 13) {
     game.ordinal++;
-    return beginTurn(game, 0);
+    return beginTurn(game,next);
   }
   const prior = game.history.at(-1);
   const standings = game.players.map(({id, scores}, i) => {
@@ -106,12 +137,14 @@ function betweenRounds(game, action) {
   game.round++;
   game.ordinal = 1;
   game.status = 'playing';
-  beginTurn(game, 0);
+  beginRound(game);
 }
 
 // Mutates the private working copy retrieved inside an IndexedDB transaction.
 export function advanceOfflineGame(game, action, face = randomFace) {
-  if (action.type === 'player-profile') {
+  if (game.status==='opening' && action.type!=='player-profile' && action.type!=='robot-profile') {
+    openingAction(game,action,face);
+  } else if (action.type === 'player-profile') {
     const player = game.players.find(entry => entry.id === action.id);
     check(player, 'Choose a player in this match.');
     const name = cleanName(action.name);

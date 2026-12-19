@@ -1,3 +1,4 @@
+import {openPreferences} from './offline-draw.mjs';
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 const b=await chromium.launch({channel:process.env.BROWSER_CHANNEL,args:['--enable-unsafe-swiftshader']});
@@ -11,7 +12,7 @@ await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
 await p.context().setOffline(true);
 
 await p.evaluate(async()=>{
- const {newOfflineGame}=await import('./offline-game.js');const g=newOfflineGame({playerName:'Mali',robotCount:2,rounds:10});
+ const {newOfflineGame}=await import('./offline-game.js');const g=newOfflineGame({openingRoll:false,playerName:'Mali',robotCount:2,rounds:10});
  g.ordinal=3;
  g.players.forEach((x,i)=>{delete x.strategy;x.scores=[{round:1,ordinal:1,category:5,value:[18,12,24][i],extra:0},{round:1,ordinal:2,category:8,value:25,extra:0}]});
 
@@ -25,18 +26,18 @@ const selected=()=>p.locator('#profile-strategy input:checked').inputValue();
 assert.equal(await selected(),'original');
 await p.locator('#profile-strategy label').filter({hasText:'Competitive'}).click();
 await p.click('#robot-form [type=submit]');
-await p.getByText('Saved',{exact:true}).waitFor();
-await p.selectOption('#offline-profile-player','0');
+await p.locator('#offline-settings').waitFor({state:'hidden'});
+await p.locator('.solo-score-table thead th').nth(1).click();
 assert.equal(await p.locator('#profile-strategy:visible').count(),0);
 await p.reload();
 await open();
 assert.equal(await selected(),'competitive');
-await p.selectOption('#offline-profile-player','2');
+await p.keyboard.press('Escape');await p.locator('.solo-score-table thead th').nth(3).click();
 assert.equal(await selected(),'original');
-await p.selectOption('#offline-profile-player','1');
+await p.keyboard.press('Escape');await open();
 await p.locator('#profile-strategy label').filter({hasText:'Original'}).click();
 await p.click('#robot-form [type=submit]');
-await p.getByText('Saved',{exact:true}).waitFor();
+await p.locator('#offline-settings').waitFor({state:'hidden'});
 await p.reload();
 await open();
 assert.equal(await selected(),'original');
@@ -44,8 +45,8 @@ await p.keyboard.press('Escape');
 await p.waitForSelector('[data-ready=true]',{state:'attached'});
 for (const variant of [1,2,3]){
   if(variant===3){
-    await open();
-    await p.selectOption('#offline-roll-speed','slow');
+    await openPreferences(p);
+    await p.selectOption('#offline-roll-speed','3000');
     await p.keyboard.press('Escape');
   }
   await p.click('[data-dice-action=roll]');
@@ -53,5 +54,5 @@ for (const variant of [1,2,3]){
   await p.waitForSelector('#offline-card [data-online="select"]:enabled');
   assert.ok(await p.locator('.dice-tap').evaluateAll(dice=>dice.length===5 && dice.every(d=>d.dataset.diceRenderedFace===d.dataset.diceFace)));
 }
-console.log('PASS offline legacy edit, restore, reload, bonus and three throws across Quick and Slow');
+console.log('PASS offline legacy edit, restore, reload, bonus and three throws across 1 and 3 seconds');
 } finally {await b.close()}

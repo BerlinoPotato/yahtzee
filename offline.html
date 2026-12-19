@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="./offline-profile.css">
   <script type="module" src="./offline-install.js"></script>
   <script type="module" src="./offline-ui.js"></script>
+  <link rel="stylesheet" href="./round-ui.css">
 </head>
 <body>
   <main id="app" class="offline-app">
@@ -48,10 +49,11 @@
     </section>
     <section id="offline-match" hidden>
       <section id="offline-rail" class="online-turn">
+        <section id="offline-round" class="panel" hidden></section>
         <div id="offline-table"></div>
         <button type="button" id="offline-return-current" hidden></button>
       </section>
-      <section id="offline-round" class="panel" hidden></section>
+
       <div id="offline-card"></div>
     </section>
     <dialog id="offline-menu" aria-label="Dice menu">
@@ -77,7 +79,7 @@
         <label>Table layout <select id="offline-layout"><option value="totals">Larger totals</option><option value="tray">Larger dice tray</option></select></label>
         <label>Tray tone <select id="offline-tray-tone"><option value="mist">Mist blue</option><option value="linen">Warm linen</option><option value="lilac">Soft lilac</option></select></label>
         <label>Center dice <select id="offline-center-dice"><option value="tray">Tray only</option><option value="mine">My rolls</option><option value="all">Everyone&#8217;s rolls</option></select></label>
-        <label>Roll speed <select id="offline-roll-speed"><option value="quick">Quick &middot; 0.9 s</option><option value="slow">Slow &middot; 2.4 s</option></select></label>
+        <label>Roll speed <select id="offline-roll-speed"><option value="1000">1 second</option><option value="2000">2 seconds</option><option value="3000">3 seconds</option></select></label>
         <label>Floating dice size <output for="offline-focus-scale" id="offline-size-label">90%</output><input type="range" id="offline-focus-scale" min="10" max="100" step="5" value="90"></label>
         <button type="button" id="offline-play-call">Play Yahtzee!</button>
       </div>

@@ -4,7 +4,7 @@ import {newOfflineGame,advanceOfflineGame} from '../offline-game.js';
 
 const styles=['balanced','conservative','aggressive','bonus','opportunist','competitive'];
 function match(style, dice=[2,3,4,5,5], rolls=1, upper=48) {
-  const g=newOfflineGame({playerName:'Me',robotCount:1,strategies:[style]});
+  const g=newOfflineGame({openingRoll:false,playerName:'Me',robotCount:1,strategies:[style]});
   Object.assign(g.turn,{slot:'1',dice,rolls});
   g.players[1].scores=[3,6,9,upper-36,18].map((value,i)=>({round:1,category:i===4?5:i,value}));
   g.players[0].scores=[{round:1,category:10,value:40},{round:1,category:8,value:25},{round:1,category:12,value:19}];

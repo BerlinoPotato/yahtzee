@@ -1,3 +1,4 @@
+import {startAsHuman} from './offline-draw.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 
@@ -20,6 +21,7 @@ try {
   const game = await launch();
   await game.getByRole('group',{name:'Robot opponents'}).getByRole('radio',{name:'3'}).check();
   await game.getByRole('button', {name:'Start match'}).click();
+  await startAsHuman(game);
   await game.locator('.dice-throw-right').filter({hasText:'You'}).waitFor();
   const rail = game.locator('[data-player-rail]');
   assert.equal(await rail.count(),1,'Offline Solo uses the shared player dice row');

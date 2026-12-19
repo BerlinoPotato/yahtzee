@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as finishes from '../js/dice-sets.mjs';
 import * as model from '../offline-game.js';
 
-const setup = { playerName: 'Sam', robotCount: 1, rounds: 50 };
+const setup = { openingRoll:false, playerName: 'Sam', robotCount: 1, rounds: 50 };
 const start = options => model.newOfflineGame({ ...setup, ...options });
 test('offline finishes are per seat, validated and independent of the turn', () => {
   const game = start({robotCount:5});

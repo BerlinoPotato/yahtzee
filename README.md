@@ -4,11 +4,21 @@ When the trusted service supports invitation codes, hosts can choose **Get new c
 
 Yahtzee Live supports a shared physical scorecard. The Online expansion adds a virtual table with trusted dice and live spectators. See the release status for current availability. The host creates a 6-, 10- or 13-round game and shares a private link with each player. In the published v0.3.0 game, players enter one score per round. The host opens the next round after everyone confirms. MAIN is the read-only scoreboard.
 
+## Round controls in the local 0.25.0 build
+
+In Offline Solo and new multiplayer rooms on Online service 0.14.0, tap your die to compete for the first turn. The highest roll starts. Only tied leaders reroll. Play moves right and wraps around the table. Your column stays first. Hosts can open **Player links** during the draw.
+
+Tap your column name to edit your profile. Offline, tap a robot’s name to edit its dice or strategy. Choose 1, 2 or 3 seconds in Offline Settings or when creating an Online room.
+
+Tap a score to check the category, points and scoring dice. Drag the heading to move the panel. **Center** resets it. **Auto** moves it away from the selected row. The panel only lists bonuses earned by that choice. Online one-tap locking still skips this step when enabled.
+
+Results show each round score followed by the running total in parentheses. The final podium ranks running totals. **View scorecard** closes the overlay and **Results** opens it again. Celebration sounds follow your audio settings.
+
 ## Online player readiness
 
 Open your own Online player link or confirm your seat with the invitation code and PIN. Keep the player screen visible and connected. When the service supports automatic readiness, the host sees Ready beside your name. The host starts the first round with **Start game**. Every seat still needs a name.
 
-After each round, closing results or letting the five-second countdown finish marks your seat ready for the next round. The last arrival starts the timer. Ready records an arrival and stays set if you later disconnect. If you see **Readiness not confirmed**, reconnect and choose **Retry**. Replacing a private link clears that seat’s readiness.
+Results remain over the scorecard until dismissed. In rooms with automatic readiness, closing results marks your seat ready. The last arrival starts the next opening draw in new rooms. The turn timer starts after the draw. Ready records an arrival and stays set if you later disconnect. If you see **Readiness not confirmed**, reconnect and choose **Retry**. Replacing a private link clears that seat’s readiness.
 
 Hosts and MAIN viewers cannot mark a player ready. Score confirmation, Physical dice and Solo controls are unchanged. Older Online services keep the manual Ready button.
 

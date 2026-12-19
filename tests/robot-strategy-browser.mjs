@@ -1,3 +1,4 @@
+import {startAsHuman} from './offline-draw.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 
@@ -36,6 +37,7 @@ try {
   }
   await setup.getByLabel('Rounds').fill('1');
   await setup.getByRole('button',{name:'Start match'}).click();
+  await startAsHuman(page);
   await page.locator('.solo-score-table').waitFor();
   const saved=()=>page.evaluate(async()=> (await import('./offline-game.js')).loadOfflineGame());
   const styles=['conservative','aggressive','bonus','opportunist','competitive'];
@@ -54,10 +56,12 @@ try {
     await page.locator('[data-online=select]:enabled').first().click();
     await page.locator('[data-online=confirm]').click();
   }
-  await page.getByRole('heading',{name:'Round 1 complete'}).waitFor();
+  await page.waitForSelector('.result-layer');
+  assert.equal(await page.locator('.rankline > div').count(),3);
   assert.ok((await saved()).players.every(p=>new Set(p.scores.map(s=>s.category)).size===13));
   await page.getByLabel('Additional rounds').fill('1');
-  await page.getByRole('button',{name:'Continue match'}).click();
+  await page.getByRole('button',{name:'Next round'}).click();
+  await startAsHuman(page);
   await page.waitForFunction(()=>document.querySelector('#offline-progress').textContent.includes('Round 2 of 2'));
   assert.deepEqual((await saved()).players.slice(1).map(p=>p.strategy),styles);
   assert.deepEqual(errors,[]);

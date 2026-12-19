@@ -1,3 +1,4 @@
+import {startAsHuman} from './offline-draw.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 
@@ -10,6 +11,7 @@ try {
   await devtools.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:26,bottom:16,left:0,right:0}});
   await page.goto(site);
   await page.getByRole('button',{name:'Start match'}).click();
+  await startAsHuman(page);
   const roll = page.locator('.dice-throw-right'), opener = page.locator('.offline-dice-opener');
   const totals = page.locator('#offline-card tbody tr').last().locator('th');
   const settings = page.locator('#offline-settings');
@@ -51,11 +53,11 @@ try {
   await roll.waitFor();
   assert.equal((await roll.boundingBox()).y,box.y+40);
   assert.equal(await page.locator('body').getAttribute('data-layout'),'tray');
-  assert.match(await roll.innerText(),/3 left/);
+  assert.equal(await roll.locator('.rail-rolls').innerText(),'3');
   await page.setViewportSize({width:320,height:320});
   await page.waitForFunction(()=>document.querySelector('.dice-throw-right').getBoundingClientRect().bottom<=304);
   await roll.click();
-  await roll.filter({hasText:'2 left'}).waitFor();
+  await roll.locator('.rail-rolls').filter({hasText:'2'}).waitFor();
   await page.setViewportSize({width:430,height:932});
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const area=page.locator('#offline-rail .dice-play-area');
@@ -75,7 +77,7 @@ try {
     const r=await area.boundingBox();
     await dragTo(r.x+r.width*(side==='left'?0.25:0.75),r.y+r.height/2);
     await assertSide(side);
-    assert.match(await roll.innerText(),/2 left/);
+    assert.equal(await roll.locator('.rail-rolls').innerText(),'2');
   }
   await page.reload();
   await roll.waitFor();
@@ -89,7 +91,7 @@ try {
   await assertSide('left');
   await dragTo(250,210);
   assert.ok((await tray.boundingBox()).width>(await area.boundingBox()).width-30);
-  assert.match(await roll.innerText(),/2 left/);
+  assert.equal(await roll.locator('.rail-rolls').innerText(),'2');
   for (const saved of [{dock:'top',corner:'top-left'}, {dock:'top',point:[36,34]}]) {
     await page.evaluate(value=>localStorage.setItem('yahtzee.offline.placement',JSON.stringify(value)),saved);
     await page.reload();
@@ -127,7 +129,7 @@ try {
   await settings.locator('#offline-roll-position').selectOption('');
   await settings.getByRole('button',{name:'Close',exact:true}).click();
   assert.ok((await roll.boundingBox()).y+(await roll.boundingBox()).height<=(await tray.boundingBox()).y);
-  assert.match(await roll.innerText(),/2 left/);
+  assert.equal(await roll.locator('.rail-rolls').innerText(),'2');
   console.log('PASS dock over free point, arrow relocation, cancelled touch drag, long press and free preset');
   console.log('PASS saved corner and free-point migration, five tappable dice');
   console.log('PASS left/right snap, roll count, reload, rotation, keyboard placement, dock change and release');

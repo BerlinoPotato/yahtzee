@@ -134,14 +134,15 @@ test('the active player previews and confirms in the unused current-round cell o
   }
 });
 
-test('Online creation and admin settings omit the roll duration selector', () => {
+test('Online hosts choose roll speed at creation only', () => {
   const html = renderOnline({route:{kind:'home'},form:{},links:{}});
   const game = normalizeOnline({...raw,status:'setup',turn:null});
   const admin = renderOnline({route:{kind:'admin'},role:'admin',game,form:{},links:{}});
   for (const view of [html,admin]) {
     assert.match(view,/name="timerSeconds"/);
-    assert.doesNotMatch(view,/Roll duration|name="rollDurationMs"/);
   }
+  assert.match(html,/name="rollDurationMs"[^]*?1000" selected[^]*?2000"[^]*?3000"/);
+  assert.doesNotMatch(admin,/name="rollDurationMs"/);
 });
 
 test('the renderer receives the published roll window in the device clock even after the event expires', () => {
@@ -197,7 +198,7 @@ test('player can review the latest robot cross in Scores during play and on the 
       events:[{seq:5,type:'score-confirmed',turnId:'1:1',slot:'1',score:{category:8,value:0,crossed:true}}]});
     const html = renderOnline({game,route:{kind:'play'},role:'player',slot:'0',online:true,now:3000,form:{},links:{},hadTable:true});
     assert.match(html,/Bo crossed out Full house/i);
-    if (finished) assert.ok(html.indexOf('Bo crossed out') > html.indexOf('data-online-table'));
+    if (finished) assert.ok(html.indexOf('Bo crossed out') > html.indexOf('together-board'));
     else assert.match(html,/<details class="rail-scores">[^]*?Bo crossed out[^]*?<\/details>/);
     assert.equal((html.match(/class="online-last"/g) || []).length,1);
   }
@@ -268,4 +269,15 @@ test('automatic readiness is scoped to the connected private human seat and curr
   assert.match(renderOnline({...s,readyError:1}),/data-online="retry-ready"/);
   assert.match(renderOnline({...s,autoReadySupported:false}),/data-online="ready"/);
   for(const status of ['playing','finished'])assert.equal(round({...s,game:{...game,status}}),null);
+});
+
+test('the viewer stays first and the remaining seats follow the fixed circular order',()=>{
+  const game=normalizeOnline({...raw,turnOrder:['1','2','0'],players:[...raw.players,{id:'2',name:'Cy',scores:[]}]});
+  const render=()=>renderOnline({...player,game,route:{kind:'play'},slot:'2',profiles:true,now:3000});
+  for(const active of ['0','1','2']){
+    game.turn.slot=active;
+    const head=render().match(/class="[^"]*solo-score-table[^"]*"[^]*?<thead>(.*?)<\/thead>/)[1];
+    assert.match(head,/Cy \(you\).*&lt;img src=x&gt;.*Bo/);
+    assert.deepEqual([...head.matchAll(/data-profile-seat="(\d+)"/g)].map(m=>m[1]),['2']);
+  }
 });

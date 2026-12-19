@@ -1,3 +1,4 @@
+import {startAsHuman} from './offline-draw.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 
@@ -14,6 +15,7 @@ try {
   await context.setOffline(true);
   await page.getByRole('group',{name:'Robot opponents'}).getByRole('radio',{name:'5'}).check();
   await page.getByRole('button',{name:'Start match'}).click();
+  await startAsHuman(page);
   const opener = page.getByRole('button',{name:'Show dice',exact:true});
   const menu = page.locator('#offline-menu');
   const settings = page.locator('#offline-settings');
@@ -23,7 +25,7 @@ try {
   await opener.press('Shift+F10');
   await menu.getByRole('button',{name:'Settings'}).click();
   await settings.getByLabel('Tray tone').selectOption('lilac');
-  await settings.getByLabel('Roll speed').selectOption('slow');
+  await settings.getByLabel('Roll speed').selectOption('3000');
   await settings.getByLabel('Center dice').selectOption('all');
   await settings.locator('#offline-focus-scale').fill('65');
   await settings.getByRole('button',{name:'Close',exact:true}).click();
@@ -33,7 +35,7 @@ try {
   assert.ok(await page.locator('#app').evaluate(el=>el.hasAttribute('data-comparing')));
   await opener.press('Shift+F10');
   await menu.getByRole('button',{name:'Settings'}).click();
-  assert.equal(await settings.getByLabel('Roll speed').inputValue(),'slow');
+  assert.equal(await settings.getByLabel('Roll speed').inputValue(),'3000');
   assert.equal(await settings.getByLabel('Center dice').inputValue(),'all');
   assert.equal(await settings.locator('#offline-size-label').innerText(),'65%');
   await settings.getByRole('button',{name:'Close',exact:true}).click();

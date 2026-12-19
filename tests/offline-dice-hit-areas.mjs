@@ -1,3 +1,4 @@
+import {startAsHuman} from './offline-draw.mjs';
 import assert from 'node:assert/strict';
 import {after,before,test} from 'node:test';
 import {chromium} from 'playwright';
@@ -17,12 +18,13 @@ for (const scene of ['webgl','flat']) {
     if (scene==='flat') await page.route('**/dice-scene.js',route=>route.abort());
     await page.goto(process.env.OFFLINE_SITE || 'http://127.0.0.1:4173/yahtzee/offline.html');
     await page.getByRole('button',{name:'Start match'}).click();
+    await startAsHuman(page);
     const tray=page.locator('#offline-rail .dice-tray[data-dice-scene="'+scene+'"]');
     const roll=page.locator('#offline-rail .dice-throw-right');
     await tray.waitFor();
     for (const remaining of [2,1]) {
       await roll.click();
-      await roll.filter({hasText:remaining+' left'}).waitFor();
+      await roll.locator('.rail-rolls').filter({hasText:String(remaining)}).waitFor();
       await tray.locator('.dice-tap:enabled').first().waitFor();
       const {x,y,width,height}=await tray.boundingBox();
       const laneWidth=width/5;
@@ -38,7 +40,7 @@ for (const scene of ['webgl','flat']) {
       }
     }
     await roll.click();
-    await roll.filter({hasText:'0 left'}).waitFor();
+    await roll.locator('.rail-rolls').filter({hasText:'0'}).waitFor();
     assert.equal(await tray.locator('.dice-tap:disabled').count(),5);
   });
 }

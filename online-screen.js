@@ -1,6 +1,6 @@
 import {mountDiceFocus} from './dice-focus.js';
 import {soloSeats} from './lobby.js';
-import {roundPodium} from './podium.js';
+import {createRoundUI} from './round-ui.js';
 import {profileEditor,rosterChanges} from './profile.js';
 import {deliverResult} from './result-export.js';
 import {getOneTapScoring, setOneTapScoring, deliverLink} from './client-state.js';
@@ -178,71 +178,62 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
     else updateDice();
   }
 
-  let podiumDialog;
-  let dismissedPodium, podiumCountdown;
+  const roundUI=createRoundUI();
+  let podiumDialog, dismissedPodium, openingTimer, managingOpening=false;
+  function syncOpening(){
+    clearTimeout(openingTimer);
+    const {game}=s;
+    roundUI.invalidate(s.denied||!s.online?null:game?.version);
+    if(s.denied || game?.status!=='opening' || !game.opening){
+      managingOpening=false;
+      return roundUI.closeOpening();
+    }
+    if(managingOpening)return roundUI.closeOpening();
+    const remaining=Math.max(0,game.opening.settlesAt-serverNow());
+    roundUI.showOpening({game,own:s.role==='player'?s.slot:null,
+      enabled:s.online&&!s.busy&&!s.pending,remaining,duration:game.settings.rollDurationMs,
+      manage:route.kind==='admin'?()=>{managingOpening=true;syncOpening()}:null,
+      roll:()=>act('opening-roll'),message:s.online?s.notice:s.connection});
+    if(remaining)openingTimer=setTimeout(syncOpening,remaining+15);
+  }
   function syncPodium() {
-    const summary = onlineRoundPodium(s);
+    const summary = !s.denied && onlineRoundPodium(s);
     const key = summary && 'yahtzee.podium.' + route.id + '.' + summary.round;
     if (podiumDialog && podiumDialog.dataset.key !== key) {
-      clearInterval(podiumCountdown);
-      podiumDialog.remove();
-      podiumDialog = null;
+      roundUI.closeResults();
+      podiumDialog=null;
     }
-    if (!summary || s.denied) return;
-    if (dismissedPodium === undefined) {
-      try { dismissedPodium = sessionStorage.getItem(key) ? key : null; } catch { dismissedPodium = null; }
+    if(!summary)return;
+    if(dismissedPodium===undefined){
+      try { dismissedPodium=sessionStorage.getItem(key)?key:null; } catch { dismissedPodium=null; }
     }
-    if (dismissedPodium === key) return;
-    if (!podiumDialog) {
-      const template = document.createElement('template');
-      template.innerHTML = roundPodium(summary);
-      const dialog = podiumDialog = template.content.firstElementChild;
-      dialog.dataset.key = key;
-      const dismiss = () => {
-        clearInterval(podiumCountdown);
-        dismissedPodium = key;
-        try { sessionStorage.setItem(key,'1'); } catch { /* Optional storage. */ }
-        dialog.close();
-        dialog.remove();
-        podiumDialog = null;
+    if(dismissedPodium===key)return;
+    if(!podiumDialog){
+      const dismiss=()=>{
+        dismissedPodium=key;
+        try{sessionStorage.setItem(key,'1')}catch{}
+        roundUI.closeResults();
+        podiumDialog=null;
         arrive();
-        root.querySelector('[data-round-history], [data-online="round-results"]')?.focus({preventScroll:true});
+        root.querySelector('[data-round-history],[data-online="round-results"]')?.focus({preventScroll:true});
       };
-      dialog.addEventListener('cancel',event => {event.preventDefault(); dismiss();});
-      dialog.addEventListener('click',event => {
-        const action = event.target.closest('[data-podium-action]')?.dataset.podiumAction;
-        if (action === 'dismiss') dismiss();
-        if (action === 'continue' && summary.canContinue) act('next-round');
-      });
-      document.body.append(dialog);
-      dialog.showModal();
-      if (s.game.status === 'intermission' && (s.game.readyRounds || s.readySupported)) {
-        dialog.querySelector('[data-podium-action="continue"]')?.remove();
-        const skip = dialog.querySelector('[data-podium-action="dismiss"]');
-        skip.textContent = 'Go to playground now';
-        const countdown = document.createElement('p');
-        dialog.querySelector('footer').before(countdown);
-        const until = Date.now() + 5000;
-        const update = () => {
-          const seconds = Math.ceil((until-Date.now())/1000);
-          if (seconds <= 0) { dismiss(); return; }
-          countdown.textContent = 'Playground opens in ' + seconds + (seconds === 1 ? ' second' : ' seconds');
-        };
-        update();
-        podiumCountdown = setInterval(update,200);
-      }
+      const ready=s.game.status==='intermission'&&(s.game.readyRounds||s.readySupported);
+      const next=ready?s.role==='player':summary.canContinue;
+      const actions=summary.finished?'<button data-podium-action="new">New match</button>':
+        next?'<button data-podium-action="continue">Next round</button>':'';
+      podiumDialog=roundUI.showResults({...summary,game:s.game,own:s.role==='player'?s.slot:null,
+        replay:s.replayRound===summary.round,actions,dismiss,onAction:async action=>{
+          if(action==='new'){dismiss();location.hash=route.solo?'#solo':'#online';return}
+          if(ready){
+            dismiss();
+            if((!s.autoReadySupported||s.game.solo)&&!s.game.readySeats?.[s.slot])act('ready',{round:summary.round});
+          }else if(summary.canContinue)await act('next-round');
+        }});
+      podiumDialog.dataset.key=key;
     }
-    const advance = podiumDialog.querySelector('[data-podium-action="continue"]');
-    if (advance) advance.disabled = !s.online || s.busy || Boolean(s.pending);
-    const notice = s.notice || (!s.online ? s.connection : '');
-    let status = podiumDialog.querySelector('.podium-status');
-    if (notice && !status) {
-      status = document.createElement('p');
-      status.className = 'podium-status';
-      status.setAttribute('role','status');
-      podiumDialog.querySelector('footer').before(status);
-    }
-    if (status) status.textContent = notice;
+    const advance=podiumDialog.querySelector('[data-podium-action="continue"]');
+    if(advance)advance.disabled=!!(s.busy||s.pending||!s.online);
+    podiumDialog.querySelector('.podium-status').textContent=s.online?s.notice||'':s.connection;
   }
 
   // Readiness is scoped to one live player screen. It must never enter
@@ -346,6 +337,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
     updateDice();
     startRenderer();
     syncPodium();
+    syncOpening();
     arrive();
   }
 
@@ -384,7 +376,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
         const type = event.type === 'turn-started' ? String(event.slot) === s.slot ? 'your-turn' : 'turn' :
           event.type === 'bonus-awarded' && event.bonusType === 'upper' ? 'upper-bonus' :
           event.type === 'score-confirmed' ? (event.score?.category === 11 && event.score?.value === 50 || event.score?.extra ? 'yahtzee-scored' : 'score') :
-          event.type === 'game-completed' ? 'winner' : null;
+          null;
         return type ? [{id:event.id,type,at:event.at-s.offset}] : [];
       });
     }
@@ -518,19 +510,26 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
     if (action === 'hold' && controls.hold) act('hold',{index:Number(id),held:!s.game.turn.held[id]});
     if (action === 'select' && controls.score) {
       const category = Number(id), turnId = s.game.turn.id, hash = location.hash;
-      const oneTap = !s.game.solo && getOneTapScoring();
-      const selected = await act('select',{category});
-      if (oneTap && selected && current() && hash === location.hash && !document.hidden && navigator.onLine &&
-          s.game?.version === selected.version && s.game.turn?.id === turnId &&
-          s.game.turn.selection?.category === category && onlineControls(s.game,s,serverNow()).score) {
-        await act('confirm');
-      }
+      const version=s.game.version;
+      const submit=async()=>{
+        if(!current()||hash!==location.hash||s.game?.version!==version||
+           !onlineControls(s.game,s,serverNow()).score)return;
+        const selected=await act('select',{category});
+        if(selected && current() && hash===location.hash && !document.hidden && navigator.onLine &&
+            s.game?.version===selected.version && s.game.turn?.id===turnId &&
+            s.game.turn.selection?.category===category && onlineControls(s.game,s,serverNow()).score){
+          return act('confirm');
+        }
+      };
+      if(!s.game.solo && getOneTapScoring())return submit();
+      roundUI.confirmScore({game:s.game,player:s.game.players.find(p=>p.id===s.slot),category,
+        row:root.querySelector('[data-online="select"][data-id="'+category+'"]')?.closest('tr'),accept:submit});
     }
     if (action === 'confirm' && controls.score && s.game.turn.selection?.category === Number(id)) act('confirm');
   }
-  function openProfiles() {
+  function openProfiles(seat) {
     if (profileDialog || !s.profiles || !s.game || s.denied) return;
-    const players = s.game.players.filter(player => s.role === 'admin' ||
+    const players = s.game.players.filter(p=>seat==null||p.id===seat).filter(player => s.role === 'admin' ||
       (s.role === 'player' && (player.id === s.slot || (s.game.solo && player.robot))));
     if (!players.length) return;
     const dialog = document.createElement('dialog');
@@ -588,10 +587,10 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
     if (!action) return;
     event.preventDefault();
     const form = formValues(event.target);
-    const settings = {timerSeconds:Number(form.timerSeconds),timeoutPolicy:form.timeoutPolicy,rollDurationMs:900};
+    const settings = {timerSeconds:Number(form.timerSeconds),timeoutPolicy:form.timeoutPolicy,rollDurationMs:Number(form.rollDurationMs)||s.game?.settings.rollDurationMs||1000};
     if (action === 'create-solo') act(action,{roundPodium:true,name:form.gameName.trim(),playerName:form.playerName.trim(),
       robotCount:Number(form.robotCount),rounds:Number(form.rounds),rollDurationMs:settings.rollDurationMs});
-    if (action === 'create') act(action,{roundPodium:true,name:form.gameName.trim(),rounds:Number(form.rounds),...settings});
+    if (action === 'create') act(action,{openingRoll:true,roundPodium:true,name:form.gameName.trim(),rounds:Number(form.rounds),...settings});
     if (action === 'add') act(action,{name:form.playerName.trim()});
     if (action === 'name') act(action,{name:form.displayName.trim()});
     if (action === 'settings') act(action,settings);
@@ -623,7 +622,15 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
   on(root,'input',input); on(root,'change',input);
   on(root,'compositionstart',() => { composing = true; });
   on(root,'compositionend',event => { composing = false; input(event); requestAnimationFrame(draw); });
+  on(root,'keydown',event=>{
+    if(event.target.matches('[data-profile-seat]')&&['Enter',' '].includes(event.key)){
+      event.preventDefault();
+      openProfiles(event.target.dataset.profileSeat);
+    }
+  });
   on(root,'click',event => {
+    const header=event.target.closest('[data-profile-seat]');
+    if(header){openProfiles(header.dataset.profileSeat);return}
     if (event.target.closest('[data-score-review] > summary')) requestAnimationFrame(()=>revealScorecardColumn(root));
     const button = event.target.closest('button[data-online]');
     if (!button || button.disabled) return;
@@ -636,6 +643,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
       }
       return;
     }
+    if (action === 'show-opening') { managingOpening=false;syncOpening();return; }
     if (action === 'retry-ready') { refresh(); return; }
     if (action === 'ready' && s.role === 'player') { act('ready',{round:s.game.round}); return; }
     if (action === 'round-results') { s.replayRound = completedRound(s.game); dismissedPodium = null; syncPodium(); return; }
@@ -672,7 +680,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
   refresh();
   const timer = setInterval(tick,250);
   return () => {
-    closed = true; clearInterval(podiumCountdown); podiumDialog?.remove(); profileDialog?.close(); clearInterval(timer); clearTimeout(retryHandle); clearConfirmation(); events.abort(); focusTray?.destroy(); renderer?.destroy(); service?.close();
+    closed = true; clearTimeout(openingTimer); roundUI.destroy(); profileDialog?.close(); clearInterval(timer); clearTimeout(retryHandle); clearConfirmation(); events.abort(); focusTray?.destroy(); renderer?.destroy(); service?.close();
     root.classList.remove('online-screen');
   };
 }

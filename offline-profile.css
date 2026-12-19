@@ -61,3 +61,10 @@
 #profile-strategy .original{grid-column:1/-1}
 .profile-save{display:grid;gap:4px}
 #robot-form.editing .profile-save{position:sticky;bottom:-1rem;padding:8px 0;background:#fafbf9;z-index:4}
+
+#offline-settings.profile-only > :not(header,#robot-form),
+#offline-settings.profile-only #robot-form > :is(h3,select,[for=offline-profile-player]) {display:none}
+#offline-settings.profile-only #robot-form>label:not([for]) {grid-area:auto/1/auto/-1}
+#offline-settings.profile-only .profile-save{position:sticky;bottom:-1rem;background:#fafbf9;z-index:5;padding:8px 0}
+#offline-rail #offline-round{display:flex;align-items:center;justify-content:center;gap:8px;margin:0;min-height:var(--stage-height);background:transparent;padding:0;border:0}
+#offline-rail #offline-round[hidden]{display:none}
