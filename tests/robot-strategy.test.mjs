@@ -66,3 +66,13 @@ for(const style of styles){
     }
   });
 }
+
+test('Opportunist evaluates rerolls after scratching Yahtzee, including five equal dice',()=>{
+  for(const rolls of [1,2,3]){
+    const g=match('opportunist',[1,1,1,1,1],rolls);
+    g.players[1].scores=[{category:11,round:1,value:0}];
+    const move=decision(g);
+    if(rolls===3)assert.equal(move,0);
+    else assert.ok(Array.isArray(move) && move.length<5,'reroll instead of taking five points');
+  }
+});

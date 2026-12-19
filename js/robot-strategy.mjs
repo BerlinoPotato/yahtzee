@@ -53,9 +53,13 @@ function bestPlan(dice, rolls, scores, style, deficit) {
     return best;
   }
 
+  // Five equal dice may force a low upper score after a scratched Yahtzee.
+  // Opportunist compares all legal rerolls even for these hands.
+  const stopEarly = (hand,points) =>
+    (style!=='opportunist' && hand[0]===hand[4]) || (safe && points>=25);
   const key = [...dice].sort().join('');
   const now = bank(dice);
-  if (rolls===3 || key[0]===key[4] || (safe && now.points>=25)) return now;
+  if (rolls===3 || stopEarly(key,now.points)) return now;
   // Keep a made straight while chasing the higher one without losing 30.
   // Opportunist compares even this safe upgrade with the full expected return.
   if (!hunting && style!=='opportunist' && now.category===9 && now.points===30 && open(10)) {
@@ -79,7 +83,7 @@ function bestPlan(dice, rolls, scores, style, deficit) {
     const {dice,holds} = hands.get(hand);
     if (!values.has(hand)) values.set(hand,bank(dice));
     let best = values.get(hand);
-    if (!left || hand[0]===hand[4] || (safe && best.points>=25)) return best;
+    if (!left || stopEarly(hand,best.points)) return best;
     const cache = expectations[left];
     for (const hold of holds) {
       if (!cache.has(hold)) {

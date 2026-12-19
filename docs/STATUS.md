@@ -4,7 +4,7 @@
 
 Approved [setup and icons](superpowers/specs/2026-12-19-robot-strategy-design.html) implemented locally on 2026-12-19. Six fixed strategies use the visible hand and scorecard. Competitive also uses opponents’ public totals. Existing matches keep the previous logic. The roll generator, scoring rules, Firebase and hosted Solo are unchanged.
 
-Local checks passed 189 unit tests and 10 Auth/Database emulator tests. Headless Chrome passed offline setup, separate contexts, reload, a 78-turn round with five distinct strategies, round extension, restart, stale writes, player edits, cold launch, storage concurrency, table preferences and a three-robot game. Checked layout at 320, 390 and 1050 pixels. Physical phones and public deployment remain unverified.
+Local checks passed 190 unit tests and 10 Auth/Database emulator tests. Headless Chrome passed offline setup, separate contexts, reload, a 78-turn round with five distinct strategies, round extension, restart, stale writes, player edits, cold launch, storage concurrency, table preferences and a three-robot game. Checked setup at 320, 390 and 1050 pixels and scorecards across phone rotations. Verified the local Pages build with demo configuration and checked the strategy module in its integrity manifest. After closing the old client and waiting for 0.22.0 activation, Chrome reopened a real 0.21.0 save offline with identical state. Reopening before activation can still show the old setup. Independent review found an early stop after scratching Yahtzee. Opportunist now evaluates rerolls on five matching dice and passed the three-roll regression. Physical phones and public deployment remain unverified.
 
 ## Offline Solo dice finishes - 0.21.0
 
