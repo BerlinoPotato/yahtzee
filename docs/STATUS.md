@@ -1,5 +1,11 @@
 # Yahtzee Live status
 
+## Thai player language · 0.29.0 local candidate
+
+[Plan](superpowers/plans/2026-12-19-thai.md). The client offers a per-browser Thai preference, a Thai invitation and separate result file language. The admin dashboard remains English. Offline assets include Noto Sans Thai under the SIL Open Font License. No rules, service or scoring change.
+
+Local Chrome checks covered offline reload, cancellation, player names, round and final results, and separate Physical and Online sessions for direct and pasted invitations. QR decoding passed with the sample badge. Deployment and independent review pending.
+
 ## Resume and cold-start sound · 0.28.0 live
 
 [Plan](superpowers/plans/2026-12-19-resume-sound.md). A verified active pass resumes the same seat. A different invitation asks once and can be dismissed. Installed root launches check the last confirmed player link. Installation is optional in the game menu. The Offline Solo manifest is scoped to offline.html. Audio starts on a visible table or opening draw and offers Enable sound when playback is blocked.

@@ -1,7 +1,13 @@
+import {language} from './js/language.js';
+import {languageChoice,loadThaiFont} from './js/language-ui.js';
 import qrcode from './js/qrcode.mjs';
 
 // Render once so the preview, download and native share all use the same pixels.
-async function drawPass({player,game,pin},rounds,code,url,close=false) {
+async function drawPass({player,game,pin},rounds,code,url,close=false,thai=false) {
+  if(thai){
+    loadThaiFont();
+    await document.fonts.load('bold 20px "Noto Sans Thai"','ยัตเซ');
+  }
   const logo=new Image();
   logo.src=new URL('./yahtzee-online-180.png',import.meta.url);
   await logo.decode();
@@ -15,6 +21,7 @@ async function drawPass({player,game,pin},rounds,code,url,close=false) {
     ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();
   }
   function label(text,x,y,size,color,width,align='left',face='Arial, sans-serif') {
+    if(thai && /[ก-๛]/.test(text))face='"Noto Sans Thai", Arial, sans-serif';
     ctx.fillStyle=color;ctx.textAlign=align;
     ctx.font='bold '+size+'px '+face;
     ctx.fillText(text,x,y,width);
@@ -29,12 +36,12 @@ async function drawPass({player,game,pin},rounds,code,url,close=false) {
   box(0,0,420,566,'#f9fcff');
   box(0,0,420,77,blue);
   ctx.drawImage(logo,22,19,39,39);
-  label('Yahtzee Live',69,46,20,'white',170);
-  label('PLAYER PASS',close?353:394,46,14,'white',close?100:135,'right');
-  label('PLAYER',26,115,14,blue,200);
+  label(thai?'ยัตเซ':'Yahtzee Live',69,46,20,'white',170);
+  label(thai?'บัตรเชิญ':'PLAYER PASS',close?353:394,46,14,'white',close?100:135,'right');
+  label(thai?'ผู้เล่น':'PLAYER',26,115,14,blue,200);
   label(player,22,178,64,navy,260);
   box(301,98,93,89,'#e2efff',14);
-  label('ROUNDS',348,122,13,blue,82,'center');
+  label(thai?'รอบ':'ROUNDS',348,122,13,blue,82,'center');
   label(String(rounds).padStart(2,'0'),348,168,45,blue,82,'center');
   ctx.strokeStyle='#4a95fba0';
   for(let j=0;j<10;j++) {
@@ -56,24 +63,26 @@ async function drawPass({player,game,pin},rounds,code,url,close=false) {
   for(let row=0;row<n;row++)for(let col=0;col<n;col++){
     if(qr.isDark(row,col))box(99+(col-n/2)*unit,416+(row-n/2)*unit,unit,unit,navy);
   }
-  label('INVITE CODE',200,364,14,blue,200);
+  label(thai?'รหัสเชิญ':'INVITE CODE',200,364,14,blue,200);
   label(code,198,405,35,navy,200,'left','monospace');
-  label('PIN',200,437,14,blue,200);
+  label(thai?'รหัสลับ':'PIN',200,437,14,blue,200);
   label(pin,198,476,35,navy,200,'left','monospace');
   box(0,509,420,57,blue);
   label(url.host+url.pathname,20,544,16,'white',291);
-  label('Join \u2197',397,544,20,'white',75,'right');
+  label(thai?'เข้าร่วม \u2197':'Join \u2197',397,544,20,'white',75,'right');
   return canvas;
 }
 
-export async function boardingPass(result,rounds,path) {
+export async function boardingPass(result,rounds,path,thai=false) {
   const {game,player,pin,expires}=result;
   const url=new URL('./',location.href);
+  if(thai)url.searchParams.set('lang','th');
   url.hash=path;
   const code=result.code.slice(0,3)+' '+result.code.slice(3);
-  const text=player+', come play '+game+' on Yahtzee Live!\n'+rounds+' '+(rounds===1?'round':'rounds')+
+  const text=thai?player+' มาเล่นยัตเซด้วยกันนะ!\n'+game+' · '+rounds+' รอบ\nรหัสเชิญ '+code+
+    ' · รหัสลับ '+pin+'\nรหัสหมดอายุ '+new Date(expires).toLocaleString('th-TH')+'\n'+url.href:player+', come play '+game+' on Yahtzee Live!\n'+rounds+' '+(rounds===1?'round':'rounds')+
     ' \u00b7 Code '+code+' \u00b7 PIN '+pin+'\nCode expires '+new Date(expires).toLocaleString()+'\n'+url.href;
-  const canvas=await drawPass(result,rounds,code,url);
+  const canvas=await drawPass(result,rounds,code,url,false,thai);
   const blob=await new Promise(resolve=>canvas.toBlob(resolve));
   if(!blob)throw Error('Cannot export badge');
   const section=document.createElement('section');
@@ -138,19 +147,20 @@ export async function showGuestPass(app,read,active,start,options={}) {
     if(!active())return;
     if(!player || player.robot)throw {status:403};
     if(game.status==='finished')return message('This game has ended. Ask the host for a new game invitation.');
+    options.onValid?.();
     if(options.pasted){
       close.disabled=true;
       return start(false);
     }
     if(options.resume && ['playing','opening','intermission'].includes(game.status))return start(true);
     const name=player.name||'Player '+(Number(player.id)+1);
-    const label=name+' · '+game.name+' · '+game.max_rounds+' rounds';
+    const label=()=>name+' · '+game.name+' · '+game.max_rounds+(language.get()==='th'?' รอบ':' rounds');
     try{
-      const top=await drawPass({player:name,game:game.name},game.max_rounds,undefined,undefined,!!options.cancel);
+      const top=await drawPass({player:name,game:game.name},game.max_rounds,undefined,undefined,!!options.cancel,language.get()==='th');
       top.setAttribute('role','img');
-      top.setAttribute('aria-label',label);
+      top.setAttribute('aria-label',label());
       card.replaceChildren(top);
-    }catch{message(label);}
+    }catch{message(label());}
     if(!active())return;
     const info=document.createElement('p');
     info.textContent='You’ll play as '+name+'.';
@@ -164,6 +174,19 @@ export async function showGuestPass(app,read,active,start,options={}) {
       start(false);
     };
     card.append(info,button);
+    card.insertAdjacentHTML('afterend',languageChoice());
+    const choice=card.nextElementSibling;
+    choice.addEventListener('click',async event=>{
+      const code=event.target.closest('[data-language]')?.dataset.language;
+      if(!code)return;
+      try {
+        const image=await drawPass({player:name,game:game.name},game.max_rounds,undefined,undefined,!!options.cancel,code==='th');
+        if(!active()||language.get()!==code)return;
+        image.setAttribute('role','img');
+        image.setAttribute('aria-label',label());
+        card.querySelector('canvas')?.replaceWith(image);
+      }catch{ /* The text and Start button remain available. */ }
+    });
     dismissible();
   }catch(error){
     if(!active())return;

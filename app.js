@@ -1,3 +1,5 @@
+import {installLanguage,setAdminView,languageChoice,setLanguage} from './js/language-ui.js';
+import {language,translate} from './js/language.js';
 import {updateCodeEntry,setPassResolver,rememberSeat,savedPlayerHash} from './invite-ui.js';
 import './js/score-compare.js';
 import { scoreOptions, scoresForRound } from './js/dice-scoring.mjs';
@@ -214,11 +216,18 @@ joinSeat.querySelector('form').onsubmit = event => {
     input.focus();
     return;
   }
+  const thai=new URL(input.value.trim()).searchParams.get('lang')==='th';
   input.value='';
+  if(thai){
+    const url=new URL(location.href);
+    url.searchParams.set('lang','th');
+    history.replaceState(history.state,'',url);
+  }
   // Raw player links retain their direct Join behavior. Badges still show the named pass.
   confirmedPaste=readRoute(hash).kind==='play'?'#pass/'+hash.slice(1):'';
   location.hash=confirmedPaste || hash;
 };
+installLanguage();
 const guide=document.querySelector('#install-guide');
 let installPrompt;
 window.addEventListener('beforeinstallprompt',event=>{
@@ -254,6 +263,7 @@ async function copyInvitation(panel) {
   const hash=playerInviteHash(location.href,location.href);
   if (!hash) return;
   const invite=new URL('./',location.href);
+  if(language.get()==='th')invite.searchParams.set('lang','th');
   invite.hash=hash;
   try {
     await navigator.clipboard.writeText(invite.href);
@@ -292,6 +302,7 @@ function openRoute() {
   const account = accounts[scope];
   const protectedRoute = requiresAdmin(route) || route.solo;
   const gated = protectedRoute && account.status !== 'allowed';
+  setAdminView(route.kind==='admin'||(route.kind==='home'&&!route.solo&&!gated));
   const uid = protectedRoute && !gated ? account.user.uid : null;
   if (current?.hash === location.hash && !gated && !current.gated && current.uid === uid) return;
   const pasted=confirmedPaste!=='' && confirmedPaste===location.hash;
@@ -309,6 +320,12 @@ function openRoute() {
   catalog.hidden = true;
   catalog.replaceChildren();
   if (route.kind==='pass') {
+    const url=new URL(location.href);
+    const thai=url.searchParams.get('lang')==='th';
+    if(thai){
+      url.searchParams.delete('lang');
+      history.replaceState(history.state,'',url);
+    }
     const seat=route.seat, online=seat.mode==='online';
     const provider=online ? new OnlineService(seat,config.ONLINE_ENDPOINT || '') : new FirebaseGame(seat);
     const state=current={hash:location.hash,uid,route,provider};
@@ -334,13 +351,14 @@ function openRoute() {
         }
         if(active())location.replace(target);
       };
-      return showGuestPass(app,read,active,start,{pasted,resume:(previous||saved)===target,cancel});
+      const onValid=()=>{if(thai&&saved!==target&&previous!==target)setLanguage('th');};
+      return showGuestPass(app,read,active,start,{pasted,resume:(previous||saved)===target,cancel,onValid});
     }).catch(()=>{if(active())app.textContent='Could not load your pass. Reconnect and reload this page.';});
     return;
   }
   if (gated) {
     current = {hash:location.hash, route, gated:true};
-    app.innerHTML = loginView(account.status,account.message,access.localEmulator(),route.solo,Boolean(config.ONLINE_ENDPOINT),lineSignInHandoff(navigator.userAgent,location.href),account.user?.email);
+    app.innerHTML = (route.solo?languageChoice():'')+loginView(account.status,account.message,access.localEmulator(),route.solo,Boolean(config.ONLINE_ENDPOINT),lineSignInHandoff(navigator.userAgent,location.href),account.user?.email);
     if (!observed.has(scope)) {
       observed.add(scope);
       try { access.observe(next => updateAccount(scope,next),createFirebaseClient); }
@@ -521,7 +539,10 @@ async function change(action, playerId, profileForm, pickerConfirmed=false) {
         body = scoreRequest(state.data, state.draft);
         const label = CATEGORIES[body.category].label;
         const bonus = body.extra ? ' and a +100 Yahtzee bonus' : '';
-        if (!pickerConfirmed && !state.draft.faces && !window.confirm((body.crossed ? 'Cross out ' + label : 'Lock ' + label + ' for ' + body.value + ' points') + bonus + ' in round ' +
+        if (!pickerConfirmed && !state.draft.faces && !window.confirm(language.get()==='th'?
+            (body.crossed?'ขีดทิ้ง ':'ยืนยัน ')+translate(label)+(body.crossed?'':' '+body.value+' คะแนน')+
+            (body.extra?' และโบนัสยัตเซ +100':'')+' ในรอบที่ '+body.round+' หรือไม่ เมื่อยืนยันแล้วจะแก้ไขไม่ได้':
+            (body.crossed ? 'Cross out ' + label : 'Lock ' + label + ' for ' + body.value + ' points') + bonus + ' in round ' +
             body.round + '? Confirmed scores cannot be edited.')) return;
         state.pendingScore = { request: body, failure: '' };
         break;

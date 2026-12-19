@@ -1,5 +1,9 @@
 # Yahtzee Live
 
+Choose **TH · ไทย** or **EN · English** on the start screen or in player settings. English is the default. The choice is saved in this browser when storage is available. Offline Solo includes both languages.
+
+Hosts can choose Thai on an invitation badge or under Game results. Opening a new Thai badge or pasting its link opens the validated seat in Thai. Returning to the same saved seat respects a later language change. Manual codes and older links use the existing language. Player names, scores and game rules stay the same.
+
 When the trusted service supports invitation codes, hosts can choose **Get new code** next to a player. Open **Join with code** in the Yahtzee lobby, enter the six digits and four-digit PIN, then confirm the game and player name. The pair expires after 24 hours. Use **Return to my game** on the same device after joining.
 
 Yahtzee Live supports a shared physical scorecard. The Online expansion adds a virtual table with trusted dice and live spectators. See the release status for current availability. The host creates a 6-, 10- or 13-round game and shares a private link with each player. In the published v0.3.0 game, players enter one score per round. The host opens the next round after everyone confirms. MAIN is the read-only scoreboard.

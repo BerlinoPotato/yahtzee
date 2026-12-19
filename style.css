@@ -424,3 +424,12 @@ button[data-enable-audio]{position:fixed;top:24dvh;left:50%;transform:translateX
 #install-guide{width:min(92vw,380px);border:1px solid var(--line);border-radius:18px;color:var(--text)}
 #install-guide input{width:100%}
 #install-guide::backdrop{background:#0b254550}
+
+/* The language preference is independent of the game and the host. */
+.language-choice{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem;margin:.5rem 0}
+.language-choice>span{font-weight:600;margin-right:auto}
+.language-choice button,#issued-invite .language-choice button{width:auto;min-height:40px;padding:.35rem .55rem;font-size:.9rem}
+.language-choice [aria-pressed=true],#offline-settings .language-choice [aria-pressed=true]{background:#174f9c;color:white}
+html[lang=th] body,html[lang=th] body :is(button,input,select,textarea,.category,.sum th,h1,h2,h3,summary,label,legend,small),.language-choice button[lang=th]{font-family:"Noto Sans Thai",system-ui,sans-serif}
+html[lang=th] #robot-choices:before{content:"วิธีเล่นของคู่แข่ง"}
+@media(forced-colors:active){.language-choice [aria-pressed=true]{outline:1px solid Highlight}}

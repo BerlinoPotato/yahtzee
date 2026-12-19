@@ -1,3 +1,5 @@
+import {translate} from './js/language.js';
+import {installLanguage} from './js/language-ui.js';
 import {createRoundUI} from './round-ui.js';
 import {strategies} from './js/robot-strategy.mjs';
 import './js/score-compare.js';
@@ -9,6 +11,7 @@ import {choiceCells, soloScorecard, soloRoundHistory, installOfflineCategoryHelp
 import {gameTotals, scoresForRound} from './js/dice-scoring.mjs';
 import {offlineFinish,offlineDiceSetId} from './js/dice-sets.mjs';
 import {mountFinishEditor} from './offline-profile.js';
+installLanguage();
 const roundUI=createRoundUI();
 
 const el = id => document.getElementById(id);
@@ -183,7 +186,7 @@ function loadProfile() {
   el('robot-status').textContent = '';
 }
 el('finish-match').onclick=()=>{
-  if(busy||!confirm('Finish this match with the current standings?'))return;
+  if(busy||!confirm(translate('Finish this match with the current standings?')))return;
   settings.close();
   act({type:'finish'});
 };
@@ -215,6 +218,7 @@ el('restart-game').onclick = () => {
   settings.close();
   const fields = setup.querySelector('form').elements;
   fields.playerName.value = game.players[0].name;
+  fields.playerName.dataset.edited='true';
   fields.robotCount.value = String(game.players.length - 1);
   game.players.slice(1).forEach((player,i)=>{
     fields['style'+i].value = player.strategy ?? 'balanced';
@@ -422,10 +426,10 @@ function act(action) {
 
 setup.querySelector('form').addEventListener('submit', event=>{
   event.preventDefault();
-  if (replacing && !restartSnapshot && !confirm('Replace the finished match and its scorecards with a new match?')) return;
+  if (replacing && !restartSnapshot && !confirm(translate('Replace the finished match and its scorecards with a new match?'))) return;
   const data = new FormData(event.target);
   const count = Number(data.get('robotCount'));
-  const options = {playerName:data.get('playerName'),robotCount:count,rounds:Number(data.get('rounds')),
+  const options = {playerName:setupForm.elements.playerName.dataset.edited?data.get('playerName'):'You',robotCount:count,rounds:Number(data.get('rounds')),
     strategies:robots.slice(0,count).map((_,i)=>data.get('style'+i))};
   save(()=>createOfflineGame(options,restartSnapshot || game,{replaceCurrent:Boolean(restartSnapshot)}));
 });

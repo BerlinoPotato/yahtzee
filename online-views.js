@@ -1,3 +1,4 @@
+import {languageChoice} from './js/language-ui.js';
 import {getOneTapScoring,scorePreferenceControl} from './client-state.js';
 import {avatarMarkup} from './profile.js';
 import {soloSeats,tableSeats} from './lobby.js';
@@ -97,7 +98,7 @@ function create(s) {
   const form = s.form;
   if (s.route.solo || s.route.inviteSolo) {
     const invite = s.route.inviteSolo;
-    return masthead(invite ? 'Create a solo invitation' : 'Play alone') + (s.notice ? feedback(s) : '') +
+    return (invite?'':languageChoice())+masthead(invite ? 'Create a solo invitation' : 'Play alone') + (s.notice ? feedback(s) : '') +
       '<section class="panel lobby"><div data-seat-preview>' + soloSeats(form) + '</div><form data-online-form="create-solo"><div class="form-grid">' +
       inputName('gameName','Game name',form.gameName || 'Solo Yahtzee') +
       inputName('playerName',invite ? 'Player name' : 'Your name',form.playerName) +
@@ -325,7 +326,7 @@ export function renderOnline(s) {
   const game = s.game;
   if (!game) return masthead('Online game','Online dice') + feedback(s) + (!s.busy ? button('Reconnect','refresh') : '');
   const admin = s.route.kind === 'admin', play = s.route.kind === 'play';
-  const head = masthead(game.name,admin ? 'Online · Host' : play ? 'Online · Player' : 'Online · MAIN') + feedback(s) +
+  const head = (!admin?languageChoice():'')+masthead(game.name,admin ? 'Online · Host' : play ? 'Online · Player' : 'Online · MAIN') + feedback(s) +
     (s.historyOnly && game.status !== 'finished' ? '<p class="notice">View only. The game server is unavailable on this site.</p>' : '');
   if (game.status === 'setup') {
     return head + (admin ? management(s) : '<section class="panel"><h2>' + waitingTitle(s) + '</h2>' +

@@ -1,3 +1,4 @@
+import {languageChoice,fileLanguage} from './js/language-ui.js';
 import {getOneTapScoring, scorePreferenceControl} from './client-state.js';
 import {escape} from './js/html.js';
 import {scoreOptions, scoreTotals as totals, scoresForRound, gameTotals} from './js/dice-scoring.mjs';
@@ -77,7 +78,7 @@ function physicalTurn(game,players) {
 function masthead(title, role) {
   return '<header class="masthead"><div>' +
     (role ? '<a class="brand" href="#">Yahtzee</a><span class="view-label">' + role + '</span>' : '') +
-    '<h1>' + escape(title) + '</h1></div><span class="online-app-icon" aria-hidden="true"></span></header>';
+    '<h1' + (role && !['Online dice'].includes(role)?' translate="no"':'')+'>' + escape(title) + '</h1></div><span class="online-app-icon" aria-hidden="true"></span></header>';
 }
 
 function feedback(model) {
@@ -179,7 +180,7 @@ function home(model) {
 }
 
 export function resultActions(renderButton) {
-  return '<section class="panel"><h2>Game results</h2><div class="controls">'+
+  return '<section class="panel"><h2>Game results</h2>'+languageChoice('file',fileLanguage)+'<div class="controls">'+
     renderButton('Export HTML','export-result')+renderButton('Share result','share-result')+'</div></section>';
 }
 
@@ -578,7 +579,7 @@ function showMain(model, game, players) {
   const selected = players.find(player => player.id === model.tab);
   const tabs = button('MAIN', 'tab', { id: 'main', pressed: !selected }) +
     players.map((player, i) => button(playerName(player, i), 'tab', { id: player.id, pressed: selected === player })).join('');
-  return masthead(game.name, 'Physical / Scoreboard') + feedback(model) +
+  return languageChoice()+masthead(game.name, 'Physical / Scoreboard') + feedback(model) +
     '<div class="main-tools"><nav class="view-tabs" aria-label="Scoreboard views">' + tabs + '</nav>' +
     linkActions(button, 'main') + '</div>' +
     (selected ? scorecard(game, selected, { ...model, scope: 'all' }) : sharedRound(game,players)+standings(game, players));
@@ -592,7 +593,7 @@ export function trayPositionControl() {
 export function teamMenu(game, label, controls) {
   return '<div class="team-menu"><details class="score-settings"><summary aria-label="Game menu"><span class="team-menu-label">' + escape(label) +
     '</span><span aria-hidden="true">▾</span></summary><div class="team-menu-panel"><strong>' + escape(game.name) +
-    ' · Round ' + Number(game.round) + '</strong>' + controls + '<button type="button" data-install-game>Add to Home Screen</button><a href="#">Games</a></div></details></div>';
+    ' · Round ' + Number(game.round) + '</strong>' + languageChoice() + controls + '<button type="button" data-install-game>Add to Home Screen</button><a href="#">Games</a></div></details></div>';
 }
 
 function physicalBoard(model,game,player){
@@ -616,7 +617,7 @@ function showPlay(model, game, player) {
     return feedback(model)+'<div class="together-game">'+tray+physicalBoard(model,game,player)+'</div>';
   }
   return masthead(game.name, 'Player scorecard') + feedback(model) + profileEditor([player],{diceSetsEnabled:Boolean(game.readyGate)}) +
-    '<details class="panel score-settings"><summary>Settings</summary>' + scorePreferenceControl() + '</details>' +
+    '<details class="panel score-settings"><summary>Settings</summary>' + languageChoice()+scorePreferenceControl() + '</details>' +
     physicalBoard(model,game,player) + personalReview(game,player,scorecard(game, player, model, true),game.ruleset!=='column13');
 }
 

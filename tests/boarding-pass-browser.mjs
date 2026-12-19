@@ -64,6 +64,17 @@ try {
       return window.jsQR(ctx.getImageData(0,0,c.width,c.height).data,c.width,c.height)?.data;
     }),pass);
   }
+  await dialog.locator('[data-language="th"]').click();
+  const localized=pass.replace('/#','/?lang=th#');
+  await page.waitForFunction(url=>document.querySelector('#issued-invite a')?.href===url,localized);
+  await dialog.getByText('Share badge').click();
+  const thai=await page.evaluate(()=>window.shared[1]);
+  for(const part of ['Bee & B','Friday <Night>','ยัตเซ','6 รอบ','012 345','0032',localized])assert.ok(thai.includes(part),part);
+  if(process.env.JSQR_PATH){
+    assert.equal(await dialog.locator('canvas').evaluate(c=>window.jsQR(c.getContext('2d').getImageData(0,0,c.width,c.height).data,c.width,c.height).data),localized);
+  }
+  await dialog.locator('[data-language="en"]').click();
+  await page.waitForFunction(url=>document.querySelector('#issued-invite a')?.href===url,pass);
   await dialog.getByText('Close').click();
   await page.waitForFunction(()=>!document.querySelector('#issued-invite canvas'));
   assert.doesNotMatch(await dialog.innerHTML(),/012345|0032|Bee/);

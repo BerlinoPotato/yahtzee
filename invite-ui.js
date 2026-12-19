@@ -1,3 +1,4 @@
+import {languageChoice} from './js/language-ui.js';
 import {ONLINE_ENDPOINT} from './config.js';
 import {getAdminUser} from './admin-auth.js';
 import {readRoute,playerInviteHash} from './client-state.js';
@@ -115,6 +116,7 @@ export function setPassResolver(resolve) {
   if(dialog.open)dialog.close();
 }
 function clearPass(){
+  dialog.querySelector('[data-pass]').inert=false;
   dialog.querySelector('[data-pass]').replaceChildren();
   dialog.querySelector('[data-details]').hidden=false;
   for(const field of dialog.querySelectorAll('[data-seat],[data-code],[data-pin],[data-expiry]'))field.textContent='';
@@ -159,10 +161,25 @@ document.addEventListener('click',async event=>{
         if(location.hash!==original||!dialog.open||seq!==issueSequence)return;
         if(!/^[0-9a-f]{32}$/.test(secret))throw Error();
         const path=route.mode==='online'?'online/play/'+route.id+'/':'play/';
-        const pass=await boardingPass(result,rounds,'pass/'+path+secret);
-        if(location.hash!==original||!dialog.open||seq!==issueSequence)return;
-        dialog.querySelector('[data-pass]').replaceChildren(pass);
-        dialog.querySelector('[data-details]').hidden=true;
+        const holder=dialog.querySelector('[data-pass]');
+        const current=()=>location.hash===original&&dialog.open&&seq===issueSequence;
+        async function show(code){
+          const pass=await boardingPass(result,rounds,'pass/'+path+secret,code==='th');
+          if(!current())return;
+          holder.innerHTML=languageChoice('badge',code);
+          holder.append(pass);
+          dialog.querySelector('[data-details]').hidden=true;
+          const choice=holder.firstElementChild;
+          choice.onclick=async event=>{
+            const next=event.target.closest('[data-language]')?.dataset.language;
+            if(!next||next===code)return;
+            holder.inert=true;
+            try{await show(next);}
+            catch{if(current())pass.querySelector('[role=status]').textContent='Could not change badge language.';}
+            finally{if(current())holder.inert=false;}
+          };
+        }
+        await show('en');
       }catch{
         if(location.hash===original&&dialog.open&&seq===issueSequence)
           dialog.querySelector('[data-pass]').textContent='Badge unavailable. Share the code and PIN privately or check the player link.';
