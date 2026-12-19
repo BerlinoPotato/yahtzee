@@ -46,7 +46,7 @@ function cleanName(value) {
   return name;
 }
 
-export function newOfflineGame({playerName, robotCount, rounds = 100, strategies, openingRoll = true}) {
+export function newOfflineGame({playerName, robotCount, rounds = 100, strategies, openingRoll = true, defaultName = false}) {
   const name = cleanName(playerName);
   check(validRounds(rounds, 100), 'Choose 1–100 whole rounds.');
   check(Number.isInteger(robotCount) && robotCount >= 1 && robotCount <= robots.length,
@@ -60,8 +60,15 @@ export function newOfflineGame({playerName, robotCount, rounds = 100, strategies
     round: 1, rounds, openingRoll, ordinal: 1, history: [],
     players: roster.map((name, index) => ({id: String(index), name, robot: index > 0, ...(index ? {strategy:strategies[index-1]} : {}), diceSet: 'offline:white:none', dotStyle:'raised', light:-7, scores: []}))
   };
+  if(defaultName && name==='You')game.players[0].defaultName=true;
   beginRound(game);
   return game;
+}
+
+function markCustomName(player,name){
+  // Only a custom name identical to this slot's generated name needs disambiguation.
+  if(player.robot && name===robots[Number(player.id)-1])player.defaultName=false;
+  else delete player.defaultName;
 }
 
 export function offlineScoreOptions(game) {
@@ -164,12 +171,14 @@ export function advanceOfflineGame(game, action, face = randomFace) {
         else player.strategy = style;
       }
     }
+    if(name!==player.name)markCustomName(player,name);
     Object.assign(player,{name,diceSet,dotStyle,light});
   } else if (action.type === 'robot-profile') {
     const robot = game.players.find(player => player.id === action.id && player.robot);
     check(robot, 'Choose a robot in this match.');
     const name = cleanName(action.name);
     check(isDiceSet(action.diceSet), 'Choose an available dice set.');
+    if(name!==robot.name)markCustomName(robot,name);
     robot.name = name;
     robot.diceSet = action.diceSet;
   } else if (['extend', 'next', 'finish'].includes(action.type)) {

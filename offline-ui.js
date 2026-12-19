@@ -131,6 +131,26 @@ function setGame(next, localAction = false) {
   game = next;
 }
 
+// Keep generated display names separate from editable names and stored scores.
+function displayName(player){
+  const generated=player.defaultName??(player.robot && player.name===robots[Number(player.id)-1]);
+  return generated?translate(player.name):player.name;
+}
+function displayGame(){
+  return {...game,players:game.players.map(p=>({...p,name:displayName(p)}))};
+}
+document.addEventListener('player-language',()=>{
+  if(!game)return;
+  if(settings.open){
+    const field=robotForm.elements.robotName;
+    for(const option of roster.options)option.textContent=displayName(game.players[Number(option.value)]);
+    if(field.value===field.defaultValue){
+      field.value=field.defaultValue=displayName(game.players[Number(roster.value)]);
+    }
+  }
+  draw();
+});
+
 function drawCard(available) {
   const history = el('offline-history');
   if (history.dataset.round !== String(game.round)) {
@@ -143,7 +163,7 @@ function drawCard(available) {
   const choose = available && viewRound === game.round && game.turn?.rolls ?
     choiceCells(game, scoresForRound(game,human.scores), offlineScoreOptions(game), undefined,{online:true,disabled:busy,oneTap:false,offline:true}) : null;
   const scroll = card.querySelector('.score-scroll')?.scrollLeft || 0;
-  card.innerHTML = soloScorecard({...game,max_rounds:game.rounds},human,viewRound,choose,false,{offline:true,profileAccess:()=>true});
+  card.innerHTML = soloScorecard({...displayGame(),max_rounds:game.rounds},human,viewRound,choose,false,{offline:true,profileAccess:()=>true});
   card.querySelector('.score-scroll').scrollLeft = scroll;
   for(const th of card.querySelectorAll('th[scope=col]:not(:first-child)')){
     th.tabIndex=0;
@@ -176,7 +196,7 @@ function loadProfile() {
   profileSnapshot = {id:game.id,version:game.version};
   const player = game.players.find(p => p.id === roster.value);
   if (!player) return;
-  robotForm.elements.robotName.value = player.name;
+  robotForm.elements.robotName.value = robotForm.elements.robotName.defaultValue = displayName(player);
   const strategy = el('profile-strategy');
   strategy.hidden = !player.robot;
   strategy.innerHTML = player.robot ? strategyChoices('Strategy','robotStrategy',!player.strategy || player.originalStrategyAvailable) : '';
@@ -193,7 +213,7 @@ el('finish-match').onclick=()=>{
 function openSettings(playerId) {
   if (settings.open || !game) return;
   clearTimeout(timer);
-  roster.replaceChildren(...game.players.map(p=>new Option(p.name,p.id)));
+  roster.replaceChildren(...game.players.map(p=>new Option(displayName(p),p.id)));
   if (typeof playerId === 'string') roster.value = playerId;
   loadProfile();
   if (table) el('offline-preferences').replaceChildren(table.settingsControls);
@@ -272,17 +292,19 @@ el('offline-play-call').onclick = async ()=>{
 robotForm.onsubmit = async event => {
   event.preventDefault();
   if (busy) return;
-  const action = {type:'player-profile',id:roster.value,name:robotForm.elements.robotName.value,...finishEditor.selection()};
+  const field=robotForm.elements.robotName;
+  const name=field.value===field.defaultValue?game.players[Number(roster.value)].name:field.value;
+  const action = {type:'player-profile',id:roster.value,name,...finishEditor.selection()};
   if (robotForm.elements.robotStrategy) action.robotStrategy = robotForm.elements.robotStrategy.value;
   const saved = await save(()=>applyOfflineAction(profileSnapshot,action));
   if (saved) {
-    roster.selectedOptions[0].textContent = game.players.find(p=>p.id===action.id).name;
+    roster.selectedOptions[0].textContent = displayName(game.players.find(p=>p.id===action.id));
     loadProfile();
     el('robot-status').textContent = 'Saved';
     if(settings.classList.contains('profile-only'))settings.close();
   } else {
     const previousId = roster.value;
-    roster.replaceChildren(...game.players.map(p=>new Option(p.name,p.id)));
+    roster.replaceChildren(...game.players.map(p=>new Option(displayName(p),p.id)));
     if ([...roster.options].some(option=>option.value===previousId)) roster.value=previousId;
     loadProfile();
     el('robot-status').textContent = el('offline-error').textContent;
@@ -299,7 +321,7 @@ function drawRound(replay=false) {
   const extend=game.round===game.rounds;
   const actions=finished?'<button data-podium-action="new" id="new-match">New match</button>':
     '<button data-podium-action="next">Next Round</button>';
-  roundUI.showResults({game,round:game.round,finished,own:'0',replay,actions,dismiss:()=>roundUI.closeResults(),
+  roundUI.showResults({game:displayGame(),round:game.round,finished,own:'0',replay,actions,dismiss:()=>roundUI.closeResults(),
     onAction:async action=>{
       if(busy)return;
       if(action==='new'){roundUI.closeResults();replacing=true;draw();return}
@@ -316,7 +338,7 @@ function drawOpening(){
   const slot=eligible[rolls.length];
   const remaining=Math.max(0,openingUntil-Date.now());
   const roll=()=>act({type:'opening-roll',slot});
-  roundUI.showOpening({game,own:'0',duration:rollDuration(),remaining,enabled:!busy,roll,
+  roundUI.showOpening({game:displayGame(),own:'0',duration:rollDuration(),remaining,enabled:!busy,roll,
     advance:tie=>act({type:tie?'redraw':'start-round'}),message:el('offline-error').textContent});
   if(remaining)timer=setTimeout(draw,remaining+10);
   else if(slot&&slot!=='0'&&!busy&&!document.hidden&&!botPaused)timer=setTimeout(roll,motion.matches?50:300);
@@ -343,7 +365,7 @@ function draw() {
   const remaining = Math.max(0,settlesAt-Date.now());
   const available = active && !remaining && !busy;
   el('offline-score').textContent = gameTotals(game,human.scores).grand;
-  el('offline-title').textContent = turn ? active ? 'Your turn' : player.name + ' is playing' : game.status === 'finished' ? 'Final score' : 'Round result';
+  el('offline-title').textContent = turn ? active ? 'Your turn' : displayName(player) + ' is playing' : game.status === 'finished' ? 'Final score' : 'Round result';
   el('offline-progress').textContent = 'Round ' + game.round + ' of ' + game.rounds + (turn ? ' · Turn ' + game.ordinal + ' of 13' : '');
   el('offline-rail').toggleAttribute('data-player-rail',true);
   syncStatusColor();
@@ -355,10 +377,10 @@ function draw() {
       onThrow:()=>act({type:'roll'}), onSelect:index=>act({type:'hold',index})
     });
     table.render({version:game.version,active,focusAvailable:current,focusSize:Number(scale.value),
-      autoFocus:center.value === 'all' || (active && center.value === 'mine'),activeName:player.name,turnId:turnId(game), rollId:turn.rolls ? turnId(game)+'/'+turn.rolls : '',
+      autoFocus:center.value === 'all' || (active && center.value === 'mine'),activeName:displayName(player),turnId:turnId(game), rollId:turn.rolls ? turnId(game)+'/'+turn.rolls : '',
       dice:turn.dice,held:turn.held,rollsRemaining:3-turn.rolls,canRoll:available && turn.rolls<3 && !turn.held.every(Boolean),
       canHold:available && turn.rolls>0 && turn.rolls<3,rollAt,settlesAt,rollMs:settlesAt-rollAt,
-      waitingPlayer:turn.rolls ? null : {...player,own:active},diceSet:offlineDiceSetId(player.diceSet),finish:offlineFinish(player),secondsLeft:null});
+      waitingPlayer:turn.rolls ? null : {...player,name:displayName(player),own:active},diceSet:offlineDiceSetId(player.diceSet),finish:offlineFinish(player),secondsLeft:null});
     if (remaining) timer = setTimeout(draw,remaining+10);
     else if (current && player.robot && !busy && !botPaused && !document.hidden && !settings.open && !menu.open) {
       timer = setTimeout(()=>act({type:'robot'}),motion.matches ? 45 : 320);
@@ -429,7 +451,7 @@ setup.querySelector('form').addEventListener('submit', event=>{
   if (replacing && !restartSnapshot && !confirm(translate('Replace the finished match and its scorecards with a new match?'))) return;
   const data = new FormData(event.target);
   const count = Number(data.get('robotCount'));
-  const options = {playerName:setupForm.elements.playerName.dataset.edited?data.get('playerName'):'You',robotCount:count,rounds:Number(data.get('rounds')),
+  const options = {defaultName:!setupForm.elements.playerName.dataset.edited,playerName:setupForm.elements.playerName.dataset.edited?data.get('playerName'):'You',robotCount:count,rounds:Number(data.get('rounds')),
     strategies:robots.slice(0,count).map((_,i)=>data.get('style'+i))};
   save(()=>createOfflineGame(options,restartSnapshot || game,{replaceCurrent:Boolean(restartSnapshot)}));
 });

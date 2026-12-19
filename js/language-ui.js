@@ -27,23 +27,18 @@ const names='.solo-score-table thead th:not(:first-child),.seat-name,.roll-playe
   '.podium-name,.podium span,.rankline span,[name=robot] option,[data-confirm] h2,[data-profile-slot] strong,'+
   '[data-action=tab],[data-online=tab],.score-hero h2,.ready-panel li,.online-runners li>span,.offline-dice-focus .dice-focus-grip small:first-child,.physical-picker>p,th:has(>.rank)';
 let active='en', admin=false;
-const offlineNames=/^(You|Pip|Dot|Ace|Clover|Lucky)$/;
 let defaultPlayer;
 function renderCopy(node,attr){
   const element=attr?node:node.parentElement;
   if(!element||element.closest(ignore) || (admin && !element.closest('#player-entry')))return;
-  const isDefault=defaultPlayer && offlineNames.test(node.data);
-  if(!attr && element.matches(names) && !isDefault && !sources.has(node))return;
+  if(!attr && element.matches(names) && !element.matches('[data-id=main]'))return;
   if(attr==='title'&&element.matches('th[scope=col]'))return;
   const value=attr?element.getAttribute(attr):node.data;
   if(!value)return;
   let map=sources.get(node);
   const previous=map?.get(attr);
   const original=previous?.output===value?previous.original:value;
-  let output=translate(original,active);
-  if(defaultPlayer && active==='th' && output!==original){
-    output=output.replace(/\b(You|Pip|Dot|Ace|Clover|Lucky)\b/g,name=>translate(name,'th'));
-  }
+  const output=translate(original,active);
   if(output===value)return;
   if(!map)sources.set(node,map=new Map());
   map.set(attr,{original,output});
@@ -64,6 +59,7 @@ function localize(root){
 export function setLanguage(code){
   language.set(code);
   applyLanguage();
+  document.dispatchEvent(new Event('player-language'));
 }
 
 function applyLanguage(){

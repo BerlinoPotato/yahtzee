@@ -290,7 +290,19 @@ function showPlayerEntry(route) {
 }
 
 function openRoute() {
-  const route = readRoute(location.hash);
+  const url=new URL(location.href);
+  const thai=url.searchParams.get('lang')==='th';
+  let route = readRoute(location.hash);
+  if(thai){
+    // Consume the hint once. Direct transfers use the same validated entry as a pasted seat.
+    url.searchParams.delete('lang');
+    if(route.kind==='play' && route.secret){
+      confirmedPaste='#pass/'+url.hash.slice(1);
+      url.hash=confirmedPaste;
+      route=readRoute(url.hash);
+    }
+    history.replaceState(history.state,'',url);
+  }
   showPlayerEntry(route);
   if (route.kind === 'admin' && route.secret) {
     const canonical = (route.mode === 'online' ? '#online/admin/' : '#admin/') + route.id;
@@ -320,12 +332,6 @@ function openRoute() {
   catalog.hidden = true;
   catalog.replaceChildren();
   if (route.kind==='pass') {
-    const url=new URL(location.href);
-    const thai=url.searchParams.get('lang')==='th';
-    if(thai){
-      url.searchParams.delete('lang');
-      history.replaceState(history.state,'',url);
-    }
     const seat=route.seat, online=seat.mode==='online';
     const provider=online ? new OnlineService(seat,config.ONLINE_ENDPOINT || '') : new FirebaseGame(seat);
     const state=current={hash:location.hash,uid,route,provider};

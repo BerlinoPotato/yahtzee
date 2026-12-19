@@ -15,13 +15,13 @@ try {
   assert.equal(await p.inputValue('[name=playerName]'),'คุณ');
   await choose('en');
   assert.equal(await p.inputValue('[name=playerName]'),'You');
-  await p.fill('[name=playerName]','Chance');
+  await p.fill('[name=playerName]','Lucky');
   await choose('th');
   await p.getByText('เริ่มเกม',{exact:true}).click();
   await startAsHuman(p);
   const cats=p.locator('.category');
   assert.equal(await cats.nth(11).innerText(),'ยัตเซ');
-  assert.equal(await p.locator('thead th').nth(1).innerText(),'Chance');
+  assert.equal(await p.locator('thead th').nth(1).innerText(),'Lucky');
   await p.locator('.dice-throw-right').click();
   await p.waitForSelector('.score-square');
   const hand=()=>p.locator('[data-dice-face]').evaluateAll(ds=>ds.map(d=>d.dataset.diceFace));
@@ -47,7 +47,7 @@ try {
   await p.evaluate(async()=>{
     const {newOfflineGame}=await import('./offline-game.js');
     const ui=(await import('./round-ui.js')).createRoundUI();
-    const game=newOfflineGame({playerName:'Chance',robotCount:1,openingRoll:false});
+    const game=newOfflineGame({playerName:'Lucky Smith',robotCount:1,openingRoll:false});
     game.turn.dice=[5,2,5,1,5];
     game.turn.rolls=1;
     const player=game.players[0];
@@ -69,7 +69,7 @@ try {
       const {game,ui}=window.preview;
       ui.showResults({game,round:1,finished,own:'0',replay:true,actions:'',dismiss:()=>ui.closeResults()});
     },finished);
-    assert.equal(await p.locator('.result-layer h2').innerText(),finished?'Chance ชนะเกมนี้!':'Chance ชนะรอบนี้!');
+    assert.equal(await p.locator('.result-layer h2').innerText(),finished?'Lucky Smith ชนะเกมนี้!':'Lucky Smith ชนะรอบนี้!');
     await p.getByText('ดูใบบันทึกคะแนน',{exact:true}).click();
   }
   assert.deepEqual(errors,[]);
