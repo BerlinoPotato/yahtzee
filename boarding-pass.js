@@ -138,6 +138,10 @@ export async function showGuestPass(app,read,active,start,options={}) {
     if(!active())return;
     if(!player || player.robot)throw {status:403};
     if(game.status==='finished')return message('This game has ended. Ask the host for a new game invitation.');
+    if(options.pasted){
+      close.disabled=true;
+      return start(false);
+    }
     if(options.resume && ['playing','opening','intermission'].includes(game.status))return start(true);
     const name=player.name||'Player '+(Number(player.id)+1);
     const label=name+' · '+game.name+' · '+game.max_rounds+' rounds';
@@ -156,7 +160,8 @@ export async function showGuestPass(app,read,active,start,options={}) {
       if(!active())return;
       if(!navigator.onLine)return message('You’re offline. Reconnect to open your game.',true);
       button.disabled=true;
-      start();
+      close.disabled=true;
+      start(false);
     };
     card.append(info,button);
     dismissible();

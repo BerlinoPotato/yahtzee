@@ -83,5 +83,18 @@ try{
   await fresh.goto(site);
   await fresh.locator('.together-board').waitFor();
   assert.ok(fresh.url()===url);
+  const transferred=await browser.newPage(phone);
+  transferred.setDefaultTimeout(5500);
+  await transferred.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
+  await transferred.goto(site);
+  await transferred.getByText('Join with invite',{exact:true}).click();
+  await transferred.getByLabel('Private player link').fill(url);
+  await transferred.getByRole('button',{name:'Join game'}).click();
+  await transferred.locator('.together-board').waitFor();
+  await transferred.goto('about:blank');
+  await transferred.goto(site);
+  await transferred.locator('.together-board').waitFor();
+  assert.ok(transferred.url()===url);
+  console.log('PASS manual transfer survives separate app restart');
   console.log('PASS same seat, changed player, dismissal, installed restart');
 }finally{await browser.close()}

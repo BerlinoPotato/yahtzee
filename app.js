@@ -204,6 +204,7 @@ function updateAccount(scope,next) {
 const playerEntry = document.querySelector('#player-entry');
 const joinSeat = document.querySelector('#join-seat');
 const transferSeat = document.querySelector('#transfer-seat');
+let confirmedPaste='';
 joinSeat.querySelector('form').onsubmit = event => {
   event.preventDefault();
   const input = joinSeat.querySelector('input');
@@ -214,7 +215,9 @@ joinSeat.querySelector('form').onsubmit = event => {
     return;
   }
   input.value='';
-  location.hash=hash;
+  // Join game already confirmed this paste. Verify it before saving the seat.
+  confirmedPaste=readRoute(hash).kind==='pass'?hash:'#pass/'+hash.slice(1);
+  location.hash=confirmedPaste;
 };
 const guide=document.querySelector('#install-guide');
 let installPrompt;
@@ -291,6 +294,8 @@ function openRoute() {
   const gated = protectedRoute && account.status !== 'allowed';
   const uid = protectedRoute && !gated ? account.user.uid : null;
   if (current?.hash === location.hash && !gated && !current.gated && current.uid === uid) return;
+  const pasted=confirmedPaste!=='' && confirmedPaste===location.hash;
+  confirmedPaste='';
   const previous=current?.route.kind==='play' && current.route.secret ? current.hash : '';
   clearTimeout(current?.podiumTimer);
   current?.provider?.close();
@@ -329,7 +334,7 @@ function openRoute() {
         }
         if(active())location.replace(target);
       };
-      return showGuestPass(app,read,active,start,{resume:(previous||saved)===target,cancel});
+      return showGuestPass(app,read,active,start,{pasted,resume:(previous||saved)===target,cancel});
     }).catch(()=>{if(active())app.textContent='Could not load your pass. Reconnect and reload this page.';});
     return;
   }
