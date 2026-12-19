@@ -91,6 +91,14 @@ try{
   await transferred.getByLabel('Private player link').fill(url);
   await transferred.getByRole('button',{name:'Join game'}).click();
   await transferred.locator('.together-board').waitFor();
+  await transferred.getByLabel('Game menu',{exact:true}).click();
+  await transferred.getByRole('link',{name:'Games',exact:true}).click();
+  await transferred.getByText('Join with invite',{exact:true}).click();
+  await transferred.getByLabel('Private player link').fill(players[1].url().replace('#','#pass/'));
+  await transferred.getByRole('button',{name:'Join game'}).click();
+  await transferred.getByText('You’ll play as Keng.').waitFor();
+  await transferred.getByRole('button',{name:'Cancel'}).click();
+  await transferred.waitForURL(u=>u.href===url);
   await transferred.goto('about:blank');
   await transferred.goto(site);
   await transferred.locator('.together-board').waitFor();

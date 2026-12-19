@@ -215,9 +215,9 @@ joinSeat.querySelector('form').onsubmit = event => {
     return;
   }
   input.value='';
-  // Join game already confirmed this paste. Verify it before saving the seat.
-  confirmedPaste=readRoute(hash).kind==='pass'?hash:'#pass/'+hash.slice(1);
-  location.hash=confirmedPaste;
+  // Raw player links retain their direct Join behavior. Badges still show the named pass.
+  confirmedPaste=readRoute(hash).kind==='play'?'#pass/'+hash.slice(1):'';
+  location.hash=confirmedPaste || hash;
 };
 const guide=document.querySelector('#install-guide');
 let installPrompt;
