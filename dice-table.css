@@ -421,4 +421,15 @@ body[data-dock] #offline-rail .dice-throw-right[data-corner$="-left"] {left:var(
 body[data-dock] #offline-rail .dice-throw-right[data-corner^="top-"] {top:var(--roll-top)}
 body[data-dock] #offline-rail .dice-throw-right[data-corner^="bottom-"] {top:var(--roll-bottom)}
 body[data-dock] #offline-rail .dice-throw-right:active {cursor:grabbing}
-body[data-dock] #offline-rail .dice-throw-right :is(.roll-player,.rail-rolls) {font-size:18px}
+[data-player-rail] .offline-dice-table .dice-throw-right.solo-roll {
+  container-type:size; gap:0;
+}
+[data-player-rail] .offline-dice-table .solo-roll .rail-rolls {
+  font-size:min(39px,67cqh); line-height:1.04; font-weight:800;
+}
+[data-player-rail] .offline-dice-table .solo-roll .roll-player {
+  font-size:min(15px,28cqh); line-height:1.05; font-weight:650;
+}
+[data-player-rail] .offline-dice-table .solo-roll[data-empty] {
+  background:#d9e6ef; color:#52687c;
+}

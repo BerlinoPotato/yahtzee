@@ -193,6 +193,7 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
   const camera = new OrthographicCamera(-6, 6, 4, -4, 0.1, 60);
   camera.position.set(0, 12, 10.4);
   camera.lookAt(0, 0, 0);
+  const screenUp = new Vector3(0,1,0).applyQuaternion(camera.quaternion);
   const sky = new HemisphereLight(0xfdf8ea, 0x4c593e, 2.15);
   scene.add(sky);
   const sun = new DirectionalLight(0xffdeb4, 2.2);
@@ -252,7 +253,6 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
   // Contain projected bounds within three upper cells and two centered lower cells.
   // Within each cell, retain the direction and rotation of the physical landing.
   function arrangeFocusDice() {
-    const screenUp = new Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
     const lane = (camera.right - camera.left) / 3;
     for (const [index, piece] of pieces.entries()) {
       const mesh = piece.mesh;
@@ -373,10 +373,12 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
     const span = edge * (Math.abs(m[0]) + Math.abs(m[4]) + Math.abs(m[8]));
     // Leave a visible gap even when a tumbling cube faces the camera diagonally.
     let visualScale = Math.min(scale, (laneWidth - 0.12) / span);
+    const projectedY = offset => Math.abs(screenUp.y * m[offset + 1] + screenUp.z * m[offset + 2]);
+    const verticalSpan = edge * (projectedY(0) + projectedY(4) + projectedY(8));
+    if (compact && activeTheme?.offline) {
+      visualScale = Math.min(visualScale, (2 * camera.top - .16) / verticalSpan);
+    }
     if (focus) {
-      const up = camera.matrixWorld.elements;
-      const projectedY = offset => Math.abs(up[5] * m[offset + 1] + up[6] * m[offset + 2]);
-      const verticalSpan = edge * (projectedY(0) + projectedY(4) + projectedY(8));
       visualScale = Math.min(2.55, ((camera.right - camera.left) / 3 - 0.12) / span,
         (camera.top - 0.12) / verticalSpan);
       if (piece.flight != null) visualScale *= 0.58 + 0.42 * cubicOut(clamp01((piece.flight - 0.34) / 0.66));
@@ -399,6 +401,12 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
       piece.mesh.position.x += piece.centerX * (lane / laneWidth - 1);
       piece.mesh.position.z = position.z * (variant && piece.phase==="rolling" ? .18 : .11) + visualScale * level * (10.4 / 12);
       piece.mesh.position.y = visualScale * level + (position.y - level) * (variant && piece.phase==="rolling" ? .23 : .18);
+      if (activeTheme?.offline) {
+        // Leave room for the tilted corners and raised pips even in a short landscape tray.
+        const limit = Math.max(0, camera.top - .08 - visualScale * verticalSpan / 2);
+        const y = piece.mesh.position.dot(screenUp);
+        piece.mesh.position.addScaledVector(screenUp, Math.max(-limit, Math.min(limit, y)) - y);
+      }
     }
     if (focus) (piece.focusPose ??= new Vector3()).copy(piece.mesh.position);
     piece.shadow.position.set(piece.mesh.position.x, 0.034, piece.mesh.position.z);
@@ -423,6 +431,7 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
       body.position.set(homeX[index],height+next()*.45,(next()-.5)*.65);
       body.velocity.set(sign*(1+next()*2),variant===1 ? 4.3+next() : 2.8+next(),(index%2?-1:1)*(3+next()*2));
       body.angularVelocity.set((variant===2 ? 7:18)+next()*6,sign*(6+next()*9),sign*((variant===2?22:10)+next()*6));
+      body.angularVelocity.scale(.6,body.angularVelocity);
     }
     body.quaternion.setFromEuler(next() * 4, next() * 5, next() * 4);
     body.addEventListener('collide', ({ contact, body: other }) => {
@@ -452,7 +461,9 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
       const body = launch(index, next, (strength, surface) => contacts.push({ step, strength, surface }));
       paths.set(index, { body, contacts, lastMotion: 0, samples: [physicsFrame(body)] });
     }
-    const steps = Math.ceil((focus ? 3 : Math.max(0.66, Math.min(2.2, duration * 0.00072))) / stepSeconds);
+    // Play one physical throw at the selected speed instead of adding more spins.
+    const seconds = variant ? .78 : focus ? 3 : Math.max(0.66, Math.min(2.2, duration * 0.00072));
+    const steps = Math.ceil(seconds / stepSeconds);
     for (step = 1; step <= steps; step++) {
       world.step(stepSeconds);
       for (const path of paths.values()) {
@@ -484,7 +495,7 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
 
   function sampleIndex(move, elapsed) {
     const progress = clamp01(elapsed / move.settleAt);
-    return (move.path.samples.length - 1) * Math.pow(progress, variant ? 1.14 : focus ? 1.3 : 0.66);
+    return (move.path.samples.length - 1) * (variant ? progress : Math.pow(progress, focus ? 1.3 : 0.66));
   }
 
   function poseRoll(move, elapsed, audible) {

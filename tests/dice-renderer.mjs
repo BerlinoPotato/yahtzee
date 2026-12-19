@@ -17,7 +17,7 @@ const site = createServer(async (request, response) => {
       '<link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./dice-table.css">' +
       '<main id="app"><div id="desk"></div></main>');
   }
-  if (!/^(style\.css|profile\.js|js\/html\.js|client-state\.js|js\/dice-(scoring|sets)\.mjs|dice-[a-z]+\.js|dice-table\.css)$/.test(file)) return response.writeHead(404).end();
+  if (!/^(style\.css|profile\.js|js\/html\.js|client-state\.js|js\/dice-(scoring|sets)\.mjs|round-audio\.js|dice-[a-z]+\.js|dice-table\.css)$/.test(file)) return response.writeHead(404).end();
   try {
     const contents = await readFile(new URL('../' + file, import.meta.url));
     response.setHeader('Content-Type', file.endsWith('js') ? 'text/javascript' : 'text/css').end(contents);
@@ -139,6 +139,32 @@ try {
       render(finish,'recessed',-7),render(finish,'recessed',12)];
     if (new Set(samples).size!==4) throw Error('Finishes and lighting must produce distinct images');
     if (render('ivory','raised',12)!==render('ivory','classic',-7)) throw Error('Hosted finish changed');
+    scene.setDiceSet('offline:white:none');
+    scene.setScale(1.68*1.15);
+    const canvas=host.querySelector('canvas');
+    const copy=document.createElement('canvas');
+    copy.width=canvas.width;
+    copy.height=canvas.height;
+    const ctx=copy.getContext('2d',{willReadFrequently:true});
+    const faces=[2,3,4,5,6];
+    for (const duration of [1000,2000,3000]) {
+      for (let step=0;step<=12;step++) {
+        const elapsed=duration*step/12;
+        scene.show(faces,[false,true],{seed:'edge-'+duration,roll:[0,2,3,4],
+          timing:{duration,elapsed,endsAt:Date.now()+duration-elapsed}});
+        if (frame[1].phase!=='held' || frame[1].face!==3) throw Error('Held die changed');
+        if (step===6 && frame[4].phase!=='rolling') throw Error('Roll ended early');
+        if (step===12 && frame.some((p,i)=>p.face!==faces[i])) throw Error('Unexpected result');
+        ctx.clearRect(0,0,copy.width,copy.height);
+        ctx.drawImage(canvas,0,0);
+        const {width:w,height:h}=copy;
+        for (const strip of [[0,0,w,1],[0,h-1,w,1],[0,0,1,h],[w-1,0,1,h]]) {
+          const pixels=ctx.getImageData(...strip).data;
+          for(let i=3;i<pixels.length;i+=4) if(pixels[i]>200)
+            throw Error('Clipped XL die at '+duration+'ms, sample '+step+', edge '+strip);
+        }
+      }
+    }
     scene.destroy();
     return {late,rest,held,other,hosted,offlineWarmth,hostedWarmth};
   });

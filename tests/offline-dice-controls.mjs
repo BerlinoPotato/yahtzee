@@ -40,6 +40,20 @@ async function fixture(t) {
   });
   return page;
 }
+test('Solo Roll shows count above player and keeps its full accessible name at zero',async t=>{
+  const page=await fixture(t);
+  await page.evaluate(()=>{
+    document.body.dataset.dock='top';
+    document.querySelector('[data-player-rail]').id='offline-rail';
+  });
+  const roll=page.locator('.dice-throw-right');
+  assert.deepEqual((await roll.innerText()).split(/\s+/),['3','Mia']);
+  assert.deepEqual(await roll.evaluate(el=>Array.from(el.children,c=>getComputedStyle(c).fontSize)),['39px','15px']);
+  assert.equal(await roll.getAttribute('aria-label'),'Roll dice, Mia, 3 rolls left');
+  await page.evaluate(()=>widget.render({...state,activeName:'Mia and Jasper',rollsRemaining:0}));
+  assert.equal(await roll.getAttribute('aria-label'),'Roll dice, Mia and Jasper, 0 rolls left');
+  assert.equal(await roll.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(217, 230, 239)');
+});
 test('locked Roll opens Settings on hold and a short tap respects eligibility',async t=>{
   const page=await fixture(t);
   const roll=page.locator('.dice-throw-right');
