@@ -183,6 +183,72 @@ test('turn owner rolls once per receipt, holds exact values, and cannot exceed t
   assert.throws(() => move(full, alice, 'roll', undefined, at(2000)), status(409));
 });
 
+test('opening rolls serialize by seat, retain only high ties and wrap the fixed order each round', () => {
+  const actors = [alice, bob, 'chris'];
+  const order = ['1', '0', '2'];
+  let room = lobby({ openingRoll:true, rounds:2, timerSeconds:30, rollDurationMs:1000 });
+  room = move(room, host, 'add', {name:'Chris',playerUid:actors[2]});
+  room = move(room, host, 'order', {slots:order});
+  room = move(room, host, 'start');
+  assert.equal(room.public.status, 'opening');
+  assert.equal(room.public.turn, undefined);
+  assert.equal(session(room, alice).openingRollSupported, true);
+  assert.throws(() => move(room, host, 'opening-roll'), status(403));
+  assert.throws(() => move(room, alice, 'roll'), status(409));
+  const request = command(room, 'opening-roll', {slot:'0', face:6});
+  room = transition(room, bob, request, {now:1000,dice}).record;
+  assert.deepEqual(session(room, alice).public.opening.rolls, [{slot:'1',face:1}]);
+  assert.equal(transition(room, bob, request, at(1100)).replayed, true);
+  assert.throws(() => transition(room, alice, request, at(2000)), status(409));
+  assert.throws(() => move(room, alice, 'opening-roll', {}, at(1999)), status(409));
+  assert.throws(() => move(room, bob, 'opening-roll', {}, at(2000)), status(409));
+  const roll = (actor, now, face) => move(room, actor, 'opening-roll', {}, {now,dice:[face]});
+  room = roll(actors[2], 2000, 5);
+  room = roll(alice, 3000, 5);
+  assert.equal(room.public.opening.resolvesAt, 5800);
+  assert.equal(elapse(room, at(5799)), room);
+  room = elapse(room, at(5800));
+  assert.deepEqual(room.public.opening, {attempt:2,eligible:['0','2'],rolls:[],settlesAt:0});
+  assert.throws(() => roll(bob, 5800, 6), status(403));
+  room = roll(alice, 5800, 3);
+  room = roll(actors[2], 6800, 6);
+  room = elapse(room, at(9600));
+  assert.equal(room.public.firstSlot, '2');
+  assert.equal(room.public.opening, undefined);
+  assert.equal(room.public.turn.deadlineAt, 39600);
+  for (let category=0; category<13; category++) {
+    for (const slot of ['2','1','0']) {
+      assert.deepEqual(room.public.turnOrder,order);
+      assert.equal(room.public.turn.slot,slot);
+      assert.equal(room.public.turn.ordinal,category+1);
+      const actor = actors[slot];
+      room = move(room,actor,'roll',{},at(10000));
+      room = score(room,actor,category,at(10000));
+    }
+  }
+  assert.equal(room.public.round,2);
+  assert.equal(room.public.status,'opening');
+  assert.equal(room.public.firstSlot,undefined);
+  assert.equal(room.public.turn,undefined);
+  assert.deepEqual(room.public.opening.eligible,order);
+  assert.deepEqual(room.public.players.map(player=>player.scores.length),[13,13,13]);
+});
+
+test('opening rooms use their validated duration on both opening and regular rolls', () => {
+  for (const duration of [1000,2000,3000,4000]) {
+    const expected = duration === 4000 ? 900 : duration;
+    let room = lobby({openingRoll:true,rollDurationMs:duration});
+    room = move(room,host,'settings',{timerSeconds:30,rollDurationMs:5000});
+    room = move(room,host,'start');
+    room = move(room,alice,'opening-roll',{}, {now:1000,dice});
+    assert.equal(room.public.opening?.settlesAt,1000+expected);
+    room = move(room,bob,'opening-roll',{}, {now:4000,dice:[2]});
+    room = elapse(room,at(9000));
+    room = move(room,bob,'roll',{rollDurationMs:50},{now:9000,dice});
+    assert.equal(room.public.turn.settlesAt,9000+expected);
+  }
+});
+
 test('new rooms ignore legacy duration inputs on create and settings updates', () => {
   for (const rollDurationMs of [undefined, 900, 3000, 10000, '3000', null]) {
     const room = lobby({ rollDurationMs });

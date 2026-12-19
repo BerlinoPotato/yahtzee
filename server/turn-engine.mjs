@@ -8,6 +8,7 @@ const uidPattern = /^[A-Za-z0-9_-]{1,128}$/;
 const timerOptions = [0, 30, 60, 90, 120];
 const timeoutPolicies = ['warning', 'admin', 'extend-only', 'auto'];
 const rollDurationMs = 900;
+const openingResultMs = 1800;
 const columnRuleset = 'column13';
 const turnsPerColumn = 13;
 const maxPlayers = 20;
@@ -68,7 +69,7 @@ function readSettings({ timerSeconds, timeoutPolicy }, defaults) {
   const time = timerSeconds === undefined ? defaults.timerSeconds : timerSeconds;
   const policy = timeoutPolicy === undefined ? defaults.timeoutPolicy : timeoutPolicy;
   requireThat(timerOptions.includes(time) && timeoutPolicies.includes(policy), 400, 'Invalid timer settings.');
-  return { timerSeconds: time, timeoutPolicy: policy, rollDurationMs };
+  return { timerSeconds: time, timeoutPolicy: policy, rollDurationMs: defaults.rollDurationMs ?? rollDurationMs };
 }
 
 function array(value) {
@@ -78,7 +79,8 @@ function array(value) {
 function publicView(raw) {
   const game = { ...raw, players: array(raw.players).map(player => ({ ...player, scores: array(player.scores) })),
     turnOrder: array(raw.turnOrder), events: array(raw.events) };
-  game.settings = { ...raw.settings, rollDurationMs };
+  game.settings = { ...raw.settings, rollDurationMs: raw.openingRoll ? raw.settings.rollDurationMs : rollDurationMs };
+  if (raw.opening) game.opening = { ...raw.opening, eligible: array(raw.opening.eligible), rolls: array(raw.opening.rolls) };
   if (raw.turn) game.turn = { ...raw.turn, dice: array(raw.turn.dice), held: array(raw.turn.held) };
   if (raw.winners) game.winners = array(raw.winners);
   return game;
@@ -86,7 +88,7 @@ function publicView(raw) {
 
 export function session(record, uid, isAdmin = false, isSoloApproved = false, accessScope) {
   requireThat(record?.public, 404, 'Game not found.');
-  const features = {profiles:true, readySupported:true, autoReadySupported:true, diceSetsSupported:true};
+  const features = {profiles:true, readySupported:true, autoReadySupported:true, diceSetsSupported:true, openingRollSupported:true};
   if (accessScope === 'admin') {
     requireThat(isAdmin, 403, 'Administrator access is required.');
     return { ...features, role: 'admin', public: publicView(record.public) };
@@ -111,13 +113,75 @@ function mark(game, context, type, payload = {}, turnId = game.turn?.id ?? '') {
   game.event = event;
 }
 
+function beginRound(record, context) {
+  const game = record.public;
+  if (!game.openingRoll) {
+    game.status = 'playing';
+    beginTurn(record, game.turnOrder[0], context);
+    return;
+  }
+  delete game.turn;
+  delete game.firstSlot;
+  game.status = 'opening';
+  beginDraw(record, context, game.turnOrder, 1);
+}
+
+function beginDraw(record, context, eligible, attempt) {
+  const game = record.public;
+  record.nextDeadlineAt = 0;
+  game.opening = { attempt, eligible: [...eligible], rolls: [], settlesAt: 0 };
+  mark(game, context, 'opening-started', { round: game.round, attempt, eligible });
+}
+
+function openingRoll(record, slot, context) {
+  const game = record.public;
+  const draw = game.opening;
+  requireThat(game.status === 'opening', 409, 'This round has no opening roll.');
+  requireThat(draw.eligible.includes(slot), 403, 'Only tied players can roll again.');
+  requireThat(!draw.rolls.some(roll => roll.slot === slot), 409, 'You already rolled.');
+  requireThat(context.now >= draw.settlesAt, 409, 'Wait for the die to settle.');
+  const face = context.dice[0];
+  const durationMs = game.settings.rollDurationMs;
+  draw.rolls.push({ slot, face });
+  draw.settlesAt = context.now + durationMs;
+  if (draw.rolls.length === draw.eligible.length) {
+    draw.resolvesAt = draw.settlesAt + openingResultMs;
+    record.nextDeadlineAt = draw.resolvesAt;
+  }
+  mark(game, context, 'opening-roll', {
+    round: game.round, attempt: draw.attempt, slot, face, durationMs, settlesAt: draw.settlesAt
+  });
+}
+
+function resolveDraw(record, context) {
+  const game = record.public;
+  const { attempt, eligible, rolls } = game.opening;
+  const high = Math.max(...rolls.map(roll => roll.face));
+  const leaders = eligible.filter(slot => rolls.some(roll => roll.slot === slot && roll.face === high));
+  if (leaders.length > 1) {
+    beginDraw(record, context, leaders, attempt + 1);
+    return;
+  }
+  delete game.opening;
+  game.status = 'playing';
+  game.firstSlot = leaders[0];
+  mark(game, context, 'opening-won', { slot: game.firstSlot, round: game.round });
+  beginTurn(record, game.firstSlot, context);
+}
+
+function roundOrder(game) {
+  const order = game.turnOrder;
+  const start = order.indexOf(game.firstSlot);
+  return start > 0 ? [...order.slice(start), ...order.slice(0, start)] : order;
+}
+
 function beginTurn(record, slot, context, ordinal = 1) {
   const game = record.public;
-  const index = game.turnOrder.indexOf(slot);
+  const order = roundOrder(game);
+  const index = order.indexOf(slot);
   const column = game.ruleset === columnRuleset;
   const hasNext = game.round < game.max_rounds || (column && ordinal < turnsPerColumn);
-  const nextSlot = index + 1 < game.turnOrder.length ? game.turnOrder[index + 1] :
-    hasNext ? game.turnOrder[0] : '';
+  const nextSlot = order[index + 1] ?? (hasNext && !(game.openingRoll && ordinal === turnsPerColumn) ? order[0] : '');
   const duration = game.settings.timerSeconds * 1000;
   const deadlineAt = duration ? context.now + duration : 0;
   game.turn = {
@@ -146,7 +210,7 @@ function confirm(record, option, context, timedOut) {
   if (upperBonus) mark(game, context, 'bonus-awarded', { slot, round: score.round, bonus: upperBonus, bonusType: 'upper' });
   if (score.extra) mark(game, context, 'bonus-awarded', { slot, round: score.round, bonus: 100, bonusType: 'yahtzee' });
   mark(game, context, 'turn-completed', { slot, round: score.round, ...(column ? { ordinal } : {}) });
-  if (game.turnOrder.at(-1) !== slot) {
+  if (roundOrder(game).at(-1) !== slot) {
     beginTurn(record, nextSlot, context, ordinal);
     return;
   }
@@ -162,8 +226,7 @@ function confirm(record, option, context, timedOut) {
       delete game.turn;
       return;
     }
-    game.round++;
-    beginTurn(record, game.turnOrder[0], context);
+    beginNextRound(record, context);
     return;
   }
   game.status = 'finished';
@@ -178,7 +241,7 @@ function confirm(record, option, context, timedOut) {
 function recordRoll(game, context) {
   const turn = game.turn;
   const previousDice = turn.dice;
-  const durationMs = context.animationMs ?? rollDurationMs;
+  const durationMs = context.animationMs ?? game.settings.rollDurationMs;
   turn.dice = context.dice.map((face, index) => turn.held[index] ? previousDice[index] : face);
   turn.rolls++;
   turn.yahtzee = turn.dice.every(face => face === turn.dice[0]);
@@ -233,11 +296,16 @@ function normalizedRecord(record) {
 }
 
 export function elapse(record, context) {
-  if (!record?.nextDeadlineAt || record.nextDeadlineAt > context.now || record.public.status !== 'playing') {
+  if (!record?.nextDeadlineAt || record.nextDeadlineAt > context.now || !['opening','playing'].includes(record.public.status)) {
     return record;
   }
   const next = normalizedRecord(record);
   const game = next.public;
+  if (game.status === 'opening') {
+    updateVersion(game, context.now);
+    resolveDraw(next, context);
+    return next;
+  }
   const { turn } = game;
   if (game.players[Number(turn.slot)].robot) {
     updateVersion(game, context.now);
@@ -320,9 +388,8 @@ function applyAdmin(record, request, context) {
       requireSetup(game);
       requireThat(players.length >= 2 && players.every(player => player.name), 409, 'Start requires at least two named players.');
       delete game.readySeats;
-      game.status = 'playing';
       mark(game, context, 'game-started');
-      beginTurn(record, game.turnOrder[0], context);
+      beginRound(record, context);
       break;
     case 'extend': {
       requirePlaying(game);
@@ -385,8 +452,7 @@ function beginNextRound(record, context) {
   const game = record.public;
   delete game.readySeats;
   game.round++;
-  game.status = 'playing';
-  beginTurn(record, game.turnOrder[0], context);
+  beginRound(record, context);
 }
 
 function applyProfile(game, access, request) {
@@ -406,6 +472,7 @@ function applyProfile(game, access, request) {
 
 function applyPlayer(record, slot, request, context) {
   const game = record.public;
+  if (request.action === 'opening-roll') return openingRoll(record, slot, context);
   if (request.action === 'name') {
     requireSetup(game);
     game.players[Number(slot)].name = readName(request.name);
@@ -462,6 +529,10 @@ function createGame(uid, request, context) {
       { timerSeconds: solo ? 0 : 60, timeoutPolicy: 'warning' }),
     players: [], turnOrder: [], events: []
   };
+  if (!solo && request.openingRoll === true) {
+    game.openingRoll = true;
+    if ([1000, 2000, 3000].includes(request.rollDurationMs)) game.settings.rollDurationMs = request.rollDurationMs;
+  }
   mark(game, context, 'game-created');
   const record = { hostUid: uid, nextDeadlineAt: 0, public: game };
   if (solo) {

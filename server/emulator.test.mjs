@@ -38,6 +38,40 @@ function success(result) {
   return result.data;
 }
 
+test('opening roll races commit once and the watcher advances without client commands', async () => {
+  const health = await (await fetch(api+'/health')).json();
+  assert.equal(health.openingRollSupported,true);
+  const [host,a,b] = await Promise.all([adminIdentity(),login(),login()]);
+  const gameId = id();
+  const action = (actor,version,action,fields) => post('actions',actor,{gameId,version,requestId:id(),action,...fields});
+  const create = success(await action(host,undefined,'create',{name:'Draw',rounds:1,openingRoll:true,rollDurationMs:1000}));
+  assert.equal(create.openingRollSupported,true);
+  try {
+    success(await action(host,1,'add',{name:'A',playerUid:a.uid}));
+    success(await action(host,2,'add',{name:'B',playerUid:b.uid}));
+    const start = success(await action(host,3,'start')).public;
+    assert.equal(start.status,'opening');
+    const race = await Promise.all([a,b].map(actor=>action(actor,start.version,'opening-roll')));
+    assert.deepEqual(race.map(item=>item.status).sort(),[200,409]);
+    const first = race.find(item=>item.status===200).data.public;
+    assert.equal(first.opening.rolls.length,1);
+    const remaining = race[0].status===200 ? b : a;
+    await delay(1050);
+    const latest = success(await post('session',remaining,{gameId})).public;
+    assert.deepEqual(latest.opening,first.opening);
+    const last = success(await action(remaining,latest.version,'opening-roll')).public;
+    assert.equal(last.opening.resolvesAt,last.opening.settlesAt+1800);
+    const [high,low] = last.opening.rolls.sort((x,y)=>y.face-x.face);
+    await delay(3000);
+    const result = success(await post('session',a,{gameId})).public;
+    if (high.face === low.face) assert.equal(result.opening.attempt,2);
+    else assert.equal(result.turn.slot,high.slot);
+    assert.deepEqual(result.turnOrder,['0','1']);
+  } finally {
+    success(await post('delete',host,{gameId}));
+  }
+});
+
 test('approved admins can re-share the current private invitation across accounts', async () => {
   const [first,second,player,next] = await Promise.all([adminIdentity(),adminIdentity(),login(),login()]);
   const gameId = id(), seed = id(), replacement = id();
