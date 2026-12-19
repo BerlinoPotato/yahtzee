@@ -1,12 +1,14 @@
 # Yahtzee Live status
 
-## Thai player language · 0.29.0 local candidate
+## Thai player language · 0.29.0 live
 
 [Plan](superpowers/plans/2026-12-19-thai.md). The client offers a per-browser Thai preference, a Thai invitation and separate result file language. The admin dashboard remains English. Offline assets include Noto Sans Thai under the SIL Open Font License. No rules, service or scoring change.
 
 Local Chrome checks covered offline reload, cancellation, player names, round and final results, and separate Physical and Online sessions for direct and pasted invitations. QR decoding passed with the sample badge. Both independent review findings were reproduced and corrected. Custom names matching built-in robot names remain unchanged. Direct Thai transfers validate before choosing Thai, and the language hint is consumed on that navigation.
 
-On 2026-12-19 all 208 unit and engine tests passed. Headless Chrome passed Offline Solo restart, profiles, strategy, round flow, confirmation, Thai and English restoration, both invitation modes, code and PIN races, QR decoding, returning seats and a full two-player Online round with a spectator on the local 0.14.1 service. Chrome simulation does not verify native share sheets or hardware. Pages verification pending.
+On 2026-12-19 all 208 unit and engine tests passed. Headless Chrome passed Offline Solo restart, profiles, strategy, round flow, confirmation, Thai and English restoration, both invitation modes, code and PIN races, QR decoding, returning seats and a full two-player Online round with a spectator on the local 0.14.1 service. Chrome simulation does not verify native share sheets or hardware.
+
+[Pages run 50506880479](https://github.com/BerlinoPotato/yahtzee/actions/runs/50506880479) published 381f73f on 2026-12-19. All 13 checked client assets matched the release and the worker included the font module. On the published site, headless Chrome switched to Thai, reloaded a saved Solo hand offline with Noto Sans Thai, opened and cancelled score confirmation, and restored English with the same dice.
 
 ## Resume and cold-start sound · 0.28.0 live
 
