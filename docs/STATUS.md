@@ -1,10 +1,12 @@
 # Yahtzee Live status
 
-## Physical Dice boarding pass · client 0.26.1
+## Physical Dice boarding pass · client 0.26.1 live
 
 [Plan](superpowers/plans/2026-12-19-physical-badge.md). The Players list uses Invite badge for existing and new invitations. The pass uses the original code service and the game’s round count. Issuing a replacement retires the previous code and PIN but preserves the direct player link. If the image cannot load, the code and PIN remain available.
 
 December 19 verification passed 47 focused checks and both invitation flows with separate host and guest sessions on the Auth and Database emulators. An in-progress Physical game passed reload, reissue, link continuity, manual and prefilled code entry, wrong PIN, concurrent claim and return. The initial guest check timed out on a game name hidden in the closed Game menu. Repeating it with the menu open verified the correct game. Native sharing and clipboard were simulated. No production game was changed.
+
+[Pages run 50473224962](https://github.com/BerlinoPotato/yahtzee/actions/runs/50473224962) published 578bc63. A fingerprint check while deployment was running still saw the prior worker. After completion all three changed client files and the new worker matched. The live Physical host view rendered three invitation buttons and a six-round pass for Keng with simulated issuance. Direct QR seat entry is a separate proposal. Current QR links fill the code and still require the PIN.
 
 ## Round polish and boarding pass · 0.26.0 client live and 0.14.1 service pending
 

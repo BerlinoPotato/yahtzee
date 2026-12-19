@@ -15,4 +15,4 @@ Private link continuity, code replacement, legacy service responses, PIN separat
 
 ### Task 2. Release
 - [x] Bump client and worker versions. Run focused suites and review the diff.
-- [ ] Record results in docs/STATUS.md and publish only with approval. Verify published assets and the public code entry screen.
+- [x] Record results in docs/STATUS.md and publish only with approval. Verify published assets and the public code entry screen.
