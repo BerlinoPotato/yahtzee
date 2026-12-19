@@ -86,7 +86,7 @@ function publicView(raw) {
 
 export function session(record, uid, isAdmin = false, isSoloApproved = false, accessScope) {
   requireThat(record?.public, 404, 'Game not found.');
-  const features = {profiles:true, readySupported:true, diceSetsSupported:true};
+  const features = {profiles:true, readySupported:true, autoReadySupported:true, diceSetsSupported:true};
   if (accessScope === 'admin') {
     requireThat(isAdmin, 403, 'Administrator access is required.');
     return { ...features, role: 'admin', public: publicView(record.public) };
@@ -266,6 +266,7 @@ function bindSlot(record, slot, {playerUid, inviteSeed}) {
   record.issued[key] = true;
   record.owners ??= {};
   record.owners[slot] = playerUid;
+  delete record.public.readySeats?.[slot];
   const player = record.public.players[Number(slot)];
   if (inviteSeed !== undefined) {
     requireThat(validGameId(inviteSeed), 400, 'Invalid invitation.');
@@ -318,6 +319,7 @@ function applyAdmin(record, request, context) {
     case 'start':
       requireSetup(game);
       requireThat(players.length >= 2 && players.every(player => player.name), 409, 'Start requires at least two named players.');
+      delete game.readySeats;
       game.status = 'playing';
       mark(game, context, 'game-started');
       beginTurn(record, game.turnOrder[0], context);
@@ -351,14 +353,22 @@ function readyForRound(record, access, request, context) {
   const game = record.public;
   requireThat(access.role === 'player' && game.players[Number(access.slot)]?.robot !== true,
     403, 'Only a human player can mark their seat ready.');
-  requireThat(game.status === 'intermission' && game.round === request.round &&
-    game.round < game.max_rounds, 409, 'This round is no longer waiting for players.');
-  game.readyRounds = true;
+  const setup = game.status === 'setup' && !game.solo && request.round === 0;
+  requireThat(setup || (game.status === 'intermission' && game.round === request.round &&
+    game.round < game.max_rounds), 409, 'This round is no longer waiting for players.');
+  if (game.readySeats?.[access.slot]) return false;
   game.readySeats ??= {};
   game.readySeats[access.slot] = true;
+  if (setup) {
+    // Only readiness changed since this version. A simultaneous setup edit is still valid.
+    record.arrivalsSince ??= game.version - 1;
+    return true;
+  }
+  game.readyRounds = true;
   if (game.players.every(player => player.robot || game.readySeats[player.id])) {
     beginNextRound(record, context);
   }
+  return true;
 }
 
 function startNextRound(record, access, context) {
@@ -497,14 +507,19 @@ export function transition(record, uid, request, context, isAdmin = false, isSol
       requireThat(receipt.fingerprint === fingerprint, 409, 'This request ID was already used.');
       return { record, response: { ...access, ...(receipt.slot === undefined ? {} : { slot: receipt.slot }) }, replayed: true };
     }
-    requireThat(request.action === 'ready' || record.public.version === request.version, 409, 'The game changed. Review its latest state before trying again.');
+    const onlyArrivals = record.public.status === 'setup' && Number.isInteger(record.arrivalsSince) &&
+      Number.isInteger(request.version) && request.version >= record.arrivalsSince && request.version < record.public.version;
+    requireThat(request.action === 'ready' || onlyArrivals || record.public.version === request.version, 409, 'The game changed. Review its latest state before trying again.');
     next = normalizedRecord(record);
     updateVersion(next.public, context.now);
+    if (request.action !== 'ready') delete next.arrivalsSince;
     if (request.readyRounds === true) {
       next.public.readyRounds = true;
       next.public.roundPodium = true;
     }
-    if (request.action === 'ready') readyForRound(next, access, request, context);
+    if (request.action === 'ready') {
+      if (!readyForRound(next, access, request, context)) return {record,response:access,replayed:true};
+    }
     else if (request.action === 'profile') applyProfile(next.public, access, request);
     else if (request.action === 'profiles') {
       const entries=request.changes;

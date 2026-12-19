@@ -472,3 +472,45 @@ test('human seats independently ready the same round; the last seat starts its t
   assert.equal(transition(room,bob,other,at(10000)).replayed,true);
   assert.throws(()=>move(room,alice,'ready',{round:1}),status(409));
 });
+
+test('setup arrivals show only verified seats, never start the clock and do not invalidate a concurrent Start',()=>{
+  let room=lobby();
+  assert.equal(session(room,alice).autoReadySupported,true);
+  const start=command(room,'start');
+  const arrive=command(room,'ready',{round:0,slot:'1'});
+  assert.throws(()=>transition(room,host,arrive,at(),true),status(403));
+  assert.throws(()=>transition(room,'unknown',arrive,at()),status(403));
+  assert.throws(()=>move(room,alice,'ready',{round:1}),status(409));
+  room=transition(room,alice,arrive,at()).record;
+  assert.deepEqual(room.public.readySeats,{'0':true});
+  assert.deepEqual(move(room,alice,'ready',{round:0}),room);
+  room=transition(room,bob,arrive,at()).record;
+  assert.equal(room.public.status,'setup');
+  assert.ok(!room.public.turn && !room.nextDeadlineAt);
+  room=transition(room,host,start,at(1234),true).record;
+  assert.equal(room.public.turn.startedAt,1234);
+  assert.equal(room.public.readySeats,undefined);
+  assert.throws(()=>move(room,alice,'ready',{round:0}),status(409));
+});
+test('seat rotation clears arrival and real setup edits still invalidate stale Start',()=>{
+  let room=lobby();
+  const stale=command(room,'start');
+  room=move(room,alice,'ready',{round:0});
+  room=move(room,host,'rotate',{slot:'0',playerUid:'newOwner'});
+  assert.ok(!room.public.readySeats?.['0']);
+  assert.throws(()=>move(room,alice,'ready',{round:0}),status(403));
+  room=move(room,'newOwner','ready',{round:0});
+  assert.throws(()=>transition(room,host,stale,at(),true),status(409));
+  room=move(room,host,'start');
+  room.public.status='intermission';delete room.public.turn;
+  assert.throws(()=>move(room,bob,'ready',{round:0}),status(409));
+  room=move(room,bob,'ready',{round:1});
+  assert.deepEqual(move(room,bob,'ready',{round:1}),room);
+  room=move(room,host,'rotate',{slot:'1',playerUid:'nextBob'});
+  assert.ok(!room.public.readySeats?.['1']);
+  room=move(room,'newOwner','ready',{round:1});
+  assert.equal(room.public.status,'intermission');
+  room=move(room,'nextBob','ready',{round:1});
+  assert.equal(room.public.round,2);
+  assert.equal(room.public.status,'playing');
+});
