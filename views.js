@@ -426,7 +426,7 @@ export function soloScorecard(game, human, round, currentCell, showRound = false
   const headings = columns.map(({player}) => '<th scope="col"' +
     (profileAccess?.(player) ? ' data-profile-seat="'+escape(player.id)+'" tabindex="0" aria-haspopup="dialog"' : '') +
     (player.id === rollingId ? ' aria-current="true"' : '') +
-    (offline || together ? ' title="' + escape(playerName(player)) + '"' : '') + '>' + diceSetIcon(player) + avatarMarkup(player) + escape(playerName(player)) + (together && player.id === human.id ? ' (you)' : '') +
+    (offline || together ? ' title="' + escape(playerName(player)) + '"' : '') + '>' + diceSetIcon(player) + avatarMarkup(player) + escape(playerName(player)) +
     (offline || physical ? '' : '<small>' + (player.id === human.id ? 'You' : 'Robot') + '</small>') + '</th>').join('');
   const rows = CATEGORIES.map((rules,category) => '<tr>' + categoryHeading(rules,category,offline) +
     columns.map(({player,entries,latest}) => scoringCell(entries.find(entry => entry.category === category),
@@ -592,7 +592,7 @@ export function trayPositionControl() {
 export function teamMenu(game, label, controls) {
   return '<div class="team-menu"><details class="score-settings"><summary aria-label="Game menu"><span class="team-menu-label">' + escape(label) +
     '</span><span aria-hidden="true">▾</span></summary><div class="team-menu-panel"><strong>' + escape(game.name) +
-    ' · Round ' + Number(game.round) + '</strong>' + controls + '<a href="#">Games</a></div></details></div>';
+    ' · Round ' + Number(game.round) + '</strong>' + controls + '<button type="button" data-install-game>Add to Home Screen</button><a href="#">Games</a></div></details></div>';
 }
 
 function physicalBoard(model,game,player){

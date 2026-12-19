@@ -265,6 +265,8 @@ export function createRoundUI(){
     if(opening.content===markup)return;
     opening.content=markup;
     opening.innerHTML=markup;
+    syncSound();
+    sound.prepare(opening);
     const rollKey=attempt+'-'+rolling;
     if(rolling&&heard!==rollKey){
       heard=rollKey;
@@ -284,7 +286,7 @@ export function createRoundUI(){
       if(e.target.closest('[data-advance]'))advance(tie);
     };
   }
-  function closeOpening(){clearStage();opening?.close();opening?.remove();opening=null}
+  function closeOpening(){if(opening)sound.prepare(null);clearStage();opening?.close();opening?.remove();opening=null}
   function closeResults(){
     if(resultSound){resultSound.stop();resultSound=null}
     results?.close();results?.remove();results=null;

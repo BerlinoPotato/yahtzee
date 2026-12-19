@@ -52,6 +52,31 @@ export function createDiceAudio({
   let bus;
   let noise;
   let bounce;
+  let promptHost, prompt, promptTimer;
+  function updatePrompt() {
+    clearTimeout(promptTimer);
+    if (!promptHost || !preferences.enabled || !preferences.volume || hidden() || ctx?.state === 'running') {
+      prompt?.remove();
+      return;
+    }
+    promptTimer = setTimeout(() => {
+      if (!promptHost?.isConnected || canPlay() || hidden()) return;
+      if (!prompt) {
+        prompt = document.createElement('button');
+        prompt.type = 'button';
+        prompt.dataset.enableAudio = '';
+        prompt.textContent = '♫ Enable sound';
+        prompt.onclick = () => recover();
+      }
+      if (prompt.parentNode !== promptHost) promptHost.append(prompt);
+    }, 250);
+  }
+  function prepare(host) {
+    promptHost = host;
+    if (host) recover();
+    updatePrompt();
+  }
+
   let bounceLoading;
   let shoutLoading;
   let playbackGeneration = 0;
@@ -65,10 +90,11 @@ export function createDiceAudio({
   }
 
   async function playRecording(cue) {
-    if (ctx?.state === "closed") recover();
+    if (ctx?.state === 'closed') recover();
     const generation = playbackGeneration;
     if (!preferences.enabled || !preferences.volume || hidden() || !ctx) return;
-    if (!canPlay() && !await unlock()) return;
+    // A blocked resume may resolve on a gesture minutes later. Never queue that roll.
+    if (!canPlay()) { recover(); return; }
     const recording = cue === 'roll' ? bounceLoading :
       shoutLoading ??= loadClip('./yahtzee-shout.wav', ctx);
     const clip = await recording;
@@ -85,13 +111,17 @@ export function createDiceAudio({
 
   function set(settings) {
     preferences = normalize({ ...preferences, ...settings });
+    if (promptHost) updatePrompt();
     if (bus) bus.gain.value = preferences.enabled ? preferences.volume : 0;
     if (!preferences.enabled || preferences.volume === 0) stopTransients();
     try { storage?.setItem(KEY, JSON.stringify(preferences)); } catch { /* Optional storage. */ }
   }
 
   function recover() {
-    if (ctx && preferences.enabled && preferences.volume && !hidden()) return unlock();
+    if ((ctx || promptHost) && preferences.enabled && preferences.volume && !hidden()) {
+      if (promptHost) updatePrompt();
+      return unlock();
+    }
   }
 
   async function unlock() {
@@ -104,6 +134,7 @@ export function createDiceAudio({
       if (!ctx) {
         ctx = audioFactory();
         if (!ctx) return false;
+        ctx.onstatechange = updatePrompt;
         bus = ctx.createGain();
         bus.gain.value = preferences.enabled ? preferences.volume : 0;
         bus.connect(ctx.destination);
@@ -229,11 +260,13 @@ export function createDiceAudio({
   }
 
   function dispose() {
+    prepare(null);
+    if (ctx) ctx.onstatechange = null;
     stopRoll();
     stopTransients();
     ctx?.close().catch(() => {});
     ctx = bus = noise = bounce = null;
   }
   return { get preferences() { return { ...preferences }; }, get ready() { return ctx?.state === 'running'; },
-    unlock, recover, play, playRecording, startRoll, stopRoll, set, pause, dispose };
+    unlock, recover, prepare, play, playRecording, startRoll, stopRoll, set, pause, dispose };
 }

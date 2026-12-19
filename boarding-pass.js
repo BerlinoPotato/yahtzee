@@ -1,7 +1,7 @@
 import qrcode from './js/qrcode.mjs';
 
 // Render once so the preview, download and native share all use the same pixels.
-async function drawPass({player,game,pin},rounds,code,url) {
+async function drawPass({player,game,pin},rounds,code,url,close=false) {
   const logo=new Image();
   logo.src=new URL('./yahtzee-online-180.png',import.meta.url);
   await logo.decode();
@@ -30,7 +30,7 @@ async function drawPass({player,game,pin},rounds,code,url) {
   box(0,0,420,77,blue);
   ctx.drawImage(logo,22,19,39,39);
   label('Yahtzee Live',69,46,20,'white',170);
-  label('PLAYER PASS',394,46,14,'white',135,'right');
+  label('PLAYER PASS',close?353:394,46,14,'white',close?100:135,'right');
   label('PLAYER',26,115,14,blue,200);
   label(player,22,178,64,navy,260);
   box(301,98,93,89,'#e2efff',14);
@@ -107,19 +107,26 @@ export async function boardingPass(result,rounds,path) {
   return section;
 }
 
-export async function showGuestPass(app,read,active,start) {
+export async function showGuestPass(app,read,active,start,options={}) {
   const card=document.createElement('article');
   card.className='guest-pass';
   app.replaceChildren(card);
+  const close=document.createElement('button');
+  close.className='dismiss-pass';
+  close.setAttribute('aria-label','Cancel');
+  close.textContent='×';
+  close.onclick=()=>{if(active())options.cancel?.()};
+  function dismissible(){if(options.cancel)card.append(close)}
   function message(text,retry=false) {
     const status=document.createElement('p');
     status.setAttribute('role','status');
     status.textContent=text;
     card.replaceChildren(status);
+    dismissible();
     if(retry){
       const button=document.createElement('button');
       button.textContent='Try again';
-      button.onclick=()=>showGuestPass(app,read,active,start);
+      button.onclick=()=>showGuestPass(app,read,active,start,options);
       card.append(button);
     }
   }
@@ -131,10 +138,11 @@ export async function showGuestPass(app,read,active,start) {
     if(!active())return;
     if(!player || player.robot)throw {status:403};
     if(game.status==='finished')return message('This game has ended. Ask the host for a new game invitation.');
+    if(options.resume && ['playing','opening','intermission'].includes(game.status))return start(true);
     const name=player.name||'Player '+(Number(player.id)+1);
     const label=name+' · '+game.name+' · '+game.max_rounds+' rounds';
     try{
-      const top=await drawPass({player:name,game:game.name},game.max_rounds);
+      const top=await drawPass({player:name,game:game.name},game.max_rounds,undefined,undefined,!!options.cancel);
       top.setAttribute('role','img');
       top.setAttribute('aria-label',label);
       card.replaceChildren(top);
@@ -151,6 +159,7 @@ export async function showGuestPass(app,read,active,start) {
       start();
     };
     card.append(info,button);
+    dismissible();
   }catch(error){
     if(!active())return;
     if([401,403,404].includes(error.status))message('This player link is no longer available. Ask the host for a fresh badge.');

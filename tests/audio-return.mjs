@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {startAsHuman} from './offline-draw.mjs';
 
 const site='http://127.0.0.1:'+(process.env.SITE_PORT||4175)+'/yahtzee/offline.html';
-const browser=await chromium.launch({channel:'chrome'});
+const browser=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required']});
 try{
   const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,reducedMotion:'reduce'});
   page.setDefaultTimeout(10000);
@@ -40,5 +40,11 @@ try{
   assert.equal(await page.evaluate(()=>clips),before.clips);
   await roll.tap();
   await page.waitForFunction(n=>clips>n,before.clips);
+  await page.locator('[data-online="select"][data-id="12"]').first().tap();
+  await page.locator('.confirm-layer [data-online="confirm"]').tap();
+  await page.waitForFunction(()=>document.querySelector('#offline-title')?.textContent.includes('is playing'));
+  await page.reload();
+  await page.waitForFunction(()=>window.clips>0);
+  console.log('PASS robot roll on reload without input');
   console.log('PASS hidden, visible, closed contexts, pageshow, no stale clip and next roll playback.');
 }finally{await browser.close()}

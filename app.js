@@ -1,4 +1,4 @@
-import {updateCodeEntry,setPassResolver,rememberSeat} from './invite-ui.js';
+import {updateCodeEntry,setPassResolver,rememberSeat,savedPlayerHash} from './invite-ui.js';
 import './js/score-compare.js';
 import { scoreOptions, scoresForRound } from './js/dice-scoring.mjs';
 import { FirebaseGame, createFirebaseClient, clearPhysicalInvites, listPhysicalGames, deletePhysicalGame } from './firebase-provider.js';
@@ -216,25 +216,56 @@ joinSeat.querySelector('form').onsubmit = event => {
   input.value='';
   location.hash=hash;
 };
-transferSeat.querySelector('button').onclick = async () => {
+const guide=document.querySelector('#install-guide');
+let installPrompt;
+window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault();
+  installPrompt=event;
+});
+window.addEventListener('appinstalled',()=>{
+  installPrompt=null;
+  document.documentElement.classList.add('app-installed');
+});
+document.addEventListener('click',async event=>{
+  if(!event.target.closest('[data-install-game]') || standalone())return;
+  if(installPrompt){
+    const prompt=installPrompt;
+    installPrompt=null;
+    try{await prompt.prompt();return;}catch{ /* Show browser instructions instead. */ }
+  }
+  guide.querySelector('[data-guide]').textContent=/\bLine\//i.test(navigator.userAgent)
+    ? 'Open this page in Safari or Chrome from the LINE menu. You can keep playing here.'
+    : /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)
+    ? 'In Safari, tap Share → Add to Home Screen. Turn on Open as Web App, then tap Add.'
+    : 'In your browser menu, choose Install app or Add to Home screen.';
+  guide.showModal();
+});
+guide.onclose=()=>{
+  guide.querySelector('input').value='';
+  guide.querySelector('input').hidden=true;
+  guide.querySelector('[role=status]').textContent='';
+};
+guide.querySelector('[data-copy-seat]').onclick=()=>copyInvitation(guide);
+transferSeat.querySelector('button').onclick=()=>copyInvitation(transferSeat);
+async function copyInvitation(panel) {
   const hash=playerInviteHash(location.href,location.href);
   if (!hash) return;
   const invite=new URL('./',location.href);
   invite.hash=hash;
   try {
     await navigator.clipboard.writeText(invite.href);
-    if(location.hash===hash)transferSeat.querySelector('[role=status]').textContent='Copied. Open Yahtzee on your Home Screen.';
+    if(location.hash===hash)panel.querySelector('[role=status]').textContent='Copied. Open Yahtzee on your Home Screen.';
   } catch {
     if(location.hash!==hash)return;
-    const input=transferSeat.querySelector('input');
+    const input=panel.querySelector('input');
     input.value=invite.href;input.hidden=false;input.focus();input.select();
-    transferSeat.querySelector('[role=status]').textContent='Copy the selected link.';
+    panel.querySelector('[role=status]').textContent='Copy the selected link.';
   }
-};
+}
 function showPlayerEntry(route) {
   const join=route.kind==='home' && !route.solo && !route.inviteSolo;
-  const handoff=route.kind==='play' && !!route.secret && !navigator.standalone &&
-    !matchMedia('(display-mode: standalone)').matches;
+  if(guide.open)guide.close();
+  const handoff=route.kind==='play' && !!route.secret && !standalone() && /\bLine\//i.test(navigator.userAgent);
   playerEntry.hidden=!join&&!handoff;
   updateCodeEntry(join);
   joinSeat.hidden=!join;transferSeat.hidden=!handoff;
@@ -242,7 +273,7 @@ function showPlayerEntry(route) {
   transferSeat.querySelector('input').value='';
   transferSeat.querySelector('input').hidden=true;
   transferSeat.querySelector('[role=status]').textContent='';
-  transferSeat.open=handoff && /\bLine\//i.test(navigator.userAgent);
+  transferSeat.open=handoff;
 }
 
 function openRoute() {
@@ -260,6 +291,7 @@ function openRoute() {
   const gated = protectedRoute && account.status !== 'allowed';
   const uid = protectedRoute && !gated ? account.user.uid : null;
   if (current?.hash === location.hash && !gated && !current.gated && current.uid === uid) return;
+  const previous=current?.route.kind==='play' && current.route.secret ? current.hash : '';
   clearTimeout(current?.podiumTimer);
   current?.provider?.close();
   setPassResolver(null);
@@ -284,13 +316,20 @@ function openRoute() {
       const game=session.public;
       return {game,player:Object.values(game.players||{}).find(p=>p && String(p.id)===String(session.slot))};
     };
-    import('./boarding-pass.js').then(({showGuestPass})=>{
-      if(active())showGuestPass(app,read,active,()=>{
-        const url=new URL('./',location.href);
-        url.hash=state.hash.slice('#pass/'.length);
-        rememberSeat(url.href).catch(()=>{});
-        location.replace(url.href);
-      });
+    const target='#'+state.hash.slice('#pass/'.length);
+    Promise.all([import('./boarding-pass.js'),savedPlayerHash()]).then(([{showGuestPass},saved])=>{
+      if(!active())return;
+      const prior=previous || (saved!==target?saved:'');
+      const cancel=()=>location.replace(prior || '#');
+      const start=async resumed=>{
+        if(!resumed){
+          const url=new URL('./',location.href);
+          url.hash=target;
+          try {await rememberSeat(url.href);} catch { /* Storage is optional. */ }
+        }
+        if(active())location.replace(target);
+      };
+      return showGuestPass(app,read,active,start,{resume:(previous||saved)===target,cancel});
     }).catch(()=>{if(active())app.textContent='Could not load your pass. Reconnect and reload this page.';});
     return;
   }
@@ -753,4 +792,15 @@ catalog.addEventListener('click', async event => {
   if (catalogState === state) await loadCatalog(state,message);
 });
 
-openRoute();
+const standalone=()=>navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+async function launch(){
+  if(standalone())document.documentElement.classList.add('app-installed');
+  // Only an icon launch at the app root resumes. Games and explicit routes still work.
+  if(standalone() && !location.hash && !location.search){
+    const saved=await savedPlayerHash();
+    if(current || location.hash)return;
+    if(saved){location.replace('#pass/'+saved.slice(1));return;}
+  }
+  openRoute();
+}
+launch();

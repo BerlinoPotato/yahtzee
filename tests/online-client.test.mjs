@@ -277,7 +277,8 @@ test('the viewer stays first and the remaining seats follow the fixed circular o
   for(const active of ['0','1','2']){
     game.turn.slot=active;
     const head=render().match(/class="[^"]*solo-score-table[^"]*"[^]*?<thead>(.*?)<\/thead>/)[1];
-    assert.match(head,/Cy \(you\).*&lt;img src=x&gt;.*Bo/);
+    assert.match(head,/Cy<\/th>.*&lt;img src=x&gt;.*Bo/);
+    assert.doesNotMatch(head,/\(you\)/);
     assert.deepEqual([...head.matchAll(/data-profile-seat="(\d+)"/g)].map(m=>m[1]),['2']);
   }
 });

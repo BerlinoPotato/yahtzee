@@ -3,7 +3,7 @@
   "name": "Yahtzee (offline)",
   "short_name": "Yahtzee (offline)",
   "start_url": "./offline.html",
-  "scope": "./",
+  "scope": "./offline.html",
   "display": "standalone",
   "background_color": "#fffdf4",
   "theme_color": "#dceaf1",

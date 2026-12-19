@@ -33,6 +33,12 @@ async function lastSeat() {
     if(row)return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:row.iv},row.key,row.data));
   } finally {db.close();}
 }
+export async function savedPlayerHash(){
+  try {
+    const hash=playerInviteHash(await lastSeat(),location.href);
+    return hash && readRoute(hash).kind==='play' ? hash : '';
+  } catch {return '';}
+}
 let prefill='',home=false,available=false,device='',revision=0;
 
 async function request(action,body,token) {

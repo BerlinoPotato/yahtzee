@@ -13,6 +13,7 @@ test('Offline Solo is available directly without an authenticated cloud session'
 test('the installable app launches directly into device-only Solo', async () => {
   const manifest = JSON.parse(await readFile(new URL('../offline.webmanifest', import.meta.url)));
   assert.equal(manifest.start_url, './offline.html');
+  assert.equal(manifest.scope,manifest.start_url);
   assert.equal(manifest.display, 'standalone');
   for (const file of [manifest.start_url, ...manifest.icons.map(icon => icon.src)]) {
     assert.ok(assets.includes(file.replace(/^\.\//, '')), file);

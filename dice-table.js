@@ -467,6 +467,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
   for (const button of rollButtons) button.addEventListener('click', event => {
     if (!button.disabled && button.dataset.rollUnavailable !== 'true' && (!suppressPointerClick || !event.detail)) onThrow?.();
   });
+  sound.prepare(root);
   const recoverAudio = () => sound.recover();
   function restoreAudio(event) {
     if (!event.isTrusted || doc.hidden || !sound.preferences.enabled || !sound.preferences.volume || sound.ready) return;

@@ -54,7 +54,16 @@ try {
     await a.waitForURL(/#(?:online\/)?play\//);
     if(!online)await a.getByLabel('Game menu',{exact:true}).click();
     await a.locator('#app').getByText('Sunday Table',{exact:false}).first().waitFor();
-    if(!online)assert.ok(a.url().endsWith(oldLink.secret));
+    if(!online){
+      assert.ok(a.url().endsWith(oldLink.secret));
+      await a.goto(pass);
+      await a.locator('.together-board').waitFor({timeout:5000});
+      assert.equal(await a.getByText('Play in Home Screen app').isVisible(),false);
+      await a.getByLabel('Game menu',{exact:true}).click();
+      await a.getByRole('button',{name:'Add to Home Screen',exact:true}).click();
+      await a.locator('#install-guide').getByText('Close').click();
+      assert.ok(a.url().endsWith(oldLink.secret));
+    }
     const pin=await issued.locator('[data-pin]').textContent();
     await issued.getByText('Close').click();
     await badge.click();

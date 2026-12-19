@@ -19,10 +19,10 @@ try{
     links.push((await capturePlayerLink(host,id,String(i))).url.href);
   }
   const line = await browser.newPage({userAgent:'Mobile Line/14.0'});
-  await line.context().grantPermissions(['clipboard-read','clipboard-write']);
+  await line.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text}}}));
   await line.goto(links[0]);
   await line.locator('#transfer-seat[open] button').click();
-  const copied = await line.evaluate(()=>navigator.clipboard.readText());
+  const copied = await line.evaluate(()=>window.copied);
   assert.ok(copied === links[0]);
   await a.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
   await Promise.all([a.goto(site),b.goto(links[1]),main.goto(site+'#main/'+id)]);
