@@ -4,6 +4,8 @@
 
 [Approved review](superpowers/specs/2026-12-19-edit-robot-strategy-design.html). Robot profiles now support strategy changes from the next turn. Older saves retain Original. The bonus row shows the 63 point threshold. Three compact tray animations cycle at existing speeds, with the same saved faces and score rules. The Online client keeps manual Ready until the service advertises automatic readiness.
 
+Local verification on December 19 passed 196 unit tests, headless legacy save edits and restoration, three successive throws across both speeds, profile conflict handling, the five-robot 78-turn game and extension, held reload and finish flows, and the WebGL renderer suite. A failed landing check led to reusing the same throw on resume and allowing enough time to settle. Independent review found no blocker. The simulated 0.12.0 client retained manual Ready and code entry. Production service last reported 0.12.0 with automatic readiness unavailable.
+
 ## Online seat readiness - 0.23.0 and service 0.13.0
 
 Approved [Online readiness review](superpowers/specs/2026-12-19-online-ready-design.html). The first round still requires host Start. A connected private player screen marks only its own seat ready at setup and after the round results close. The last arrival starts the next round. Replaced links lose readiness. The client retains manual Ready on older services.

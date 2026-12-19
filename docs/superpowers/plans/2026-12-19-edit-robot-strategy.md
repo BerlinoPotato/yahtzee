@@ -5,6 +5,6 @@
 **Tech stack** Vanilla modules, Three.js, Cannon, Node tests and Playwright.
 Checkpoint due 13:29 Bangkok on December 19.
 
-- [ ] Add failing robot decision and legacy restoration checks in tests/robot-strategy.test.mjs. Validate profile edits in offline-game.js and retain the current hand's strategy.
-- [ ] Check saved profiles, bonus text and throws in headless Chrome. Update offline-ui.js, offline.html, styles, views.js and dice-scene-source.js. Rebuild and rerun with both timings.
+- [x] Add failing robot decision and legacy restoration checks in tests/robot-strategy.test.mjs. Validate profile edits in offline-game.js and retain the current hand's strategy.
+- [x] Check saved profiles, bonus text and throws in headless Chrome. Update offline-ui.js, offline.html, styles, views.js and dice-scene-source.js. Rebuild and rerun with both timings.
 - [ ] Bump release, review diff, test local continuity and manual Online fallback, fast-forward main and verify Pages and service versions.
