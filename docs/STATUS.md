@@ -1,10 +1,12 @@
 # Yahtzee Live status
 
-## Player passes and audio recovery · client 0.27.0 candidate
+## Player passes and audio recovery · client 0.27.0 live
 
 [Plan](superpowers/plans/2026-12-19-start-pass.md). The shared image and link grant player access. The host can revoke them by replacing the player link. Manual codes expire separately. Opening a pass reads the seat. Start Game enters it. The shared dice controllers restore interrupted audio on return and retry on input. No scoring, randomness, database or service changes.
 
 Local verification on 2026-12-19 passed 162 checks including audio rendering, plus headless Chrome dice rendering, real clip playback after simulated background and context loss, QR decoding at both sizes, clipboard fallback, concurrent replacement and both Firebase emulator invite flows including revocation. No iPhone hardware or native messaging app verified.
+
+[Pages run 50476956497](https://github.com/BerlinoPotato/yahtzee/actions/runs/50476956497) published 359c4bb. All nine changed static assets matched, and the deployed worker contained the updated round UI fingerprint. Headless Chrome verified the published badge and Start Game with simulated player data and tested next-roll playback offline after simulated backgrounding and closing the audio contexts. The live service still reports 0.12.0 with invitation codes enabled.
 
 ## Score confirmation · client 0.26.2 live
 

@@ -6,7 +6,7 @@ Approved review in 2026-12-19-invite-badges.html. Use Superpowers executing-plan
 - [x] Resolve the host's verified player link, render it in the QR and message, provide copy fallback and explain privacy.
 - [x] Read the seat without triggering gameplay. Show the verified player and game, Start Game, waiting and error states.
 - [x] Verify QR decoding, both emulator flows, code claims, disabled sharing, revocation and offline install.
-- [ ] Review and publish the verified Pages build.
+- [x] Review and publish the verified Pages build.
 
 ## Approved sound recovery
 
