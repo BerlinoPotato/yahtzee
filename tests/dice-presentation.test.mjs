@@ -113,3 +113,32 @@ test('sound preferences clamp invalid values and tolerate unavailable storage an
   assert.deepEqual(sound.preferences, { enabled: true, volume: 0, ticks: 'off' });
   sound.dispose();
 });
+
+test('returning restores interrupted and closed audio without replaying or unmuting', async()=>{
+  let ctx, count=0;
+  const sound=audio.createDiceAudio({audioFactory:()=>{
+    count++;
+    return ctx={state:'running',sampleRate:8,createGain:()=>({gain:{},connect(){}}),
+      createBuffer:()=>({getChannelData:()=>new Float32Array(8)}),
+      async resume(){this.state='running'},async suspend(){this.state='suspended'},async close(){this.state='closed'}};
+  }});
+  await sound.unlock();
+  ctx.state='closed';
+  assert.equal(await sound.unlock(),true);
+  assert.equal(count,2);
+  for(const state of ['suspended','interrupted']){
+    ctx.state=state;
+    await sound.recover();
+    assert.equal(sound.ready,true);
+  }
+  sound.pause();
+  sound.set({volume:0});
+  await sound.recover();
+  assert.equal(sound.ready,false);
+  sound.set({enabled:false,volume:1});
+  await sound.recover();
+  assert.equal(sound.ready,false);
+  sound.dispose();
+  await sound.recover();
+  assert.equal(count,2);
+});

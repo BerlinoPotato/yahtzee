@@ -105,6 +105,8 @@ export function createRoundUI(){
   let keyboard=false;
   const unlock=e=>{
     if(e)keyboard=e.type==='keydown';
+    syncSound();
+    if(!sound.preferences.enabled || !sound.preferences.volume || document.hidden)return;
     return sound.unlock();
   };
   const events=new AbortController();
@@ -320,7 +322,10 @@ export function createRoundUI(){
     }
     return d;
   }
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)sound.pause();else if(sound.ready)unlock()},{signal:events.signal});
+  const recover=()=>{syncSound();sound.recover();};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)sound.pause();else recover()},{signal:events.signal});
+  for(const event of ['focus','pageshow'])window.addEventListener(event,recover,{signal:events.signal});
+  document.addEventListener('click',recover,{capture:true,signal:events.signal});
   return {showOpening,closeOpening,showResults,closeResults,confirmScore,closeScore,
     invalidate(version){if(confirmation&&confirmation.version!==version)closeScore()},
     destroy(){events.abort();closeScore();closeOpening();closeResults();sound.dispose()}};

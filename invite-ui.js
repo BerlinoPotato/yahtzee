@@ -14,7 +14,7 @@ async function seatStore() {
     open.onerror=()=>reject(open.error);
   });
 }
-async function rememberSeat(url) {
+export async function rememberSeat(url) {
   const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(url));
@@ -103,7 +103,11 @@ confirm.querySelector('[data-claim]').onclick=async e=>{
   } catch(error){if(turn===revision)status.textContent=error.message;}
   finally {if(turn===revision)button.disabled=false;}
 };
-let issueSequence=0;
+let issueSequence=0, resolvePass;
+export function setPassResolver(resolve) {
+  resolvePass=resolve;
+  if(dialog.open)dialog.close();
+}
 function clearPass(){
   dialog.querySelector('[data-pass]').replaceChildren();
   dialog.querySelector('[data-details]').hidden=false;
@@ -127,16 +131,23 @@ document.addEventListener('click',async event=>{
     dialog.querySelector('[data-seat]').textContent=result.game+' / '+result.player;
     dialog.querySelector('[data-code]').textContent=result.code.slice(0,3)+' '+result.code.slice(3);
     dialog.querySelector('[data-pin]').textContent=result.pin;
-    dialog.querySelector('[data-expiry]').textContent='Expires '+new Date(result.expires).toLocaleString();
+    dialog.querySelector('[data-expiry]').textContent='Code expires '+new Date(result.expires).toLocaleString();
     const rounds=result.rounds??Number(button.dataset.rounds);
     if(Number.isInteger(rounds)&&rounds>0){
       try{
         const {boardingPass}=await import('./boarding-pass.js');
-        const pass=await boardingPass(result,rounds);
+        const secret=await resolvePass(button.dataset.id);
+        if(location.hash!==original||!dialog.open||seq!==issueSequence)return;
+        if(!/^[0-9a-f]{32}$/.test(secret))throw Error();
+        const path=route.mode==='online'?'online/play/'+route.id+'/':'play/';
+        const pass=await boardingPass(result,rounds,'pass/'+path+secret);
         if(location.hash!==original||!dialog.open||seq!==issueSequence)return;
         dialog.querySelector('[data-pass]').replaceChildren(pass);
         dialog.querySelector('[data-details]').hidden=true;
-      }catch{ /* Keep the issued code and PIN usable if image generation fails. */ }
+      }catch{
+        if(location.hash===original&&dialog.open&&seq===issueSequence)
+          dialog.querySelector('[data-pass]').textContent='Badge unavailable. Share the code and PIN privately or check the player link.';
+      }
     }
   }catch(error){if(dialog.open&&seq===issueSequence)dialog.querySelector('[data-seat]').textContent=error.message;}
 },true);

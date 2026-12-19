@@ -1,8 +1,8 @@
-import {updateCodeEntry} from './invite-ui.js';
+import {updateCodeEntry,setPassResolver,rememberSeat} from './invite-ui.js';
 import './js/score-compare.js';
 import { scoreOptions, scoresForRound } from './js/dice-scoring.mjs';
 import { FirebaseGame, createFirebaseClient, clearPhysicalInvites, listPhysicalGames, deletePhysicalGame } from './firebase-provider.js';
-import { clearOnlineInvites, listOnlineGames, deleteOnlineGame } from './online-provider.js';
+import { OnlineService, clearOnlineInvites, listOnlineGames, deleteOnlineGame } from './online-provider.js';
 import {deliverResult} from './result-export.js';
 import {rosterChanges} from './profile.js';
 import { adminAccess, soloAccess, getAdminUser } from './admin-auth.js';
@@ -74,7 +74,7 @@ window.addEventListener('storage', event => {
 
 function draw() {
   closeStalePhysical();
-  if (!current || current.gated || composing || current.route.mode === 'online') return;
+  if (!current || current.route.kind === 'pass' || current.gated || composing || current.route.mode === 'online') return;
   const state = current;
   clearTimeout(state.podiumTimer);
   const game = state.data?.game;
@@ -262,6 +262,7 @@ function openRoute() {
   if (current?.hash === location.hash && !gated && !current.gated && current.uid === uid) return;
   clearTimeout(current?.podiumTimer);
   current?.provider?.close();
+  setPassResolver(null);
   current = undefined;
   composing = false;
   app.replaceChildren();
@@ -270,6 +271,29 @@ function openRoute() {
   catalogState = null;
   catalog.hidden = true;
   catalog.replaceChildren();
+  if (route.kind==='pass') {
+    const seat=route.seat, online=seat.mode==='online';
+    const provider=online ? new OnlineService(seat,config.ONLINE_ENDPOINT || '') : new FirebaseGame(seat);
+    const state=current={hash:location.hash,uid,route,provider};
+    const active=()=>isCurrent(state);
+    app.textContent='Opening your player pass…';
+    const read=async()=>{
+      if(!online)return provider.read();
+      if(!config.ONLINE_ENDPOINT)throw Error();
+      const session=await provider.session();
+      const game=session.public;
+      return {game,player:Object.values(game.players||{}).find(p=>p && String(p.id)===String(session.slot))};
+    };
+    import('./boarding-pass.js').then(({showGuestPass})=>{
+      if(active())showGuestPass(app,read,active,()=>{
+        const url=new URL('./',location.href);
+        url.hash=state.hash.slice('#pass/'.length);
+        rememberSeat(url.href).catch(()=>{});
+        location.replace(url.href);
+      });
+    }).catch(()=>{if(active())app.textContent='Could not load your pass. Reconnect and reload this page.';});
+    return;
+  }
   if (gated) {
     current = {hash:location.hash, route, gated:true};
     app.innerHTML = loginView(account.status,account.message,access.localEmulator(),route.solo,Boolean(config.ONLINE_ENDPOINT),lineSignInHandoff(navigator.userAgent,location.href),account.user?.email);
@@ -290,7 +314,7 @@ function openRoute() {
     current = {hash:location.hash, uid, route, provider:{close() { closed = true; unmount?.(); }}};
     app.textContent = 'Opening online game…';
     import('./online-screen.js').then(({mountOnline}) => {
-      if (!closed) unmount = mountOnline(app,route,config.ONLINE_ENDPOINT || '',route.solo ? account.user.email : '');
+      if (!closed) unmount = mountOnline(app,route,config.ONLINE_ENDPOINT || '',route.solo ? account.user.email : '',setPassResolver);
     }).catch(() => {
       if (!closed) app.innerHTML = '<h1>Online game unavailable</h1><p>Reconnect and reopen this link.</p><a href="#">Games</a>';
     });
@@ -303,6 +327,10 @@ function openRoute() {
     busy: false, denied: false, connection: route.kind === 'home' ? 'Local' : 'Connecting',
     notice: '', readVersion: 0, shareVersion: 0, copyLink: null, reading: false, resumeRequested: false, pendingScore: null
   };
+  if(route.kind==='admin'){
+    const provider=current.provider;
+    setPassResolver(id=>provider.currentInvite(id));
+  }
   if (route.kind === 'invalid') {
     current.connection = 'Unavailable';
     current.notice = 'This game link is incomplete. Open the full link from the host.';

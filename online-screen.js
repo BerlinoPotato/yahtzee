@@ -52,10 +52,11 @@ function patchGameChildren(parent, template) {
   while (node) { const after = node.nextSibling; node.remove(); node = after; }
 }
 
-export function mountOnline(root, route, endpoint, accountEmail = '') {
+export function mountOnline(root, route, endpoint, accountEmail = '', setPassResolver) {
   const events = new AbortController();
   const historyOnly = !endpoint && route.kind === 'main';
   const service = endpoint || historyOnly ? new OnlineService(route,endpoint) : null;
+  if (service && route.kind==='admin') setPassResolver?.(id=>service.verifyInvite(id));
   const s = {
     route, accountEmail, game:null, role:'main', slot:null, historyOnly, unavailable:!service, online:false, connection:service ? 'Connecting' : 'Unavailable',
     busy:false, pending:null, rolling:false, form:{gameName:'',rounds:13,timerSeconds:60,timeoutPolicy:'warning',playerName:''},

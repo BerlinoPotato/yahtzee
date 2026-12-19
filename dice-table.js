@@ -467,22 +467,24 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
   for (const button of rollButtons) button.addEventListener('click', event => {
     if (!button.disabled && button.dataset.rollUnavailable !== 'true' && (!suppressPointerClick || !event.detail)) onThrow?.();
   });
-  let audioActivated = false;
+  const recoverAudio = () => sound.recover();
   function restoreAudio(event) {
-    if (!event.isTrusted || doc.hidden || !sound.preferences.enabled || sound.ready) return;
-    audioActivated = true;
+    if (!event.isTrusted || doc.hidden || !sound.preferences.enabled || !sound.preferences.volume || sound.ready) return;
+
     sound.unlock().then(ready => {
       if (!onSettings && ready && !disposed && sound.preferences.enabled && activeRoll?.audible) {
         sound.startRoll(activeRoll.endsAt - Date.now(), activeRoll.duration);
       }
     });
   }
+  for (const event of ['pageshow','focus']) window.addEventListener(event, recoverAudio);
+  doc.addEventListener('pointerdown', restoreAudio, true);
   doc.addEventListener('click', restoreAudio, true);
   doc.addEventListener('keydown', restoreAudio, true);
   soundButton.addEventListener('click', async () => {
     const enabled = !sound.preferences.enabled;
     sound.set({ enabled });
-    if (enabled) audioActivated = true;
+
     syncSound();
     if (enabled && await sound.unlock() && activeRoll) {
       activeRoll.audible = true;
@@ -502,7 +504,7 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
     } else {
       if (activeRoll) animateActiveRoll();
       else if (model) presentScene(model);
-      if (audioActivated && sound.preferences.enabled) sound.unlock().then(syncSound);
+      recoverAudio();
     }
   };
   const motionChanged = () => { if (activeRoll) animateActiveRoll(); };
@@ -584,6 +586,8 @@ export function mountDiceTable(container, { onThrow, onSelect, onRollingChange, 
       focusTray?.destroy();
       window.clearTimeout(fallbackTimer);
       window.clearTimeout(confirmationTimer);
+      for (const event of ['pageshow','focus']) window.removeEventListener(event, recoverAudio);
+      doc.removeEventListener('pointerdown', restoreAudio, true);
       doc.removeEventListener('click', restoreAudio, true);
       doc.removeEventListener('keydown', restoreAudio, true);
       sound.dispose();

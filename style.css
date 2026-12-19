@@ -401,3 +401,11 @@ html:not(.invitation-codes) :is([data-action="issue-code"],[data-online="issue-c
 .boarding-pass p:empty{display:none}
 #issued-invite [hidden]{display:none}
 #issued-invite [data-expiry]{font-size:.85rem;margin:.6rem 0}
+
+body:has(.guest-pass){background:#eaf3ff;display:grid;place-items:center;min-height:100dvh}
+#app:has(.guest-pass){width:min(380px,92vw);margin:auto;padding:0}
+.guest-pass{color:#102b52;background:#f9fcff;text-align:center;border-radius:22px;overflow:hidden;box-shadow:0 13px 34px #2239651c;overflow-wrap:anywhere}
+.guest-pass canvas{display:block;width:100%;border-bottom:1px dashed #96acce}
+.guest-pass p{margin:20px;font-size:18px}
+.guest-pass button{background:#143fc4;color:white;font-weight:780;border-radius:14px;width:calc(100% - 36px);min-height:68px;margin:0 18px 18px;font-size:21px}
+.guest-pass button::after{content:' →' / ''}

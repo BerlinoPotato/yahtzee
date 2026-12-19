@@ -15,6 +15,7 @@ before(async () => {
   await page.route(origin + '/**', route => route.request().url().endsWith('/dice-audio.js') ?
     route.fulfill({ contentType: 'text/javascript', body: moduleText }) :
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Dice audio render</title>' }));
+  await page.route('**/round-audio.js',route=>route.fulfill({contentType:'text/javascript',body:readFileSync(new URL('../round-audio.js', import.meta.url))}));
   await page.route('**/dice-bounce.mp3', route => route.fulfill({contentType:'audio/mpeg', body:readFileSync(new URL('../dice-bounce.mp3', import.meta.url))}));
   await page.goto(origin);
 });

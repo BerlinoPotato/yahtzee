@@ -6,6 +6,9 @@ export function readRoute(hash) {
   const path = hash.replace(/^#/, '');
   if (!path) return { kind: 'home' };
   if (/^join[/][0-9]{6}$/.test(path)) return {kind:'home',code:path.slice(5)};
+  if (/^pass\/(?:online\/play\/[0-9a-f]{32}|play)\/[0-9a-f]{32}$/.test(path)) {
+    return {kind:'pass',seat:readRoute(path.slice(5))};
+  }
   const parts = path.split('/');
   if (parts[0] === 'solo') {
     if (parts.length === 1) return {kind:'home',mode:'online',solo:true};
@@ -41,7 +44,7 @@ export function playerInviteHash(text, appUrl) {
   if (url.origin !== root.origin || url.username || url.password ||
       ![root.pathname, root.pathname+'index.html'].includes(url.pathname)) return null;
   const route = readRoute(url.hash);
-  return route.kind === 'play' && route.secret ? url.hash : null;
+  return route.kind === 'pass' || (route.kind === 'play' && route.secret) ? url.hash : null;
 }
 
 export function scoreRequest({ game, player }, draft) {
@@ -77,7 +80,7 @@ export function reconcileScore({ player }, request) {
 }
 
 export function requiresAdmin(route) {
-  return !route.solo && route.kind !== 'play';
+  return !route.solo && route.kind !== 'play' && route.kind !== 'pass';
 }
 
 export function gameLibrary(storage) {

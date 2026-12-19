@@ -6,7 +6,7 @@ async function drawPass({player,game,pin},rounds,code,url) {
   logo.src=new URL('./yahtzee-online-180.png',import.meta.url);
   await logo.decode();
   const canvas=document.createElement('canvas'), scale=2;
-  canvas.width=420*scale; canvas.height=566*scale;
+  canvas.width=420*scale; canvas.height=(url?566:324)*scale;
   const ctx=canvas.getContext('2d'), blue='#143fc4', navy='#0b2650';
   ctx.scale(scale,scale);
   function box(x,y,w,h,color,r=0) {
@@ -47,6 +47,7 @@ async function drawPass({player,game,pin},rounds,code,url) {
   label(game,24,299,31,navy,277);
   die(335,288,-.24,blue,'white',[[-10,-10],[0,0],[10,10]]);
   die(371,284,.28,'#ffa446',navy,[[-9,-9],[9,-9],[-9,9],[9,9]]);
+  if(!url)return canvas;
   for(let x=17;x<403;x+=10)box(x,324,5,1,'#96acce');
   const qr=qrcode(0,'M');
   qr.addData(url.href);qr.make();
@@ -65,20 +66,20 @@ async function drawPass({player,game,pin},rounds,code,url) {
   return canvas;
 }
 
-export async function boardingPass(result,rounds) {
+export async function boardingPass(result,rounds,path) {
   const {game,player,pin,expires}=result;
   const url=new URL('./',location.href);
-  url.hash='join/'+result.code;
+  url.hash=path;
   const code=result.code.slice(0,3)+' '+result.code.slice(3);
   const text=player+', come play '+game+' on Yahtzee Live!\n'+rounds+' '+(rounds===1?'round':'rounds')+
-    ' \u00b7 Code '+code+' \u00b7 PIN '+pin+'\nExpires '+new Date(expires).toLocaleString()+'\n'+url.href;
+    ' \u00b7 Code '+code+' \u00b7 PIN '+pin+'\nCode expires '+new Date(expires).toLocaleString()+'\n'+url.href;
   const canvas=await drawPass(result,rounds,code,url);
   const blob=await new Promise(resolve=>canvas.toBlob(resolve));
   if(!blob)throw Error('Cannot export badge');
   const section=document.createElement('section');
   section.className='boarding-pass';
   section.innerHTML='<a target="_blank" rel="noopener noreferrer"></a>'+
-    '<div><button class="primary" data-share>Share badge</button><button data-save>Save PNG</button>'+
+    '<small>Share privately. Anyone with this badge can play until you replace the player link.</small><div><button class="primary" data-share>Share badge + link</button><button data-link>Copy link</button><button data-save>Save PNG</button>'+
     '<button data-copy>Copy text</button></div><p role="status"></p><textarea hidden readonly aria-label="Invitation"></textarea>';
   const link=section.querySelector('a'),status=section.querySelector('p');
   link.href=url.href;link.setAttribute('aria-label',text);link.append(canvas);
@@ -94,12 +95,66 @@ export async function boardingPass(result,rounds) {
     const a=document.createElement('a');
     a.href=canvas.toDataURL();a.download=filename;a.click();
   };
-  section.querySelector('[data-copy]').onclick=async()=>{
-    try{await navigator.clipboard.writeText(text);status.textContent='Invitation copied.';}
+  section.querySelector('[data-copy]').onclick=()=>copy(text);
+  section.querySelector('[data-link]').onclick=()=>copy(url.href);
+  async function copy(value){
+    try{await navigator.clipboard.writeText(value);status.textContent='Invitation copied.';}
     catch{
       const area=section.querySelector('textarea');
-      area.hidden=false;area.value=text;area.focus();area.select();
+      area.hidden=false;area.value=value;area.focus();area.select();
     }
   };
   return section;
+}
+
+export async function showGuestPass(app,read,active,start) {
+  const card=document.createElement('article');
+  card.className='guest-pass';
+  app.replaceChildren(card);
+  function message(text,retry=false) {
+    const status=document.createElement('p');
+    status.setAttribute('role','status');
+    status.textContent=text;
+    card.replaceChildren(status);
+    if(retry){
+      const button=document.createElement('button');
+      button.textContent='Try again';
+      button.onclick=()=>showGuestPass(app,read,active,start);
+      card.append(button);
+    }
+  }
+  message('Checking your player pass…');
+  let timer;
+  try {
+    if(!navigator.onLine)throw Error();
+    const {game,player}=await Promise.race([read(),new Promise((_,reject)=>{timer=setTimeout(reject,18000);})]);
+    if(!active())return;
+    if(!player || player.robot)throw {status:403};
+    if(game.status==='finished')return message('This game has ended. Ask the host for a new game invitation.');
+    const name=player.name||'Player '+(Number(player.id)+1);
+    const label=name+' · '+game.name+' · '+game.max_rounds+' rounds';
+    try{
+      const top=await drawPass({player:name,game:game.name},game.max_rounds);
+      top.setAttribute('role','img');
+      top.setAttribute('aria-label',label);
+      card.replaceChildren(top);
+    }catch{message(label);}
+    if(!active())return;
+    const info=document.createElement('p');
+    info.textContent='You’ll play as '+name+'.';
+    const button=document.createElement('button');
+    button.textContent='START GAME';
+    button.onclick=()=>{
+      if(!active())return;
+      if(!navigator.onLine)return message('You’re offline. Reconnect to open your game.',true);
+      button.disabled=true;
+      start();
+    };
+    card.append(info,button);
+  }catch(error){
+    if(!active())return;
+    if([401,403,404].includes(error.status))message('This player link is no longer available. Ask the host for a fresh badge.');
+    else if(error.status===429)message('Too many attempts. Wait a moment, then try again.',true);
+    else message(navigator.onLine?'The game server isn’t responding. Try again in a moment.':'You’re offline. Reconnect to open your game.',true);
+  }finally{clearTimeout(timer);}
 }

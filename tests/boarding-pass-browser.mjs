@@ -8,6 +8,10 @@ assert.equal(readRoute('#join/012345').code,'012345');
 for(const link of ['#join/12345','#join/123456/1234','#join/123456?pin=1234'])
   assert.equal(readRoute(link).kind,'invalid');
 
+const pass=root+'#pass/online/play/'+'a'.repeat(32)+'/'+'b'.repeat(32);
+assert.equal(readRoute(new URL(pass).hash).kind,'pass');
+assert.equal(readRoute('#pass/play/'+'a'.repeat(32)).seat.kind,'play');
+for(const path of ['admin/','main/','solo/','online/admin/','pass/play/'])assert.equal(readRoute('#pass/'+path+'a'.repeat(32)).kind,'invalid');
 const browser=await chromium.launch({channel:'chrome'});
 try {
   const page=await browser.newPage({viewport:{width:320,height:640}});
@@ -24,7 +28,8 @@ try {
   });
   await page.goto(root+'index.html?private=1#online/admin/'+'a'.repeat(32));
   await page.waitForSelector('html.invitation-codes');
-  await page.evaluate(()=>{
+  await page.evaluate(async()=>{
+    (await import("./invite-ui.js")).setPassResolver(async()=>"b".repeat(32));
     document.body.insertAdjacentHTML('beforeend','<button data-online="issue-code" data-id="1" data-rounds="3">Invite badge</button>');
     Object.defineProperty(navigator,'clipboard',{value:{writeText:t=>window.copied=t}});
     navigator.canShare=()=>true;
@@ -34,13 +39,15 @@ try {
   await issue.click();
   const badge=dialog.locator('a');
   await badge.waitFor();
-  assert.equal(await badge.evaluate(a=>a.href),root+'#join/'+code);
+  assert.equal(await badge.evaluate(a=>a.href),pass);
   assert.ok(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth));
   await dialog.getByText('Share badge').click();
   const [mime,text]=await page.evaluate(()=>window.shared);
   assert.equal(mime,'image/png');
-  for(const part of ['Bee & B','Friday <Night>','Yahtzee Live','6 rounds','012 345','0032',root+'#join/'+code])assert.ok(text.includes(part),part);
+  for(const part of ['Bee & B','Friday <Night>','Yahtzee Live','6 rounds','012 345','0032',pass])assert.ok(text.includes(part),part);
   assert.doesNotMatch(text,/admin|private/);
+  await dialog.getByText('Copy link').click();
+  assert.equal(await page.evaluate(()=>window.copied),pass);
   await dialog.getByText('Copy text').click();
   assert.equal(await page.evaluate(()=>window.copied),text);
   const download=page.waitForEvent('download');
@@ -48,14 +55,14 @@ try {
   assert.ok((await readFile(await (await download).path())).length>10000);
   if(process.env.JSQR_PATH){
     await page.addScriptTag({path:process.env.JSQR_PATH});
-    assert.equal(await dialog.locator('canvas').evaluate(c=>window.jsQR(c.getContext('2d').getImageData(0,0,c.width,c.height).data,c.width,c.height).data),root+'#join/'+code);
+    assert.equal(await dialog.locator('canvas').evaluate(c=>window.jsQR(c.getContext('2d').getImageData(0,0,c.width,c.height).data,c.width,c.height).data),pass);
     assert.equal(await dialog.locator('canvas').evaluate(source=>{
       const c=document.createElement('canvas');
       c.width=420;c.height=566;
       const ctx=c.getContext('2d');
       ctx.drawImage(source,0,0,c.width,c.height);
       return window.jsQR(ctx.getImageData(0,0,c.width,c.height).data,c.width,c.height)?.data;
-    }),root+'#join/'+code);
+    }),pass);
   }
   await dialog.getByText('Close').click();
   await page.waitForFunction(()=>!document.querySelector('#issued-invite canvas'));
@@ -67,14 +74,28 @@ try {
   code='020033';
   await issue.click();
   await badge.waitFor();
-  assert.equal(await badge.evaluate(a=>a.href),root+'#join/'+code);
+  assert.equal(await badge.evaluate(a=>a.href),pass);
   assert.ok(await dialog.getByText('Share badge').isHidden());
   await dialog.getByText('Copy text').click();
   await dialog.locator('textarea').waitFor();
-  assert.ok((await dialog.locator('textarea').inputValue()).includes(root+'#join/'+code));
+  assert.ok((await dialog.locator('textarea').inputValue()).includes(pass));
   await page.goto(root+'#join/'+code);
   await page.evaluate(async()=>{await (await import('./invite-ui.js')).updateCodeEntry(true)});
   assert.equal(await page.locator('#code-entry input[name=code]').inputValue(),'020 033');
   assert.equal(await page.locator('#code-entry input[name=pin]').inputValue(),'');
+  const states=await page.evaluate(async()=>{
+    const {showGuestPass}=await import('./boarding-pass.js');
+    const app=document.getElementById('app');
+    const sample={game:{name:'Test',max_rounds:3,status:'finished'},player:{name:'Player'}};
+    const results=[];
+    for(const status of [403,429,503,0]){
+      await showGuestPass(app,async()=>{if(status)throw {status};return sample},()=>true,()=>{});
+      results.push([app.textContent,!!app.querySelector('button')]);
+    }
+    return results;
+  });
+  assert.deepEqual(states.map(row=>row[1]),[false,true,true,false]);
+  assert.match(states[0][0],/fresh badge/);
+  assert.match(states[3][0],/ended/);
   console.log('PASS badge content, sharing, download, replacement, join prefill'+(process.env.JSQR_PATH?', QR decode':''));
 }finally{await browser.close();}

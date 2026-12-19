@@ -31,14 +31,30 @@ try {
     await host.reload();
     await host.getByText('0/13 categories').first().waitFor();
   }
+  let pass;
   const badge=host.getByRole('button',{name:'Invite badge'}).first();
   await badge.click({timeout:7000});
   const issued=host.locator('#issued-invite');
-  await issued.locator('[data-expiry]').filter({hasText:'Expires'}).waitFor();
+  await issued.locator('[data-expiry]').filter({hasText:'Code expires'}).waitFor();
   {
     await issued.locator('canvas').waitFor();
     assert.ok((await issued.locator('a').getAttribute('aria-label')).includes('6 rounds'));
-    const previous=await issued.locator('a').getAttribute('href');
+    const previous=site+'#join/'+(await issued.locator('[data-code]').textContent()).replace(' ','');
+    pass=await issued.locator('a').getAttribute('href');
+    assert.ok(pass.startsWith(site+'#pass/'));
+    const actions=[];
+    a.on('request',r=>{if(r.url().includes('/online/actions'))actions.push(r.method())});
+    await a.goto(pass);
+    await a.getByText('You’ll play as Beee.').waitFor({timeout:14000});
+    assert.equal(await a.getByLabel('Verification PIN').isVisible(),false);
+    assert.ok(a.url()===pass);
+    assert.deepEqual(actions,[]);
+    assert.ok(await a.locator('.guest-pass').evaluate(el=>el.getBoundingClientRect().right<=innerWidth && el.getBoundingClientRect().bottom<=innerHeight));
+    await a.getByText('START GAME',{exact:true}).click();
+    await a.waitForURL(/#(?:online\/)?play\//);
+    if(!online)await a.getByLabel('Game menu',{exact:true}).click();
+    await a.locator('#app').getByText('Sunday Table',{exact:false}).first().waitFor();
+    if(!online)assert.ok(a.url().endsWith(oldLink.secret));
     const pin=await issued.locator('[data-pin]').textContent();
     await issued.getByText('Close').click();
     await badge.click();
@@ -51,7 +67,7 @@ try {
   const code=await issued.locator('[data-code]').textContent(),pin=await issued.locator('[data-pin]').textContent();
   for(const page of [a,b]) {
     if(online||page===a){
-      await page.goto(await issued.locator('a').getAttribute('href'));
+      await page.goto(site+'#join/'+code.replace(' ',''));
       await page.getByLabel('Invitation code').waitFor();
       assert.equal(await page.getByLabel('Invitation code').inputValue(),code);
     }else{
@@ -79,6 +95,13 @@ try {
   const previous=winner.url();
   await winner.goto(site);await winner.getByText('Return to my game').click();
   await winner.waitForURL(url=>url.href===previous);
-  console.log('PASS issued code + PIN, rejected incorrect PIN, confirmed the seat, single winner in race, reopened claimed seat.');
+  if(!online){
+    host.once('dialog',d=>d.accept());
+    await host.locator('[data-action=rotate]').first().click();
+    await host.getByText('Private link replaced.',{exact:false}).waitFor({timeout:5000});
+    await other.goto(pass);
+    await other.getByText('This player link is no longer available.',{exact:false}).waitFor({timeout:7000});
+  }
+  console.log('PASS player pass, issued code + PIN, rejected incorrect PIN, confirmed the seat, single winner in race, reopened claimed seat.');
 }finally{await browser.close();}
 

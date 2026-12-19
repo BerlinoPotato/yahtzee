@@ -65,6 +65,7 @@ export function createDiceAudio({
   }
 
   async function playRecording(cue) {
+    if (ctx?.state === "closed") recover();
     const generation = playbackGeneration;
     if (!preferences.enabled || !preferences.volume || hidden() || !ctx) return;
     if (!canPlay() && !await unlock()) return;
@@ -89,8 +90,17 @@ export function createDiceAudio({
     try { storage?.setItem(KEY, JSON.stringify(preferences)); } catch { /* Optional storage. */ }
   }
 
+  function recover() {
+    if (ctx && preferences.enabled && preferences.volume && !hidden()) return unlock();
+  }
+
   async function unlock() {
     try {
+      if (ctx?.state === 'closed') {
+        stopRoll();
+        stopTransients();
+        ctx = bus = noise = bounce = bounceLoading = shoutLoading = null;
+      }
       if (!ctx) {
         ctx = audioFactory();
         if (!ctx) return false;
@@ -225,5 +235,5 @@ export function createDiceAudio({
     ctx = bus = noise = bounce = null;
   }
   return { get preferences() { return { ...preferences }; }, get ready() { return ctx?.state === 'running'; },
-    unlock, play, playRecording, startRoll, stopRoll, set, pause, dispose };
+    unlock, recover, play, playRecording, startRoll, stopRoll, set, pause, dispose };
 }
