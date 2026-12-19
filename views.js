@@ -90,9 +90,10 @@ function feedback(model) {
     retry + (model.copyLink ? button('Copy link', 'copy-link', { disabled: model.busy }) : '') + '</div>';
 }
 
-function button(label, action, { id, pressed, disabled = false, primary = false } = {}) {
+function button(label, action, { id, rounds, pressed, disabled = false, primary = false } = {}) {
   return '<button type="button" data-action="' + action + '"' +
     (id !== undefined ? ' data-id="' + escape(id) + '"' : '') +
+    (action==='issue-code' && rounds!=null ? ' data-rounds="'+escape(rounds)+'"' : '') +
     (pressed !== undefined ? ' aria-pressed="' + pressed + '"' : '') +
     (primary ? ' class="primary"' : '') +
     (disabled ? ' disabled' : '') + '>' + escape(label) + '</button>';
@@ -102,7 +103,7 @@ export function linkActions(renderButton, target, options = {}) {
   const label = (target === 'main' ? 'MAIN' : target) + ' link';
   return renderButton('Share ' + label, 'share-' + target, options) +
     renderButton('Copy ' + label, 'copy-' + target, options) +
-    (target==='player' ? renderButton('Get new code','issue-code',options) : '');
+    (target==='player' ? renderButton('Invite badge','issue-code',{...options,primary:true}) : '');
 }
 
 function scrollTable(label, markup, type = '') {
@@ -200,7 +201,7 @@ function showAdmin(model, game, players) {
       column ? completed(player) + '/13 categories' : completed(player) ? 'Confirmed' : 'Pending';
     return '<li><div><strong>' + avatarMarkup(player) + escape(playerName(player, index)) + '</strong><span class="note player-status">' +
       status + '</span></div><div class="controls">' +
-      (model.links[player.id] ? linkActions(button, 'player', { id: player.id, disabled: model.busy }) : '') +
+      (model.links[player.id] ? linkActions(button, 'player', { id: player.id, disabled: model.busy, rounds: game.max_rounds }) : '') +
       button('Generate new link', 'rotate', { id: player.id, disabled: model.busy }) + '</div></li>';
   }).join('');
   return masthead(game.name, 'Admin') + feedback(model) +

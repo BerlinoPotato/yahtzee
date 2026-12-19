@@ -128,10 +128,11 @@ document.addEventListener('click',async event=>{
     dialog.querySelector('[data-code]').textContent=result.code.slice(0,3)+' '+result.code.slice(3);
     dialog.querySelector('[data-pin]').textContent=result.pin;
     dialog.querySelector('[data-expiry]').textContent='Expires '+new Date(result.expires).toLocaleString();
-    if(route.mode==='online'){
+    const rounds=result.rounds??Number(button.dataset.rounds);
+    if(Number.isInteger(rounds)&&rounds>0){
       try{
         const {boardingPass}=await import('./boarding-pass.js');
-        const pass=await boardingPass(result,result.rounds??Number(button.dataset.rounds));
+        const pass=await boardingPass(result,rounds);
         if(location.hash!==original||!dialog.open||seq!==issueSequence)return;
         dialog.querySelector('[data-pass]').replaceChildren(pass);
         dialog.querySelector('[data-details]').hidden=true;

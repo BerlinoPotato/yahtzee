@@ -12,7 +12,7 @@ const disable = disabled => disabled ? ' disabled' : '';
 const attr = (key, val) => val == null ? '' : ' data-' + key + '="' + e(val) + '"';
 const button = (label, action, { id, disabled, primary, pressed, rounds } = {}) =>
   '<button type="button" data-online="' + action + '"' + attr('id', id) + (action==='issue-code'?attr('rounds',rounds):'') + disable(disabled) +
-  (primary || action==='issue-code' ? ' class="primary"' : '') + (pressed == null ? '' : ' aria-pressed="' + Boolean(pressed) + '"') + '>' + e(action==='issue-code'?'Invite badge':label) + '</button>';
+  (primary ? ' class="primary"' : '') + (pressed == null ? '' : ' aria-pressed="' + Boolean(pressed) + '"') + '>' + e(label) + '</button>';
 
 export function normalizeOnline(raw) {
   if (!raw) return null;

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
+import {capturePlayerLink} from './link-check.mjs';
 import {loginAdmin} from './live.mjs';
 
 const site='http://127.0.0.1:'+(Number(process.env.SITE_PORT)||4175)+'/yahtzee/';
@@ -13,19 +14,34 @@ try {
   const online=process.env.INVITE_MODE==='online';
   const attr=online?'data-online-form':'data-action';
   await host.goto(site+(online?'#online':''));await loginAdmin(host);
+  await host.locator('[name=rounds]').fill('6');
   await host.locator('[name=gameName]').fill('Sunday Table');
   await host.locator('form['+attr+'=create] button[type=submit]').click();
   await host.locator('[name=playerName]').fill('Beee');
   await host.locator('form['+attr+'=add] button[type=submit]').click();
-  await host.getByRole('button',{name:online?'Invite badge':'Get new code'}).click();
+  let oldLink;
+  const savedLink=()=>capturePlayerLink(host,new URL(host.url()).hash.split('/')[1],'0');
+  if(!online){
+    await host.locator('[data-action=rotate]').waitFor();
+    await host.locator('[name=playerName]').fill('Mom');
+    await host.locator('form[data-action=add] button[type=submit]').click();
+    await host.getByRole('button',{name:'Start game'}).click();
+    await host.getByText('0/13 categories').first().waitFor();
+    oldLink=await savedLink();
+    await host.reload();
+    await host.getByText('0/13 categories').first().waitFor();
+  }
+  const badge=host.getByRole('button',{name:'Invite badge'}).first();
+  await badge.click({timeout:7000});
   const issued=host.locator('#issued-invite');
   await issued.locator('[data-expiry]').filter({hasText:'Expires'}).waitFor();
-  if(online){
+  {
     await issued.locator('canvas').waitFor();
+    assert.ok((await issued.locator('a').getAttribute('aria-label')).includes('6 rounds'));
     const previous=await issued.locator('a').getAttribute('href');
     const pin=await issued.locator('[data-pin]').textContent();
     await issued.getByText('Close').click();
-    await host.getByRole('button',{name:'Invite badge'}).click();
+    await badge.click();
     await issued.locator('canvas').waitFor();
     await a.goto(previous);
     await a.getByLabel('Verification PIN').fill(pin);
@@ -34,7 +50,7 @@ try {
   }
   const code=await issued.locator('[data-code]').textContent(),pin=await issued.locator('[data-pin]').textContent();
   for(const page of [a,b]) {
-    if(online){
+    if(online||page===a){
       await page.goto(await issued.locator('a').getAttribute('href'));
       await page.getByLabel('Invitation code').waitFor();
       assert.equal(await page.getByLabel('Invitation code').inputValue(),code);
@@ -54,6 +70,11 @@ try {
   await Promise.any([a,b].map(p=>p.waitForURL(/#(?:online\/)?play\//)));
   const winner=a.url().includes('/play/')||a.url().includes('#play/')?a:b, other=winner===a?b:a;
   await other.getByText('Check the invitation details',{exact:false}).waitFor();
+  if(!online){
+    await winner.getByLabel('Game menu',{exact:true}).click();
+    await issued.getByText('Close').click();
+    assert.ok((await savedLink()).secret===oldLink.secret,'Issuing a badge preserves the existing player link');
+  }
   await winner.locator('#app').getByText('Sunday Table',{exact:false}).first().waitFor();
   const previous=winner.url();
   await winner.goto(site);await winner.getByText('Return to my game').click();

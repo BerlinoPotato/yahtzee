@@ -245,3 +245,15 @@ test('calculated Physical choices rank immediate bonuses, show ties, and confirm
   const options = render({...s,data:{game,player:alex},draft:{...s.draft,faces:'22223'}});
   for (const category of [6,7,12]) assert.match(cell(options,category),/data-rank="best"/);
 });
+
+test('existing Physical players get a boarding pass without rotating private links',()=>{
+  const html=render({route:{kind:'admin'},links:{alex:true},data:{
+    game:{...game,status:'playing',ruleset:'column13',round:1},players:[alex,sam],readySupported:true
+  }});
+  const invitations=html.match(/<button [^>]*data-action="issue-code"[^>]*>[^<]+<\/button>/g);
+  assert.equal(invitations.length,1);
+  assert.match(invitations[0],/data-rounds="13"/);
+  assert.match(invitations[0],/class="primary">Invite badge/);
+  assert.equal((html.match(/Generate new link/g)||[]).length,2);
+  assert.ok(html.includes('Share player link'));
+});

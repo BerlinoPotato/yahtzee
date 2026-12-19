@@ -1,5 +1,11 @@
 # Yahtzee Live status
 
+## Physical Dice boarding pass · client 0.26.1
+
+[Plan](superpowers/plans/2026-12-19-physical-badge.md). The Players list uses Invite badge for existing and new invitations. The pass uses the original code service and the game’s round count. Issuing a replacement retires the previous code and PIN but preserves the direct player link. If the image cannot load, the code and PIN remain available.
+
+December 19 verification passed 47 focused checks and both invitation flows with separate host and guest sessions on the Auth and Database emulators. An in-progress Physical game passed reload, reissue, link continuity, manual and prefilled code entry, wrong PIN, concurrent claim and return. The initial guest check timed out on a game name hidden in the closed Game menu. Repeating it with the menu open verified the correct game. Native sharing and clipboard were simulated. No production game was changed.
+
 ## Round polish and boarding pass · 0.26.0 client live and 0.14.1 service pending
 
 [Implementation plan](superpowers/plans/2026-12-19-round-polish.md). The compact confirmation card shows the score, five dice and only newly earned bonuses. Drag anywhere, including the buttons. The tray button uses the full safe height. Roll to start reuses the dice renderer and recorded roll sound. Next Round advances or adds one Offline round. Tap outside the results and open Settings to finish an Offline match. Final results and Physical play retain their controls.
