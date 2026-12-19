@@ -245,7 +245,7 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
   let dprCap = Infinity;
   let slowFrames = 0;
   let frame = 0;
-  let motion;
+  let motion, lastThrow, variant = 0, throwCount = 0;
   let stopped = false;
   const onContextLost = event => { event.preventDefault(); onUnavailable('context'); };
 
@@ -381,6 +381,10 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
         (camera.top - 0.12) / verticalSpan);
       if (piece.flight != null) visualScale *= 0.58 + 0.42 * cubicOut(clamp01((piece.flight - 0.34) / 0.66));
     }
+    if (variant && compact && piece.phase==='rolling'){
+      const lift=Math.min(1,Math.max(0,position.y-level)/2.4);
+      visualScale*=1-.23*lift;
+    }
     piece.span = visualScale * span;
     piece.mesh.scale.setScalar(visualScale);
     piece.mesh.position.y += (visualScale - 1) * edge / 2;
@@ -393,8 +397,8 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
       // Keep the physics rotation, with a short travel path inside each touch lane.
       const lane = (camera.right - camera.left) / 5;
       piece.mesh.position.x += piece.centerX * (lane / laneWidth - 1);
-      piece.mesh.position.z = position.z * 0.11 + visualScale * level * (10.4 / 12);
-      piece.mesh.position.y = visualScale * level + (position.y - level) * 0.18;
+      piece.mesh.position.z = position.z * (variant && piece.phase==="rolling" ? .18 : .11) + visualScale * level * (10.4 / 12);
+      piece.mesh.position.y = visualScale * level + (position.y - level) * (variant && piece.phase==="rolling" ? .23 : .18);
     }
     if (focus) (piece.focusPose ??= new Vector3()).copy(piece.mesh.position);
     piece.shadow.position.set(piece.mesh.position.x, 0.034, piece.mesh.position.z);
@@ -412,6 +416,13 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
     if (focus) {
       body.position.set(homeX[index], 1.4 + next() * 0.5, (next() - 0.5) * 3.8);
       body.velocity.set((next() - 0.5) * 8, 1 + next() * 2, (next() - 0.5) * 7);
+    }
+    if (variant) {
+      const sign = (index%2 ? -1 : 1)*(variant===2?-1:1);
+      const height = variant===1 ? 2.8 : variant===2 ? 1.3 : 2.0;
+      body.position.set(homeX[index],height+next()*.45,(next()-.5)*.65);
+      body.velocity.set(sign*(1+next()*2),variant===1 ? 4.3+next() : 2.8+next(),(index%2?-1:1)*(3+next()*2));
+      body.angularVelocity.set((variant===2 ? 7:18)+next()*6,sign*(6+next()*9),sign*((variant===2?22:10)+next()*6));
     }
     body.quaternion.setFromEuler(next() * 4, next() * 5, next() * 4);
     body.addEventListener('collide', ({ contact, body: other }) => {
@@ -473,7 +484,7 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
 
   function sampleIndex(move, elapsed) {
     const progress = clamp01(elapsed / move.settleAt);
-    return (move.path.samples.length - 1) * Math.pow(progress, focus ? 1.3 : 0.66);
+    return (move.path.samples.length - 1) * Math.pow(progress, variant ? 1.14 : focus ? 1.3 : 0.66);
   }
 
   function poseRoll(move, elapsed, audible) {
@@ -520,8 +531,20 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
     const moves = [];
     const duration = timing?.duration ?? 900;
     const elapsed = timing?.elapsed || 0;
-    const tail = focus ? 1 : Math.min(950, duration * 0.34);
-    const stagger = Math.min(95, duration * 0.042);
+    // Cycle visual throws only. The saved dice already determine every landing.
+    variant = 0;
+    if (compact && activeTheme?.offline && roll.length && duration >= 900) {
+      if (seed !== lastThrow) {
+        lastThrow = seed;
+        throwCount++;
+      }
+      variant = 1 + (throwCount - 1) % 3;
+    }
+    if (variant) host.dataset.throwVariant = String(variant);
+    world.defaultContactMaterial.restitution=variant ? [0,.57,.46,.52][variant] : .39;
+    world.defaultContactMaterial.friction=variant ? .27 : .34;
+    const tail = variant ? Math.min(250,duration*.25) : focus ? 1 : Math.min(950, duration * 0.34);
+    const stagger = variant ? Math.min(68,duration*.034) : Math.min(95, duration * 0.042);
     const paths = captureRoll(roll, dice, seed, duration);
     for (const [index, piece] of pieces.entries()) {
       piece.flight = null;
@@ -550,7 +573,7 @@ export function createDiceScene(host, { scale = 1, focus = false, onFrame, onImp
       const order = roll.indexOf(index);
       if (order >= 0) {
         const path = paths.get(index);
-        const endsAt = duration - (roll.length - 1 - order) * stagger;
+        const endsAt = duration - (roll.length - 1 - (variant===2 ? roll.length-1-order : variant===3 ? (order+2)%roll.length : order)) * stagger;
         const move = { piece, position, rotation, path, settleAt: Math.max(1, endsAt - tail), endsAt, contactIndex: 0 };
         const alreadyPlayed = sampleIndex(move, elapsed);
         while (move.contactIndex < path.contacts.length && path.contacts[move.contactIndex].step <= alreadyPlayed) {

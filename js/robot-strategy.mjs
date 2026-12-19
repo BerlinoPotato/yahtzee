@@ -103,12 +103,12 @@ function bestPlan(dice, rolls, scores, style, deficit) {
   return evaluate(key,3-rolls);
 }
 
-export function chooseMove(game) {
+export function chooseMove(game, style = game.players[Number(game.turn.slot)].strategy) {
   const {turn,players} = game;
   const seat = Number(turn.slot);
   const current = player=>scoresForRound(game,player.scores);
   const scores = current(players[seat]);
-  const style = players[seat].strategy;
+
   let deficit=0;
   if (style==='competitive') {
     const totals = players.map((p,i)=>(game.history.at(-1)?.standings[i].runningTotal ?? 0)+scoreTotals(current(p)).grand);

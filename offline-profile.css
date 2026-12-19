@@ -57,3 +57,7 @@
 [data-dot-style=recessed] .is-pip {
   background:radial-gradient(circle at calc(100% - var(--lamp-x)) 75%,#fff,var(--ink) 35%,color-mix(in srgb,var(--ink),black 55%));
 }
+
+#profile-strategy .original{grid-column:1/-1}
+.profile-save{display:grid;gap:4px}
+#robot-form.editing .profile-save{position:sticky;bottom:-1rem;padding:8px 0;background:#fafbf9;z-index:4}

@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## Offline Solo saved strategies and throws - 0.24.0
+
+[Approved review](superpowers/specs/2026-12-19-edit-robot-strategy-design.html). Robot profiles now support strategy changes from the next turn. Older saves retain Original. The bonus row shows the 63 point threshold. Three compact tray animations cycle at existing speeds, with the same saved faces and score rules. The Online client keeps manual Ready until the service advertises automatic readiness.
+
 ## Online seat readiness - 0.23.0 and service 0.13.0
 
 Approved [Online readiness review](superpowers/specs/2026-12-19-online-ready-design.html). The first round still requires host Start. A connected private player screen marks only its own seat ready at setup and after the round results close. The last arrival starts the next round. Replaced links lose readiness. The client retains manual Ready on older services.

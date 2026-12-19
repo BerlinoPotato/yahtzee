@@ -20,7 +20,7 @@ function decision(g) {
   }
   assert.fail('holds did not converge');
 }
-test('only robot seats receive validated strategies and profiles cannot switch them',()=>{
+test('only robot seats receive validated strategies and unrelated profile fields cannot switch them',()=>{
   const opts={playerName:'Sam',robotCount:2};
   const g=newOfflineGame(opts);
   assert.deepEqual(g.players.map(p=>p.strategy),[undefined,'balanced','balanced']);
@@ -75,4 +75,30 @@ test('Opportunist evaluates rerolls after scratching Yahtzee, including five equ
     if(rolls===3)assert.equal(move,0);
     else assert.ok(Array.isArray(move) && move.length<5,'reroll instead of taking five points');
   }
+});
+
+test('profile changes take effect after this robot hand without drawing dice',()=>{
+  const game=match('conservative');
+  const action={type:'player-profile',id:'1',name:'Ace',color:'black',print:'panda',robotStrategy:'aggressive'};
+  const turn=structuredClone(game.turn);
+  advanceOfflineGame(game,action,()=>assert.fail('profile drew dice'));
+  assert.equal(game.players[1].strategy,'aggressive');
+  assert.deepEqual(game.turn,turn);
+  assert.equal(decision(game),9);
+  assert.equal(game.players[1].turnStrategy,undefined);
+  assert.equal(game.players[1].strategy,'aggressive');
+});
+test('only legacy seats can restore Original, invalid edits are atomic',()=>{
+  const game=match('balanced');
+  game.turn.slot='0';
+  const action={type:'player-profile',id:'1',name:'Ace',color:'black',print:'panda',robotStrategy:'original'};
+  const before=structuredClone(game);
+  for(const edit of [{},{robotStrategy:'unknown'},{id:'0',robotStrategy:'balanced'}])
+    assert.throws(()=>advanceOfflineGame(game,{...action,...edit}),/strategy/i);
+  assert.deepEqual(game,before);
+  delete game.players[1].strategy;
+  advanceOfflineGame(game,{...action,robotStrategy:'bonus'});
+  assert.equal(game.players[1].strategy,'bonus');
+  advanceOfflineGame(game,action);
+  assert.equal(game.players[1].strategy,undefined);
 });

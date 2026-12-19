@@ -432,7 +432,7 @@ export function soloScorecard(game, human, round, currentCell, showRound = false
   const sum = (label,value,style = '') => '<tr class="sum ' + style + '"><th scope="row">' + label +
     '</th>' + columns.map(column => '<td>' + value(column) + '</td>').join('') + '</tr>';
   const header = columnGroup + '<thead><tr><th scope="col">Category / dice</th>' + headings + '</tr></thead>';
-  const upper = rows.slice(0,6).join('') + sum('Upper subtotal',c => c.total.upper) + sum('Upper bonus +35',c => c.total.upperBonus);
+  const upper = rows.slice(0,6).join('') + sum('Upper subtotal',c => c.total.upper) + sum(offline && !together ? 'Bonus (63) + 35' : 'Upper bonus +35',c => c.total.upperBonus);
   const lower = rows.slice(6).join('') + sum('Lower subtotal',c => c.total.lower) + sum('Yahtzee bonus',c => c.total.extra) +
     sum('Round total',c => c.total.grand) + sum('Running total',c => c.running,'grand-total');
   const wrapRows = content => header + '<tbody>' + content + '</tbody>';

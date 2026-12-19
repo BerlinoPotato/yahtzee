@@ -49,7 +49,9 @@ function randomFace() {
 function robotAction(game) {
   const {turn} = game;
   if (!turn.rolls) return {type: 'roll'};
-  if (styles.includes(game.players[Number(turn.slot)].strategy)) return chooseMove(game);
+  const robot = game.players[Number(turn.slot)];
+  const style = robot.turnStrategy ?? robot.strategy;
+  if (styles.includes(style)) return chooseMove(game,style);
   // Legacy saves only. Match hosted Solo's immediate gain, category tie-break and matching-face holds.
   const scores = scoresForRound(game, game.players[Number(turn.slot)].scores);
   const [best] = offlineScoreOptions(game).map(option => ({option, total: scoreTotals([...scores, option]).grand}))
@@ -68,6 +70,7 @@ function lockScore(game, category) {
   const option = offlineScoreOptions(game).find(entry => entry.category === category);
   check(option, 'Choose an available category after rolling.');
   const slot = Number(game.turn.slot);
+  delete game.players[slot].turnStrategy;
   game.players[slot].scores.push({round: game.round, ordinal: game.ordinal, ...option,
     ...(option.value === 0 ? {crossed: true} : {})});
   if (slot + 1 < game.players.length) return beginTurn(game, slot + 1);
@@ -116,6 +119,18 @@ export function advanceOfflineGame(game, action, face = randomFace) {
     const previous = offlineFinish(player);
     const {dotStyle = previous.dotStyle, light = previous.light} = action;
     check(dotStyles.includes(dotStyle) && validLight(light), 'Choose a dot style and light direction.');
+    const style = action.robotStrategy;
+    if (style !== undefined) {
+      const original = !player.strategy || player.originalStrategyAvailable;
+      check(player.robot && (styles.includes(style) || (original && style === 'original')), 'Choose an available robot strategy.');
+      if (style !== (player.strategy ?? 'original')) {
+        // Keep the current hand consistent, including repeated edits before it ends.
+        if (game.turn?.slot === player.id) player.turnStrategy ??= player.strategy ?? 'original';
+        if (original) player.originalStrategyAvailable = true;
+        if (style === 'original') delete player.strategy;
+        else player.strategy = style;
+      }
+    }
     Object.assign(player,{name,diceSet,dotStyle,light});
   } else if (action.type === 'robot-profile') {
     const robot = game.players.find(player => player.id === action.id && player.robot);

@@ -275,7 +275,7 @@ body[data-dock] #offline-rail .dice-tray {height:calc(var(--stage-height) + var(
   height:auto;aspect-ratio:1;min-height:0;
 }
 
-#robot-choices{margin:16px 0}#robot-choices:before{content:"Robot strategies";font-weight:700}#robot-choices:after{content:"Fixed for this match";font-size:14px;color:var(--muted)}
+#robot-choices{margin:16px 0}#robot-choices:before{content:"Robot strategies";font-weight:700}
 .robot-options{border:0;min-width:0;padding:0;margin:10px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
 .robot-options legend{padding:0;margin-bottom:5px;font-weight:650}
 #robot-counts{grid-template-columns:repeat(5,minmax(0,1fr));margin:0}
@@ -287,9 +287,9 @@ body[data-dock] #offline-rail .dice-tray {height:calc(var(--stage-height) + var(
 .robot-options input:focus-visible+span{outline:2px solid #254fba;outline-offset:1px}
 .robot-options label:has(:disabled){cursor:default}
 @media(forced-colors:active){.robot-options input:checked+span{background:Highlight;color:HighlightText;forced-color-adjust:none}.robot-options input:focus-visible+span{outline-color:CanvasText}}
-#robot-choices .robot-options span{flex-direction:column;gap:3px;padding:7px 2px;line-height:1.25;text-align:center}
-#robot-choices .robot-options input:checked+span:before{position:absolute;top:4px;right:5px;font-size:16px}
-#robot-choices svg{pointer-events:none}
-@media(forced-colors:active){#robot-choices svg{color:inherit!important}}
+ :is(#robot-choices,#profile-strategy) .robot-options span{flex-direction:column;gap:3px;padding:7px 2px;line-height:1.25;text-align:center}
+ :is(#robot-choices,#profile-strategy) .robot-options input:checked+span:before{position:absolute;top:4px;right:5px;font-size:16px}
+:is(#robot-choices,#profile-strategy) svg{pointer-events:none}
+@media(forced-colors:active){:is(#robot-choices,#profile-strategy) svg{color:inherit!important}}
 @media(min-width:600px){#robot-choices .robot-options{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:900px){#robot-choices .robot-options{grid-template-columns:repeat(6,minmax(0,1fr))}}

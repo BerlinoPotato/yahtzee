@@ -35,15 +35,19 @@ const setupForm = setup.querySelector('form');
 const robotCount = setupForm.elements.robotCount;
 const choices = el('robot-choices');
 // All strings in these templates are fixed setup labels, never profile names.
-choices.innerHTML = robots.map((name,i)=>`
+function strategyChoices(name,group,original=false) {
+  return `
   <fieldset class="robot-options"><legend>${name}</legend>
     ${strategies.map((id,j)=>{
       const [color,paths] = strategyIcons[j];
-      return `<label><input type="radio" name="style${i}" value="${id}" aria-label="${strategyNames[j]}" ${j===0?'checked':''}>
+      return `<label><input type="radio" name="${group}" value="${id}" aria-label="${strategyNames[j]}" ${j===0?'checked':''}>
         <span aria-hidden="true"><svg focusable="false" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"
           style="color:${color}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${paths}</svg>${strategyNames[j]}</span></label>`;
     }).join('')}
-  </fieldset>`).join('');
+    ${original ? '<label class="original"><input type="radio" name="robotStrategy" value="original" aria-label="Original"><span>Original</span></label>' : ''}
+  </fieldset>`;
+}
+choices.innerHTML = robots.map((name,i)=>strategyChoices(name,'style'+i)).join('');
 function showRobotChoices() {
   [...choices.children].forEach((group,i)=>{
     group.hidden = group.disabled = i >= Number(robotCount.value);
@@ -160,6 +164,11 @@ function loadProfile() {
   const player = game.players.find(p => p.id === roster.value);
   if (!player) return;
   robotForm.elements.robotName.value = player.name;
+  const strategy = el('profile-strategy');
+  strategy.hidden = !player.robot;
+  strategy.innerHTML = player.robot ? strategyChoices('Strategy','robotStrategy',!player.strategy || player.originalStrategyAvailable) : '';
+  if (player.robot) robotForm.elements.robotStrategy.value = player.strategy ?? 'original';
+  robotForm.classList.toggle('editing',player.robot);
   finishEditor.load(player.diceSet,player);
   el('robot-status').textContent = '';
 }
@@ -241,6 +250,7 @@ robotForm.onsubmit = async event => {
   event.preventDefault();
   if (busy) return;
   const action = {type:'player-profile',id:roster.value,name:robotForm.elements.robotName.value,...finishEditor.selection()};
+  if (robotForm.elements.robotStrategy) action.robotStrategy = robotForm.elements.robotStrategy.value;
   const saved = await save(()=>applyOfflineAction(profileSnapshot,action));
   if (saved) {
     roster.selectedOptions[0].textContent = game.players.find(p=>p.id===action.id).name;
