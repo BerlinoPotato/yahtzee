@@ -22,6 +22,6 @@ Stale setup arrivals, rotated seats, duplicate tabs, pending writes, hidden and 
 - [x] Repeat service tests and commit.
 
 ### Task 2 — Online screens and checks
-- [ ] Add tests in tests/online-client.test.mjs and tests/online-browser.mjs for gated arrivals, retry, legacy Ready and automatic advancement. Observe missing behavior.
-- [ ] Update online-views.js, online-screen.js and online.css to show host and player status, send ready for the authenticated visible player after the result dialog closes, and reconcile retries. Bump frontend package files and offline-sw.js to 0.23.0.
-- [ ] Run unit tests, emulator rules and service checks, Online and PIN browser flows. Check replay, disconnect, reconnect, host and MAIN isolation. Update README.md and docs/STATUS.md and commit. Review the branch before delivery.
+- [x] Add tests in tests/online-client.test.mjs and tests/online-browser.mjs for gated arrivals, retry, legacy Ready and automatic advancement. Observe missing behavior.
+- [x] Update online-views.js, online-screen.js and online.css to show host and player status, send ready for the authenticated visible player after the result dialog closes, and reconcile retries. Bump frontend package files and offline-sw.js to 0.23.0.
+- [x] Run unit tests, emulator rules and service checks, Online and PIN browser flows. Check replay, disconnect, reconnect, host and MAIN isolation. Update README.md and docs/STATUS.md and commit. Review the branch before delivery.

@@ -7,7 +7,7 @@ import {getOneTapScoring, setOneTapScoring, deliverLink} from './client-state.js
 import { OnlineService } from './online-provider.js';
 import { CATEGORIES, preserveScoreFade, revealScorecardColumn, scorecardColumn } from './views.js';
 import {scoreRecapEnabled} from './dice-model.js';
-import { normalizeOnline, completedRound, onlineRoundPodium, onlineControls, clockDisplay, confirmationDice, recheckAccess, renderOnline, rollWindow } from './online-views.js';
+import { automaticReadyRound, normalizeOnline, completedRound, onlineRoundPodium, onlineControls, clockDisplay, confirmationDice, recheckAccess, renderOnline, rollWindow } from './online-views.js';
 
 const uncertainty = error => !error.status || error.status >= 500;
 
@@ -205,6 +205,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
         dialog.close();
         dialog.remove();
         podiumDialog = null;
+        arrive();
         root.querySelector('[data-round-history], [data-online="round-results"]')?.focus({preventScroll:true});
       };
       dialog.addEventListener('cancel',event => {event.preventDefault(); dismiss();});
@@ -242,6 +243,36 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
       podiumDialog.querySelector('footer').before(status);
     }
     if (status) status.textContent = notice;
+  }
+
+  // Readiness is scoped to one live player screen. It must never enter
+  // the general pending-command queue, which may retry after navigation.
+  let arriving = false;
+  function visibleRound() {
+    if (!current() || refreshing || document.hidden || !navigator.onLine ||
+        podiumDialog || profileDialog?.open || !root.isConnected) return null;
+    return automaticReadyRound(s);
+  }
+  async function arrive() {
+    const round = visibleRound();
+    if (round===null || arriving || s.readyError===round) return;
+    const epoch = authEpoch;
+    const valid = () => epoch===authEpoch && visibleRound()===round;
+    arriving = true;
+    try {
+      const command = await service.prepare('ready',{round},s.game);
+      if (!valid()) return;
+      const result = await service.send(command,valid);
+      if (current() && epoch===authEpoch && result) accept(result.public);
+    } catch (error) {
+      if (current() && epoch===authEpoch) {
+        s.readyError = round;
+        if ([401,403,404].includes(error.status)) fail(error,true);
+      }
+    } finally {
+      arriving = false;
+      if (current()) draw();
+    }
   }
 
   function draw() {
@@ -315,6 +346,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
     updateDice();
     startRenderer();
     syncPodium();
+    arrive();
   }
 
   function accept(raw, silent = false) {
@@ -387,6 +419,8 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
     try {
       const session = await service.session();
       if (!current() || epoch !== authEpoch) return;
+      s.autoReadySupported = session.autoReadySupported === true;
+      s.readyError = null;
       s.profiles = session.profiles === true; s.readySupported = session.readySupported === true;
       s.diceSetsEnabled = session.diceSetsSupported === true;
       s.role = session.role; s.slot = session.slot == null ? null : String(session.slot);
@@ -419,6 +453,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
           const latest = latestWhileChecking; latestWhileChecking = null;
           if (s.online) accept(latest);
         }
+        arrive();
       }
     }
   }
@@ -509,7 +544,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
     const status = dialog.querySelector('[role="status"]');
     let saving = false;
     dialog.querySelector('[data-close]').onclick = () => dialog.close();
-    dialog.onclose = () => { dialog.remove(); profileDialog = null; };
+    dialog.onclose = () => { dialog.remove(); profileDialog = null; arrive(); };
     dialog.onsubmit = async event => {
       event.preventDefault();
       if (saving) return;
@@ -601,6 +636,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
       }
       return;
     }
+    if (action === 'retry-ready') { refresh(); return; }
     if (action === 'ready' && s.role === 'player') { act('ready',{round:s.game.round}); return; }
     if (action === 'round-results') { s.replayRound = completedRound(s.game); dismissedPodium = null; syncPodium(); return; }
     if (action === 'profiles') { openProfiles(); return; }

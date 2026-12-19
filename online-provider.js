@@ -38,9 +38,10 @@ export class OnlineService {
     return this.sessionUser;
   }
 
-  async post(path, body, user) {
+  async post(path, body, user, stillVisible) {
     if (!navigator.onLine) throw problem('Reconnect to the game server.', 503);
     const token = await user.getIdToken();
+    if (stillVisible && !stillVisible()) return null;
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(),12000);
     try {
@@ -138,8 +139,8 @@ export class OnlineService {
     return command;
   }
 
-  async send(command) {
-    const result = await this.post(command.body.action === 'profiles' ? 'profiles' : 'actions',command.body,command.user);
+  async send(command, stillVisible) {
+    const result = await this.post(command.body.action === 'profiles' ? 'profiles' : 'actions',command.body,command.user,stillVisible);
     const {action,gameId} = command.body;
     if (!this.closed && command.seed) {
       const slot = action === 'rotate' ? command.body.slot : result.slot ??

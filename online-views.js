@@ -115,7 +115,9 @@ function management(s) {
   const rows = order.map((id, i) => {
     const player = slotOf(game,id);
     return '<li><div><span class="rank">' + (i+1) + '</span><strong>' + e(display(player)) +
-      '</strong>' + avatarMarkup(player) + (!player?.name ? '<span class="note"> · Needs a name</span>' : '') + '</div><div class="controls">' +
+      '</strong>' + avatarMarkup(player) +
+      (setup && automaticRoom(s) ? '<span class="arrival">' + (game.readySeats?.[id] ? 'Ready' : 'Waiting') + '</span>' : '') +
+      (!player?.name ? '<span class="note"> · Needs a name</span>' : '') + '</div><div class="controls">' +
       (setup && i > 0 ? button('Move up','up',{id,disabled:blocked}) : '') +
       (setup && i < order.length-1 ? button('Move down','down',{id,disabled:blocked}) : '') +
       (s.links[id] ? linkActions(button,'player',{id,disabled:blocked}) :
@@ -255,6 +257,32 @@ export function onlineRoundPodium({game, role, slot, route, replayRound}) {
   )};
 }
 
+function automaticRoom(s) {
+  return s.autoReadySupported && !s.game.solo;
+}
+
+export function automaticReadyRound(s) {
+  const {game,route,slot} = s;
+  if (!game || !automaticRoom(s) || route.kind!=='play' || s.role!=='player' ||
+      !s.online || s.denied || s.busy || s.pending || game.readySeats?.[slot]) return null;
+  const own = slotOf(game,slot);
+  if (!own || own.robot) return null;
+  if (game.status==='setup') return 0;
+  return game.status==='intermission' && game.round<game.max_rounds ? game.round : null;
+}
+
+function retryReady(s, round) {
+  return s.readyError===round && !s.game.readySeats?.[s.slot] ?
+    '<p role="status">Readiness not confirmed.</p>' + button('Retry','retry-ready',{disabled:!s.online || s.busy || s.pending}) : '';
+}
+
+function waitingTitle(s) {
+  if (!automaticRoom(s) || s.role!=='player') return 'Waiting for the host';
+  if (s.game.readySeats?.[s.slot]) return 'Ready · Waiting for the host';
+  if (!s.online) return 'Waiting for connection';
+  return s.readyError===0 ? 'Waiting for the host' : 'Checking your seat…';
+}
+
 function readyPanel(s) {
   const game = s.game;
   if (game.status !== 'intermission' || !(game.readyRounds || s.readySupported)) return '';
@@ -263,9 +291,10 @@ function readyPanel(s) {
     '<strong>' + (isReady(player) ? 'Ready' : 'Waiting') + '</strong></li>').join('');
   const own = game.players.find(player => player.id === s.slot);
   const ready = own && s.role === 'player' && !own.robot && !isReady(own);
-  return '<section class="panel ready-panel"><h2>Ready for round ' + (game.round + 1) + '?</h2>' +
+  const auto = automaticRoom(s);
+  return '<section class="panel ready-panel"><h2>' + (auto ? 'Round ' + (game.round+1) : 'Ready for round ' + (game.round+1) + '?') + '</h2>' +
     '<p>Play starts when everyone is ready.</p><ul class="game-list">' + roster + '</ul>' +
-    (ready ? button('Ready','ready',{primary:true,disabled:!s.online || s.busy || s.pending}) : '') + '</section>';
+    (ready && auto ? retryReady(s,game.round) : ready ? button('Ready','ready',{primary:true,disabled:!s.online || s.busy || s.pending}) : '') + '</section>';
 }
 
 function soloAccount(s) {
@@ -292,7 +321,8 @@ export function renderOnline(s) {
   const head = masthead(game.name,admin ? 'Online · Host' : play ? 'Online · Player' : 'Online · MAIN') + feedback(s) +
     (s.historyOnly && game.status !== 'finished' ? '<p class="notice">View only. The game server is unavailable on this site.</p>' : '');
   if (game.status === 'setup') {
-    return head + (admin ? management(s) : '<section class="panel"><h2>Waiting for the host</h2>' + (play ? '' : compactScores(game)) +
+    return head + (admin ? management(s) : '<section class="panel"><h2>' + waitingTitle(s) + '</h2>' +
+      (play && automaticRoom(s) ? retryReady(s,0) : '') + (play ? '' : compactScores(game)) +
       (play ? '<form data-online-form="name">' + inputName('displayName','Display name',s.form.displayName ?? slotOf(game,s.slot)?.name) +
       submit('Save name',s.busy || !s.online) + '</form>' + (s.profiles ? button('Player profiles','profiles') : '') : linkActions(button,'main')) + '</section>');
   }

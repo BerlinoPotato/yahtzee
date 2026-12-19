@@ -513,7 +513,8 @@ export function transition(record, uid, request, context, isAdmin = false, isSol
     next = normalizedRecord(record);
     updateVersion(next.public, context.now);
     if (request.action !== 'ready') delete next.arrivalsSince;
-    if (request.readyRounds === true) {
+    const setupArrival = request.action === 'ready' && request.round === 0;
+    if (request.readyRounds === true && !setupArrival) {
       next.public.readyRounds = true;
       next.public.roundPodium = true;
     }

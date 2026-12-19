@@ -1,5 +1,11 @@
 # Yahtzee Live status
 
+## Online seat readiness - 0.23.0 and service 0.13.0
+
+Approved [Online readiness review](superpowers/specs/2026-12-19-online-ready-design.html). The first round still requires host Start. A connected private player screen marks only its own seat ready at setup and after the round results close. The last arrival starts the next round. Replaced links lose readiness. The client retains manual Ready on older services.
+
+Local checks on December 19 passed 194 unit tests, 10 Firebase rules checks, 9 service emulator tests and the code/PIN claim race. Verified concurrent arrivals and duplicate tabs in RTDB, rejection of stale and revoked commands, automatic advancement, profile close and reconnect. Corrected a legacy setup flag after independent review. The emulator regression covers the flag on service 0.13.0. The browser game uses the same service build before that flag-only correction and never sends the unused flag on arrival. Headless Chrome completed all 156 turns in six rounds with two player contexts, host and MAIN, including retry, hidden-tab return, round replay and reconnect. Physical explicit Ready and hosted Solo passed. The Physical browser test now uses the current Chance picker and visible round board instead of hidden legacy fields. Physical devices remain untested.
+
 ## Offline Solo robot strategies - 0.22.0
 
 Approved [setup and icons](superpowers/specs/2026-12-19-robot-strategy-design.html) implemented locally on 2026-12-19. Six fixed strategies use the visible hand and scorecard. Competitive also uses opponents’ public totals. Existing matches keep the previous logic. The roll generator, scoring rules, Firebase and hosted Solo are unchanged.

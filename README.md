@@ -4,6 +4,14 @@ When the trusted service supports invitation codes, hosts can choose **Get new c
 
 Yahtzee Live supports a shared physical scorecard. The Online expansion adds a virtual table with trusted dice and live spectators. See the release status for current availability. The host creates a 6-, 10- or 13-round game and shares a private link with each player. In the published v0.3.0 game, players enter one score per round. The host opens the next round after everyone confirms. MAIN is the read-only scoreboard.
 
+## Online player readiness
+
+Open your own Online player link or confirm your seat with the invitation code and PIN. Keep the player screen visible and connected. When the service supports automatic readiness, the host sees Ready beside your name. The host starts the first round with **Start game**. Every seat still needs a name.
+
+After each round, closing results or letting the five-second countdown finish marks your seat ready for the next round. The last arrival starts the timer. Ready records an arrival and stays set if you later disconnect. If you see **Readiness not confirmed**, reconnect and choose **Retry**. Replacing a private link clears that seat’s readiness.
+
+Hosts and MAIN viewers cannot mark a player ready. Score confirmation, Physical dice and Solo controls are unchanged. Older Online services keep the manual Ready button.
+
 ## Open a LINE invitation in the Home Screen app
 
 Copy your private player link from LINE. Open **Yahtzee** on your Home Screen, select **Join with invite**, paste the link and choose **Join game**. In the browser player view, **Play in Home Screen app** also lets you copy the invitation. Physical and Online player links both open the invited seat.

@@ -113,8 +113,52 @@ try {
   await form(host,'add').waitFor();
   const invites = [await add(host,'Alice',0),await add(host,'Bo',1)];
   const mainHash = await host.getByRole('link',{name:'View MAIN'}).getAttribute('href');
+  stage = 'automatic readiness';
+  const readyCalls = new Map();
+  for (const page of [host,a,b,main]) {
+    const calls=[];
+    readyCalls.set(page,calls);
+    page.on('request',req=>{
+      if(req.url().endsWith('/online/actions') && req.method()==='POST'){
+        const body=req.postDataJSON();
+        if(body.action==='ready')calls.push(body.round);
+      }
+    });
+  }
+  let failures=2;
+  await a.route('**/online/actions',route=>{
+    if(failures && route.request().method()==='POST' && route.request().postDataJSON().action==='ready'){
+      failures--;
+      return route.fulfill({status:503,json:{error:'Test retry'},headers:{'Access-Control-Allow-Origin':'*'}});
+    }
+    return route.continue();
+  });
+  await b.addInitScript(()=>{
+    if (!sessionStorage.getItem('foreground')) Object.defineProperty(document,'hidden',{configurable:true,value:true});
+  });
   await Promise.all([a.goto(invites[0]),b.goto(invites[1]),main.goto(site+mainHash)]);
   await loginAdmin(main);
+  await action(a,'retry-ready').click();
+  await a.locator('[data-online="retry-ready"]:enabled').waitFor();
+  assert.equal(readyCalls.get(a).length,2);
+  await action(a,'profiles').click();
+  await a.context().setOffline(true);
+  await a.locator('.connection').filter({hasText:/Offline|Reconnecting/}).waitFor({state:'attached'});
+  await a.context().setOffline(false);
+  await a.locator('.connection.live').waitFor({state:'attached'});
+  await a.locator('.profiles-dialog [data-close]').click();
+  const seats=host.locator('.arrival');
+  await seats.first().filter({hasText:'Ready'}).waitFor();
+  assert.deepEqual(await seats.allTextContents(),['Ready','Waiting']);
+  assert.deepEqual(readyCalls.get(b),[]);
+  await b.evaluate(()=>{sessionStorage.setItem('foreground','yes');delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))});
+  await seats.last().filter({hasText:'Ready'}).waitFor();
+  await b.reload();
+  await b.getByText('Ready · Waiting for the host').waitFor();
+  assert.deepEqual(readyCalls.get(b),[0]);
+  assert.deepEqual(readyCalls.get(a),[0,0,0]);
+  assert.deepEqual(readyCalls.get(host),[]);
+  assert.deepEqual(readyCalls.get(main),[]);
   await action(host,'start').click();
   await Promise.all([active(a).waitFor(),watcher(b,'Alice').waitFor(),watcher(main,'Alice').waitFor()]);
   await Promise.all([fits(a),fits(b),fits(main)]);
@@ -138,6 +182,7 @@ try {
   await main.reload();
   await action(a,'confirm').click();
   await Promise.all([watcher(a,'Bo').waitFor(),active(b).waitFor(),watcher(main,'Bo').waitFor()]);
+  console.log('PASS setup, rejected request retry, profile close, foreground player, host start, explicit confirmation and live controls');
   stage = 'complete six rounds';
   for (const p of [a,b]) {
     await p.locator('.team-menu > details > summary').click();
@@ -146,8 +191,25 @@ try {
   }
   for(let turn=1;turn<2*6*13;turn++) {
     if (turn % 26 === 0) {
-      await Promise.all([a,b].map(page=>action(page,'ready').click()));
+      const round=turn/26;
+      stage='readiness after round '+round;
+      await a.locator('[data-podium-action="dismiss"]').waitFor();
+      assert.ok(!readyCalls.get(a).includes(round));
+      if(round===1){
+        await b.locator('[data-podium-action="dismiss"]').waitFor();
+        await b.context().setOffline(true);
+        await a.locator('[data-podium-action="dismiss"]').click();
+        await a.locator('.ready-panel li strong').first().filter({hasText:'Ready'}).waitFor();
+        await action(a,'round-results').click();
+        await a.locator('[data-podium-action="dismiss"]').click();
+        assert.equal(readyCalls.get(a).filter(n=>n===1).length,1);
+        await b.context().setOffline(false);
+      }
+      await active(a).waitFor();
+      for(const page of [a,b])assert.equal(readyCalls.get(page).filter(n=>n===round).length,1);
+      for(const page of [host,main])assert.deepEqual(readyCalls.get(page),[]);
     }
+    stage='turn '+turn;
     const p = turn%2 ? b : a;
     await active(p).waitFor();
     await rollButton(p).click();

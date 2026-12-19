@@ -242,3 +242,35 @@ test('replaying creation after deletion cannot reopen an Online game or its invi
   assert.deepEqual((await game.get()).val(),{deleted:true});
   await database('/onlineGames/' + gameId + '/public',{account:player,denied:true});
 });
+
+test('concurrent arrivals and duplicate tabs only advance once, with a fresh timer',async t=>{
+  process.env.FIREBASE_DATABASE_EMULATOR_HOST='127.0.0.1:9000';
+  const app=initializeApp({projectId:project,databaseURL:'https://'+namespace+'.firebaseio.com'},id());
+  t.after(()=>deleteApp(app));
+  const [host,a,b]=await Promise.all([adminIdentity(),login(),login()]);
+  const gameId=id(), ref=getDatabase(app).ref('onlineGames/'+gameId);
+  const send=(user,action,fields={})=>post('actions',user,{gameId,requestId:id(),action,...fields});
+  let game=success(await send(host,'create',{name:'Concurrent seats',rounds:2})).public;
+  for (const [name,user] of [['Mali',a],['Ben',b]]) {
+    game=success(await send(host,'add',{name,playerUid:user.uid,version:game.version})).public;
+  }
+  assert.equal(success(await post('session',a,{gameId})).autoReadySupported,true);
+  const version=game.version;
+  const enter=(user,round)=>send(user,'ready',{version,round,readyRounds:true});
+  const arrivals=await Promise.all([enter(a,0),enter(a,0),enter(b,0)]);
+  for(const reply of arrivals) assert.equal(success(reply).public.readyRounds,undefined);
+  assert.equal((await ref.child('public/version').get()).val(),version+2);
+  game=success(await send(host,'start',{version})).public;
+  assert.equal(game.readySeats,undefined);
+  await ref.update({'public/status':'intermission','public/turn':null,nextDeadlineAt:0});
+  const before=Date.now();
+  const results=await Promise.all([enter(a,1),enter(b,1),enter(a,1)]);
+  assert.ok(results.every(r=>[200,409].includes(r.status)));
+  const saved=(await ref.get()).val();
+  assert.equal(saved.public.version,game.version+2);
+  assert.equal(saved.public.round,2);
+  assert.equal(saved.public.status,'playing');
+  assert.equal(saved.public.readySeats,undefined);
+  assert.ok(saved.public.turn.startedAt>=before);
+  assert.equal(saved.public.turn.deadlineAt,saved.nextDeadlineAt);
+});

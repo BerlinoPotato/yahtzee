@@ -4,7 +4,7 @@ import {adminIdentity,database,databaseOrigin,identity,loginAdmin} from './live.
 
 const site = 'http://127.0.0.1:' + (process.env.SITE_PORT || 4173) + '/yahtzee/';
 const host = await adminIdentity();
-const browser = await chromium.launch();
+const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || undefined});
 async function pageFor(route,account) {
   const page = await browser.newPage({viewport:{width:390,height:800}});
   page.setDefaultTimeout(12000);
@@ -83,8 +83,9 @@ try {
   async function finishColumn(round) {
     await seedPriorTurns(id,round);
     const last=pages[2];
-    await last.locator('input[data-category="12"]').fill('20');
-    await last.getByRole('button',{name:'Confirm category'}).click();
+    await last.getByRole('button',{name:'Enter Chance score',exact:true}).click();
+    await last.locator('#physical-points').fill('20');
+    await last.getByRole('button',{name:'Confirm 20 points',exact:true}).click();
   }
   await finishColumn(1);
   await Promise.all(pages.map(page=>page.locator('dialog[open] [role=timer]').waitFor()));
@@ -104,7 +105,7 @@ try {
   // The last two players can commit simultaneously, with no admin attached.
   await admin.close(); await secondHost.close();
   await Promise.all(pages.slice(1).map(page=>ready(page).click()));
-  await Promise.all(pages.map(page=>page.getByText('Round 2 of 2',{exact:true}).first().waitFor()));
+  await Promise.all(pages.map(page=>page.locator('.physical-board [aria-label="All player scores for round 2"]').waitFor()));
   const records=await database(base+'/ready/1',{account:accounts[0]});
   assert.equal(Object.values(records).filter(Boolean).length,3);
   assert.equal((await metadata()).round,2);

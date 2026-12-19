@@ -246,3 +246,26 @@ test('an automatically advanced solo table can replay the previous round without
   assert.deepEqual(replay.players.map(p=>p.total),[25,17]);
   assert.equal(replay.canContinue,false);
 });
+
+test('automatic readiness is scoped to the connected private human seat and current phase',()=>{
+  const game=normalizeOnline({...raw,status:'setup',turn:null});
+  const s={...player,game,route:{kind:'play'},autoReadySupported:true,readySupported:true,form:{}};
+  const round=onlineViews.automaticReadyRound;
+  assert.equal(round(s),0);
+  for(const change of [{online:false},{denied:true},{busy:true},{pending:{}},{autoReadySupported:false},
+    {route:{kind:'main'}},{route:{kind:'admin'}},{role:'admin'},{slot:'8'},{game:{...game,solo:true}},
+    {game:{...game,readySeats:{0:true}}},{game:{...game,players:[{id:'0',robot:true}]}}]){
+    assert.equal(round({...s,...change}),null);
+  }
+  const host={...s,route:{kind:'admin'},role:'admin',links:{}};
+  assert.match(renderOnline(host),/class="arrival">Waiting/);
+  assert.match(renderOnline({...host,game:{...game,readySeats:{0:true}}}),/class="arrival">Ready/);
+  assert.match(renderOnline({...s,game:{...game,readySeats:{0:true}}}),/Ready · Waiting for the host/);
+  assert.doesNotMatch(renderOnline({...host,autoReadySupported:false}),/class="arrival"/);
+  game.status='intermission';
+  assert.equal(round(s),1);
+  assert.doesNotMatch(renderOnline(s),/data-online="ready"/);
+  assert.match(renderOnline({...s,readyError:1}),/data-online="retry-ready"/);
+  assert.match(renderOnline({...s,autoReadySupported:false}),/data-online="ready"/);
+  for(const status of ['playing','finished'])assert.equal(round({...s,game:{...game,status}}),null);
+});

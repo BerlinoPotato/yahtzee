@@ -514,3 +514,11 @@ test('seat rotation clears arrival and real setup edits still invalidate stale S
   assert.equal(room.public.round,2);
   assert.equal(room.public.status,'playing');
 });
+
+test('a setup arrival does not opt legacy games into new round progression',()=>{
+  const room=legacyLobby();
+  const next=move(room,alice,'ready',{round:0,readyRounds:true});
+  assert.equal(next.public.readyRounds,room.public.readyRounds);
+  assert.equal(next.public.roundPodium,room.public.roundPodium);
+  assert.equal(next.public.readySeats['0'],true);
+});
