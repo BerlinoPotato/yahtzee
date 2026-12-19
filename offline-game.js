@@ -1,7 +1,8 @@
+import {chooseMove, strategies as styles} from './js/robot-strategy.mjs';
 import { dotStyles, validLight, offlineFinish, isDiceSet, makeOfflineDiceSet } from './js/dice-sets.mjs';
 import { scoreOptions, scoresForRound, scoreTotals } from './js/dice-scoring.mjs';
 
-const robots = ['Pip', 'Dot', 'Ace', 'Clover', 'Lucky'];
+export const robots = ['Pip', 'Dot', 'Ace', 'Clover', 'Lucky'];
 const check = (condition, message) => { if (!condition) throw new Error(message); };
 const validRounds = (count, maximum) => Number.isInteger(count) && count >= 1 && count <= maximum;
 
@@ -15,16 +16,19 @@ function cleanName(value) {
   return name;
 }
 
-export function newOfflineGame({playerName, robotCount, rounds = 100}) {
+export function newOfflineGame({playerName, robotCount, rounds = 100, strategies}) {
   const name = cleanName(playerName);
   check(validRounds(rounds, 100), 'Choose 1–100 whole rounds.');
   check(Number.isInteger(robotCount) && robotCount >= 1 && robotCount <= robots.length,
     'Choose one to five robots.');
+  if (strategies === undefined) strategies = Array(robotCount).fill('balanced');
+  check(Array.isArray(strategies) && strategies.length===robotCount && Array.from(strategies).every(id=>styles.includes(id)),
+    'Choose a strategy for each robot.');
   const roster = [name, ...robots.slice(0, robotCount)];
   const game = {
     id: crypto.randomUUID(), version: 1, ruleset: 'column13', status: 'playing',
     round: 1, rounds, ordinal: 1, history: [],
-    players: roster.map((name, index) => ({id: String(index), name, robot: index > 0, diceSet: 'offline:white:none', dotStyle:'raised', light:-7, scores: []}))
+    players: roster.map((name, index) => ({id: String(index), name, robot: index > 0, ...(index ? {strategy:strategies[index-1]} : {}), diceSet: 'offline:white:none', dotStyle:'raised', light:-7, scores: []}))
   };
   beginTurn(game, 0);
   return game;
@@ -45,7 +49,8 @@ function randomFace() {
 function robotAction(game) {
   const {turn} = game;
   if (!turn.rolls) return {type: 'roll'};
-  // Match hosted Solo's immediate gain, category tie-break and matching-face holds.
+  if (styles.includes(game.players[Number(turn.slot)].strategy)) return chooseMove(game);
+  // Legacy saves only. Match hosted Solo's immediate gain, category tie-break and matching-face holds.
   const scores = scoresForRound(game, game.players[Number(turn.slot)].scores);
   const [best] = offlineScoreOptions(game).map(option => ({option, total: scoreTotals([...scores, option]).grand}))
     .sort((a, b) => b.total - a.total || a.option.category - b.option.category);

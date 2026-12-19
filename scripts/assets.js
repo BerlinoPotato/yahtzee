@@ -7,7 +7,7 @@ export const assets = [
   'online.webmanifest', 'yahtzee-online-32.png', 'yahtzee-online-180.png', 'yahtzee-online-192.png', 'yahtzee-online-512.png',
   'unknown-die.png', 'lobby.js', 'physical-score-ui.js', 'physical-score.css', 'physical-die.js', 'js/physical-score.mjs',
   'podium.js', 'podium.css', 'mobile-layouts.html', 'index.html', 'style.css', 'app.js', 'invite-ui.js', 'views.js', 'result-export.js', 'client-state.js', 'profile.js', 'js/html.js',
-  'admin-auth.js', 'firebase-provider.js', 'firebase-model.js', 'firebase-sdk.js', 'js/dice-scoring.mjs', 'js/dice-sets.mjs',
+  'admin-auth.js', 'firebase-provider.js', 'firebase-model.js', 'firebase-sdk.js', 'js/robot-strategy.mjs', 'js/dice-scoring.mjs', 'js/dice-sets.mjs',
   'online-provider.js', 'online-screen.js', 'online-views.js', 'online.css',
   'dice-table.js', 'dice-model.js', 'dice-audio.js', 'dice-bounce.mp3', 'yahtzee-shout.wav', 'dice-table.css', 'dice-scene.js', '.nojekyll'
 ];

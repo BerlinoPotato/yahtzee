@@ -10,7 +10,7 @@ const files = [
   'style.css', 'online.css', 'dice-table.css', 'dice-focus.css', 'podium.css',
   'dice-focus.js', 'dice-table.js', 'dice-scene.js', 'dice-model.js', 'dice-audio.js', 'dice-bounce.mp3', 'yahtzee-shout.wav',
   'client-state.js', 'profile.js', 'views.js', 'firebase-model.js', 'podium.js', 'lobby.js',
-  'js/html.js', 'js/dice-scoring.mjs', 'js/dice-sets.mjs', 'js/score-compare.js'
+  'js/html.js', 'js/robot-strategy.mjs', 'js/dice-scoring.mjs', 'js/dice-sets.mjs', 'js/score-compare.js'
 ];
 const allowed = new Set(files.map(file => new URL(file, self.location.href).href));
 function assetRequest(url) {

@@ -9,7 +9,7 @@ try {
   await context.route(origin + '/**', async route => {
     const pathname = new URL(route.request().url()).pathname;
     if (pathname === '/') return route.fulfill({contentType: 'text/html', body: '<title>Offline storage</title>'});
-    if (!['/offline-game.js', '/js/dice-scoring.mjs', '/js/dice-sets.mjs'].includes(pathname)) return route.abort();
+    if (!['/offline-game.js', '/js/robot-strategy.mjs', '/js/dice-scoring.mjs', '/js/dice-sets.mjs'].includes(pathname)) return route.abort();
     await route.fulfill({contentType: 'application/javascript',
       body: await readFile(new URL('..' + pathname, import.meta.url))});
   });
