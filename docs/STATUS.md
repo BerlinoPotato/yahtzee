@@ -1,12 +1,18 @@
 # Yahtzee Live status
 
-## Round polish and boarding pass · 0.26.0 client and 0.14.1 service candidate
+## Round polish and boarding pass · 0.26.0 client live and 0.14.1 service pending
 
 [Implementation plan](superpowers/plans/2026-12-19-round-polish.md). The compact confirmation card shows the score, five dice and only newly earned bonuses. Drag anywhere, including the buttons. The tray button uses the full safe height. Roll to start reuses the dice renderer and recorded roll sound. Next Round advances or adds one Offline round. Tap outside the results and open Settings to finish an Offline match. Final results and Physical play retain their controls.
 
 Online hosts can issue a private boarding pass. The code travels in the URL fragment and the PIN is separate on the pass. The client can use the fixed room length on older services. The updated service also returns the round count after PIN verification.
 
 December 19 local verification covered both invitation modes, a two-round Online game with separate host, MAIN and player sessions, all seven multiplayer emulator tests, ten Firebase rules tests, 260 layouts and eight safe-area configurations. A four-player opening at each speed matched the saved faces and respected mute. QR decoding passed at original size and at 420 pixels. Native sharing was simulated.
+
+[Pages run 50471148291](https://github.com/BerlinoPotato/yahtzee/actions/runs/50471148291) published 120f472 on December 19. All 203 unit and engine tests passed after merge. All 13 changed client assets matched production and the worker included the new round UI integrity hash. A live sample link prefilled the code and left the PIN blank. No real invitation was sent. Local staging originally compared Windows paths with forward slashes. Normalizing separators verified all 67 assets.
+
+The first upgrade check still saw four buttons while the older worker controlled the tab. Fully closing the test tab after the update and reopening activated the new cache. The held die and complete saved hand survived offline reload, preview and cancellation. Initial opening checks timed out on a detached Start round control or missed audio after synthetic DOM clicks. Waiting for the draw transition and using actual headless pointer input passed the live reroll, confirmation, placement, robot profile and result sounds. At one, two and three seconds all four live opening faces matched the saved draw. Audio counts were four, zero with mute, and four respectively.
+
+The trusted service still reports 0.12.0. That service supports code and PIN invitations. Automatic readiness, the shared opening draw and the additional round count on PIN lookup require the 0.14.1 service from 120f472. No connected Render account or deployment hook was available. No production rules changes were made.
 
 ## Round flow · client 0.25.0 live · trusted service 0.14.0 pending
 

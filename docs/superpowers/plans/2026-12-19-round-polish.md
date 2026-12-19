@@ -25,4 +25,6 @@ Preserve access boundaries, existing saved games, muted audio, tied draws, keybo
 
 ### Task 4. Release
 - [x] Bump package, lock and worker. Check affected suites, service compatibility, emulator and isolated browser behavior.
-- [ ] Review branch, fix issues, merge verified changes to main, push and dispatch Pages. Verify published assets, saved game continuity and trusted service health. Record results in docs/STATUS.md.
+- [x] Review branch, fix issues, merge verified changes to main, push and dispatch Pages. Verify published assets, saved game continuity and trusted service health. Record results in docs/STATUS.md.
+
+- [ ] Publish the trusted service when the Render connection is available. Verify 0.14.1, autoReadySupported and openingRollSupported.
