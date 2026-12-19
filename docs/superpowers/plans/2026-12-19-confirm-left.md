@@ -15,4 +15,4 @@ Zero scores, combined bonuses, keyboard order, narrow screens, short landscape s
 
 ### Task 2. Release
 - [x] Update package.json, package-lock.json and offline-sw.js. Review and merge after checks pass.
-- [ ] Publish Pages and verify assets, worker and live interaction. Record evidence in docs/STATUS.md.
+- [x] Publish Pages and verify assets, worker and live interaction. Record evidence in docs/STATUS.md.

@@ -1,10 +1,12 @@
 # Yahtzee Live status
 
-## Score confirmation · client 0.26.2
+## Score confirmation · client 0.26.2 live
 
 [Plan](superpowers/plans/2026-12-19-confirm-left.md). The shared confirmation dialog puts Confirm first in keyboard order and on the left. It uses two thirds of the button row and is 68 px tall, or 56 px on screens at most 400 px high. Cancel is light red. No changes to scoring or roll behavior.
 
 December 19 local checks passed 38 focused tests, six confirmation cases, keyboard navigation, drag suppression from both buttons, cancellation, scoring, audio and persistence through rotation. The first flow run timed out waiting for a detached Start round control. The test now waits for the previous draw to clear before taking the next action and passed on rerun.
+
+[Pages run 50473884358](https://github.com/BerlinoPotato/yahtzee/actions/runs/50473884358) published d6c6d46. Both changed client files matched the commit and the worker integrity check passed. Isolated headless Chrome verified the published confirmation controls for six hands, both drag targets and keyboard order. A previous saved hand with a held die survived the production upgrade, full tab closure, offline reload and cancellation.
 
 ## Physical Dice boarding pass · client 0.26.1 live
 
