@@ -125,9 +125,23 @@ document.addEventListener('click',async event=>{
   const seq=++issueSequence;
   dialog.showModal();
   try{
+    const resolver=resolvePass,slot=button.dataset.id;
     const token=await (await getAdminUser()).getIdToken();
-    const result=await request('issue',{mode:route.mode==='online'?'online':'physical',gameId:route.id,slot:button.dataset.id},token);
+    // A second host can replace this seat while the code is being issued.
+    let originalSecret;
+    try{originalSecret=await resolver(slot);}catch{ /* Manual invitations still work. */ }
     if(location.hash!==original||!dialog.open||seq!==issueSequence)return;
+    const result=await request('issue',{mode:route.mode==='online'?'online':'physical',gameId:route.id,slot},token);
+    if(location.hash!==original||!dialog.open||seq!==issueSequence)return;
+    let secret;
+    if(originalSecret){
+      try{secret=await resolver(slot);}catch{ /* Fall back to code and PIN. */ }
+      if(location.hash!==original||!dialog.open||seq!==issueSequence)return;
+      if(secret && originalSecret!==secret){
+        dialog.querySelector('[data-seat]').textContent='The player link changed. Open a new badge.';
+        return;
+      }
+    }
     dialog.querySelector('[data-seat]').textContent=result.game+' / '+result.player;
     dialog.querySelector('[data-code]').textContent=result.code.slice(0,3)+' '+result.code.slice(3);
     dialog.querySelector('[data-pin]').textContent=result.pin;
@@ -136,7 +150,6 @@ document.addEventListener('click',async event=>{
     if(Number.isInteger(rounds)&&rounds>0){
       try{
         const {boardingPass}=await import('./boarding-pass.js');
-        const secret=await resolvePass(button.dataset.id);
         if(location.hash!==original||!dialog.open||seq!==issueSequence)return;
         if(!/^[0-9a-f]{32}$/.test(secret))throw Error();
         const path=route.mode==='online'?'online/play/'+route.id+'/':'play/';

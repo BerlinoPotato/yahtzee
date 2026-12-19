@@ -79,6 +79,14 @@ try {
   await dialog.getByText('Copy text').click();
   await dialog.locator('textarea').waitFor();
   assert.ok((await dialog.locator('textarea').inputValue()).includes(pass));
+  await dialog.getByText('Close').click();
+  await page.evaluate(async()=>{
+    let n=0;
+    (await import('./invite-ui.js')).setPassResolver(async()=> (++n===1?'b':'c').repeat(32));
+  });
+  await issue.click();
+  await dialog.getByText(/link changed/).waitFor();
+  assert.equal(await dialog.locator('canvas').count(),0);
   await page.goto(root+'#join/'+code);
   await page.evaluate(async()=>{await (await import('./invite-ui.js')).updateCodeEntry(true)});
   assert.equal(await page.locator('#code-entry input[name=code]').inputValue(),'020 033');

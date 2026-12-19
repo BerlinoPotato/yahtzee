@@ -4,6 +4,8 @@
 
 [Plan](superpowers/plans/2026-12-19-start-pass.md). The shared image and link grant player access. The host can revoke them by replacing the player link. Manual codes expire separately. Opening a pass reads the seat. Start Game enters it. The shared dice controllers restore interrupted audio on return and retry on input. No scoring, randomness, database or service changes.
 
+Local verification on 2026-12-19 passed 162 checks including audio rendering, plus headless Chrome dice rendering, real clip playback after simulated background and context loss, QR decoding at both sizes, clipboard fallback, concurrent replacement and both Firebase emulator invite flows including revocation. No iPhone hardware or native messaging app verified.
+
 ## Score confirmation · client 0.26.2 live
 
 [Plan](superpowers/plans/2026-12-19-confirm-left.md). The shared confirmation dialog puts Confirm first in keyboard order and on the left. It uses two thirds of the button row and is 68 px tall, or 56 px on screens at most 400 px high. Cancel is light red. No changes to scoring or roll behavior.

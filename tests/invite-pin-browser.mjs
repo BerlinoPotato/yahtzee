@@ -95,10 +95,11 @@ try {
   const previous=winner.url();
   await winner.goto(site);await winner.getByText('Return to my game').click();
   await winner.waitForURL(url=>url.href===previous);
-  if(!online){
+  {
+    if(online)await issued.getByText('Close').click();
     host.once('dialog',d=>d.accept());
-    await host.locator('[data-action=rotate]').first().click();
-    await host.getByText('Private link replaced.',{exact:false}).waitFor({timeout:5000});
+    await host.locator(online?'[data-online=rotate]':'[data-action=rotate]').first().click();
+    await host.getByText(online?'Link replaced.':'Private link replaced.',{exact:false}).waitFor({timeout:5000});
     await other.goto(pass);
     await other.getByText('This player link is no longer available.',{exact:false}).waitFor({timeout:7000});
   }
