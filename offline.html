@@ -30,10 +30,17 @@
       <form>
         <div class="form-grid">
           <label>Your name<input name="playerName" maxlength="60" value="You" required></label>
-          <label>Robot opponents<select name="robotCount"><option value="1">1 robot</option><option value="2">2 robots</option><option value="3">3 robots</option><option value="4">4 robots</option><option value="5">5 robots</option></select></label>
+          <fieldset class="robot-options" id="robot-counts"><legend>Robot opponents</legend>
+            <label><input type="radio" name="robotCount" value="1" aria-label="1" checked><span aria-hidden="true">1</span></label>
+            <label><input type="radio" name="robotCount" value="2" aria-label="2"><span aria-hidden="true">2</span></label>
+            <label><input type="radio" name="robotCount" value="3" aria-label="3"><span aria-hidden="true">3</span></label>
+            <label><input type="radio" name="robotCount" value="4" aria-label="4"><span aria-hidden="true">4</span></label>
+            <label><input type="radio" name="robotCount" value="5" aria-label="5"><span aria-hidden="true">5</span></label>
+          </fieldset>
           <label>Rounds<input name="rounds" type="number" inputmode="numeric" min="1" max="100" step="1" value="100" required></label>
         </div>
         <p class="note">Each round gives everyone a fresh 13-category scorecard. You can add rounds after the last one.</p>
+        <div id="robot-choices" role="group" aria-label="Robot strategies"></div>
         <p id="restart-details" hidden>Starting a new match will replace your current game and its scorecards.</p>
         <button type="submit" class="primary">Start match</button>
         <button id="cancel-new" type="button" hidden>Back to result</button>

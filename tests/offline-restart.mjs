@@ -31,7 +31,7 @@ try {
   await setup.getByRole('button',{name:'Resume current game'}).click();
   await restartSetup();
   await setup.getByLabel('Your name').fill('River');
-  await setup.getByLabel('Robot opponents').selectOption('2');
+  await setup.getByRole('group',{name:'Robot opponents'}).getByRole('radio',{name:'2'}).check();
   await setup.getByRole('button',{name:'Start new match'}).click();
   await page.locator('#offline-card th[title="River"]').first().waitFor();
   await page.reload();

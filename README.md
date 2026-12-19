@@ -12,7 +12,9 @@ Copy your private player link from LINE. Open **Yahtzee** on your Home Screen, s
 
 Open **Offline Solo** from the start screen while connected. Wait for **Ready for offline play**, then bookmark that page or add it to your home screen. On iPhone, open it in Safari, choose Share, then Add to Home Screen. On Android, use your browser's install or add-to-home-screen action. Open the saved Offline Solo page once in that browsing context before disconnecting.
 
-Choose one to five robots and 1 to 100 rounds (100 by default). Rolls, holds, scores and bot turns are saved on this device. Reopen the same page in the same browser or installed app to resume. Clearing site data removes the save. At the planned last round, choose how many rounds to add (1–50 at a time) or finish the game. Each extension keeps the players, completed rounds and running scores.
+Choose one to five robots and 1 to 100 rounds (100 by default). Pick a strategy for each robot before starting. Balanced weighs points against spending a category. Conservative favors sure scores. Aggressive chases big hands. Bonus Hunter prioritizes the upper bonus. Opportunist maximizes expected points this turn. Competitive takes more risks when behind and protects a lead.
+
+Each style stays fixed through reloads, profile edits and extra rounds. New seats start on Balanced. Matches saved before 0.22.0 retain their original robot behavior. Robots only decide what to hold, when to reroll and which legal score to take. Everyone uses the same dice generator. Rolls, holds, scores and bot turns are saved on this device. Reopen the same page in the same browser or installed app to resume. Clearing site data removes the save. At the planned last round, choose how many rounds to add (1–50 at a time) or finish the game. Each extension keeps the players, completed rounds and running scores.
 
 Touch one of the last four total rows to reveal **Show dice**. Open it to keep the dice expanded across turns, including robot turns. You can select and confirm scores through the exposed card. Drag the dice if they cover a value, or choose **Back to scorecard** to return to the tray.
 

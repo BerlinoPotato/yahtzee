@@ -35,7 +35,7 @@ try {
     });
     assert.equal(await page.getByLabel('Rounds',{exact:true}).inputValue(),'100');
     await page.getByLabel('Your name').fill('Bee');
-    await page.getByLabel('Robot opponents').selectOption('3');
+    await page.getByRole('group',{name:'Robot opponents'}).getByRole('radio',{name:'3'}).check();
     await page.getByRole('button',{name:'Start match'}).click();
     const roll = page.locator('.dice-throw-right');
     await roll.filter({hasText:'Bee'}).waitFor();
@@ -187,7 +187,7 @@ try {
   await six.getByText('Ready for offline play',{exact:true}).waitFor();
   const longName='River <North> and the rather long family name';
   await six.getByLabel('Your name').fill(longName);
-  await six.getByLabel('Robot opponents').selectOption('5');
+  await six.getByRole('group',{name:'Robot opponents'}).getByRole('radio',{name:'5'}).check();
   await six.getByRole('button',{name:'Start match'}).click();
   await six.locator('.dice-throw-right').click();
   await six.locator('[data-online="select"]').first().click();

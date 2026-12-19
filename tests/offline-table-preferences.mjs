@@ -12,7 +12,7 @@ try {
   await page.getByText('Ready for offline play',{exact:true}).waitFor({state:'attached'});
   await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
   await context.setOffline(true);
-  await page.getByLabel('Robot opponents').selectOption('5');
+  await page.getByRole('group',{name:'Robot opponents'}).getByRole('radio',{name:'5'}).check();
   await page.getByRole('button',{name:'Start match'}).click();
   const opener = page.getByRole('button',{name:'Show dice',exact:true});
   const menu = page.locator('#offline-menu');

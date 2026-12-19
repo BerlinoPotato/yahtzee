@@ -1,6 +1,7 @@
+import {strategies} from './js/robot-strategy.mjs';
 import './js/score-compare.js';
 import {createDiceAudio} from './dice-audio.js';
-import {createOfflineGame, loadOfflineGame, applyOfflineAction, offlineScoreOptions} from './offline-game.js';
+import {robots, createOfflineGame, loadOfflineGame, applyOfflineAction, offlineScoreOptions} from './offline-game.js';
 import {createOfflinePlacement} from './offline-placement.js';
 import {mountDiceTable} from './dice-table.js';
 import {choiceCells, soloScorecard, soloRoundHistory, installOfflineCategoryHelp} from './views.js';
@@ -20,6 +21,37 @@ const finishEditor = mountFinishEditor(robotForm);
 installOfflineCategoryHelp(card);
 let game, table, selected, viewRound, replacing = false, busy = false;
 let restartSnapshot;
+const strategyIcons = [
+ ['#356492','<path d="M12 3v17M7 21h10M3 6h18M5 6l-4 9h8L5 6m14 0-4 9h8l-4-9"/><path fill="currentColor" d="M1 15q4 6 8 0m6 0q4 6 8 0"/><circle cx="12" cy="6" r="2" fill="currentColor"/>'],
+ ['#22745e','<path fill="currentColor" fill-opacity=".15" d="M12 2 3.5 5v6Q4 18 12 22q8-4 8.5-11V5Z"/><path d="M12 6v11"/>'],
+ ['#b8411d','<path fill="currentColor" fill-opacity=".16" d="M12 22C2 22 2 12 7 7q0 4 2 4 4-5 2-10 7 4 6 11l3-4c3 8-1 14-8 14Z"/><path fill="currentColor" d="M12 21q-5-1 0-7 5 6 0 7Z"/>'],
+ ['#9c472b','<circle cx="11" cy="13" r="9"/><circle cx="11" cy="13" r="5"/><path d="M11 13 21 3m-4 4V4l3-3v3h3l-3 3Z" fill="currentColor"/>'],
+ ['#704ba0','<path fill="currentColor" d="M14 2 4 14h7l-1 8 10-13h-7Z"/>'],
+ ['#906100','<path d="M6 5H2q0 8 6 8m10-8h4q0 8-6 8M12 16v4m-5 1h10"/><path d="M6 3h12v5q0 8-6 8T6 8Z" fill="currentColor" fill-opacity=".19"/><path d="M12 6v5m-1-4 1-1"/>']
+];
+
+const strategyNames = ['Balanced','Conservative','Aggressive','Bonus Hunter','Opportunist','Competitive'];
+const setupForm = setup.querySelector('form');
+const robotCount = setupForm.elements.robotCount;
+const choices = el('robot-choices');
+// All strings in these templates are fixed setup labels, never profile names.
+choices.innerHTML = robots.map((name,i)=>`
+  <fieldset class="robot-options"><legend>${name}</legend>
+    ${strategies.map((id,j)=>{
+      const [color,paths] = strategyIcons[j];
+      return `<label><input type="radio" name="style${i}" value="${id}" aria-label="${strategyNames[j]}" ${j===0?'checked':''}>
+        <span aria-hidden="true"><svg focusable="false" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"
+          style="color:${color}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${paths}</svg>${strategyNames[j]}</span></label>`;
+    }).join('')}
+  </fieldset>`).join('');
+function showRobotChoices() {
+  [...choices.children].forEach((group,i)=>{
+    group.hidden = group.disabled = i >= Number(robotCount.value);
+  });
+}
+el('robot-counts').onchange = showRobotChoices;
+showRobotChoices();
+
 let rollAt = 0, settlesAt = 0, timer, botPaused = false;
 
 const menu = el('offline-menu');
@@ -156,6 +188,10 @@ el('restart-game').onclick = () => {
   const fields = setup.querySelector('form').elements;
   fields.playerName.value = game.players[0].name;
   fields.robotCount.value = String(game.players.length - 1);
+  game.players.slice(1).forEach((player,i)=>{
+    fields['style'+i].value = player.strategy ?? 'balanced';
+  });
+  showRobotChoices();
   fields.rounds.value = String(Math.min(100,game.rounds));
   draw();
   fields.playerName.focus({preventScroll:true});
@@ -344,7 +380,10 @@ setup.querySelector('form').addEventListener('submit', event=>{
   event.preventDefault();
   if (replacing && !restartSnapshot && !confirm('Replace the finished match and its scorecards with a new match?')) return;
   const data = new FormData(event.target);
-  save(()=>createOfflineGame({playerName:data.get('playerName'),robotCount:Number(data.get('robotCount')),rounds:Number(data.get('rounds'))},restartSnapshot || game,{replaceCurrent:Boolean(restartSnapshot)}));
+  const count = Number(data.get('robotCount'));
+  const options = {playerName:data.get('playerName'),robotCount:count,rounds:Number(data.get('rounds')),
+    strategies:robots.slice(0,count).map((_,i)=>data.get('style'+i))};
+  save(()=>createOfflineGame(options,restartSnapshot || game,{replaceCurrent:Boolean(restartSnapshot)}));
 });
 el('cancel-new').onclick = ()=>{ replacing=false; restartSnapshot=undefined; draw(); };
 roundPanel.addEventListener('submit',event=>{

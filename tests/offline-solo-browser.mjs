@@ -19,7 +19,7 @@ try {
   await ctx.setOffline(true);
   const setup = page.locator('#offline-setup');
   await setup.getByLabel('Your name').fill('A <B>');
-  await setup.getByLabel('Robot opponents').selectOption('3');
+  await setup.getByRole('group',{name:'Robot opponents'}).getByRole('radio',{name:'3'}).check();
   await setup.getByLabel('Rounds').fill('1');
   await setup.getByRole('button',{name:'Start match'}).click();
   const card = page.locator('.solo-score-table');
@@ -89,7 +89,7 @@ try {
   assert.deepEqual(await isolated.evaluate(()=>window.previewStarts),[]);
   assert.ok(await isolated.getByRole('link',{name:'Yahtzee Live'}).isVisible(), 'A reopened finished match has a usable home link');
   await isolated.getByRole('button',{name:'New match'}).click();
-  await isolated.getByLabel('Robot opponents').selectOption('2');
+  await isolated.getByRole('group',{name:'Robot opponents'}).getByRole('radio',{name:'2'}).check();
   isolated.once('dialog',prompt=>prompt.accept());
   await isolated.getByRole('button',{name:'Start match'}).click();
   await isolated.locator('.dice-throw-right').filter({hasText:'You'}).waitFor();

@@ -22,6 +22,6 @@ Check held dice convergence, score bonuses and Joker placement, stale tabs, hidd
 - [x] Run node --test tests/robot-strategy.test.mjs tests/offline-game.test.mjs. Commit green decisions.
 
 ### Task 2 — Setup and delivery
-- [ ] Add tests/robot-strategy-browser.mjs for visible choices, keyboard, reload and a full five-robot round. Run against local site and expect missing radios.
-- [ ] Update offline.html, offline-ui.css and offline-ui.js to expose count and strategy radio groups with approved icons, preserve hidden picks and submit active IDs only. Update affected browser selectors and version package files and service worker to 0.22.0.
-- [ ] Run focused browser, cache, restart and storage checks, npm test and Firebase emulator rules checks. Record evidence in docs/STATUS.md and usage in README.md. Commit and request branch review.
+- [x] Add tests/robot-strategy-browser.mjs for visible choices, keyboard, reload and a full five-robot round. Run against local site and expect missing radios.
+- [x] Update offline.html, offline-ui.css and offline-ui.js to expose count and strategy radio groups with approved icons, preserve hidden picks and submit active IDs only. Update affected browser selectors and version package files and service worker to 0.22.0.
+- [x] Run focused browser, cache, restart and storage checks, npm test and Firebase emulator rules checks. Record evidence in docs/STATUS.md and usage in README.md. Commit and request branch review.

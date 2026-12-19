@@ -1,5 +1,11 @@
 # Yahtzee Live status
 
+## Offline Solo robot strategies - 0.22.0
+
+Approved [setup and icons](superpowers/specs/2026-12-19-robot-strategy-design.html) implemented locally on 2026-12-19. Six fixed strategies use the visible hand and scorecard. Competitive also uses opponents’ public totals. Existing matches keep the previous logic. The roll generator, scoring rules, Firebase and hosted Solo are unchanged.
+
+Local checks passed 189 unit tests and 10 Auth/Database emulator tests. Headless Chrome passed offline setup, separate contexts, reload, a 78-turn round with five distinct strategies, round extension, restart, stale writes, player edits, cold launch, storage concurrency, table preferences and a three-robot game. Checked layout at 320, 390 and 1050 pixels. Physical phones and public deployment remain unverified.
+
 ## Offline Solo dice finishes - 0.21.0
 
 Tap a player name on the scorecard to open the profile. Pick the original, recessed or raised dots by sight and adjust the light for the curved styles. New players and robots start with raised dots. Older matches retain their original dots until edited. Saved finishes apply to the tray and enlarged view. The picker uses SVG examples, with actual curved surfaces in WebGL and shaded dots in the flat fallback.

@@ -18,7 +18,7 @@ try {
   await install.close();
   await ctx.setOffline(true);
   const game = await launch();
-  await game.getByLabel('Robot opponents').selectOption('3');
+  await game.getByRole('group',{name:'Robot opponents'}).getByRole('radio',{name:'3'}).check();
   await game.getByRole('button', {name:'Start match'}).click();
   await game.locator('.dice-throw-right').filter({hasText:'You'}).waitFor();
   const rail = game.locator('[data-player-rail]');
