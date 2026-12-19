@@ -1,5 +1,11 @@
 # Yahtzee Live status
 
+## Score confirmation · client 0.26.2
+
+[Plan](superpowers/plans/2026-12-19-confirm-left.md). The shared confirmation dialog puts Confirm first in keyboard order and on the left. It uses two thirds of the button row and is 68 px tall, or 56 px on screens at most 400 px high. Cancel is light red. No changes to scoring or roll behavior.
+
+December 19 local checks passed 38 focused tests, six confirmation cases, keyboard navigation, drag suppression from both buttons, cancellation, scoring, audio and persistence through rotation. The first flow run timed out waiting for a detached Start round control. The test now waits for the previous draw to clear before taking the next action and passed on rerun.
+
 ## Physical Dice boarding pass · client 0.26.1 live
 
 [Plan](superpowers/plans/2026-12-19-physical-badge.md). The Players list uses Invite badge for existing and new invitations. The pass uses the original code service and the game’s round count. Issuing a replacement retires the previous code and PIN but preserves the direct player link. If the image cannot load, the code and PIN remain available.

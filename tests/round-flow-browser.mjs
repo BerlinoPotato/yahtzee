@@ -27,9 +27,11 @@ const state=()=>p.evaluate(async()=> (await import('./offline-game.js')).loadOff
 for(let n=0;n<20;n++){
  const button=p.locator('[data-draw],[data-advance]').first();
  await button.waitFor();
- const start=(await button.innerText()).includes('Start round');
+ const label=await button.innerText();
  await button.click();
- if(start)break;
+ if(label.includes('Start round'))break;
+ // Wait for the saved draw before targeting the next control.
+ await p.waitForFunction(previous=>document.querySelector('[data-draw],[data-advance]')?.innerText!==previous,label);
 }
 await p.waitForSelector('[data-dice-action=roll][data-roll-unavailable=false]',{timeout:24000});
 assert.equal((await p.locator('.dice-throw-right').boundingBox()).height,(await p.locator('.dice-tray').boundingBox()).height);

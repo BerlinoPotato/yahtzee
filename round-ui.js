@@ -144,7 +144,7 @@ export function createRoundUI(){
       '<div class="cell-points'+(!v.value?' zero':'')+'">'+v.value+'</div>'+
       '<div class="hand3" data-player-rail>'+v.dice.map((face,i)=>solid(face,i>=v.used)).join('')+'</div>'+
       (awards?'<div class="gains">'+awards+'</div>':'')+
-      '<footer><button data-back>Cancel</button><button class="primary" data-online="confirm" data-id="'+category+'">Confirm '+v.value+'</button></footer>';
+      '<footer><button class="primary" data-online="confirm" data-id="'+category+'">Confirm '+v.value+'</button><button data-back>Cancel</button></footer>';
     d.showModal();
     const scenes=[];
     confirmation={d,scenes,version:game.version,release:movable(d,row)};

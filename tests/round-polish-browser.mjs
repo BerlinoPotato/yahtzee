@@ -32,7 +32,7 @@ try{
    [8,[1,2,3,4,5],false,false,0,[]]
  ]){
    await p.evaluate(args=>window.sample(...args),[category,dice,upper,repeat]);
-   assert.deepEqual(await panel.locator('button').allTextContents(),['Cancel','Confirm '+value]);
+   assert.deepEqual(await panel.locator('button').allTextContents(),['Confirm '+value,'Cancel']);
    assert.equal(await panel.locator('.solid').count(),5);
    assert.equal(await panel.locator('.cell-points').innerText(),String(value));
    assert.doesNotMatch(await panel.innerText(),/count|total/i);
@@ -41,10 +41,29 @@ try{
    assert.equal(await panel.locator('h2').evaluate(h=>getComputedStyle(h).outlineStyle),'none');
    await p.keyboard.press('ArrowUp');
    assert.equal(await panel.locator('h2').evaluate(h=>getComputedStyle(h).outlineStyle),'solid');
-   const button=panel.locator('[data-online=confirm]');
-   const {x,y}=await button.boundingBox();
-   await p.mouse.move(x+12,y+12);await p.mouse.down();await p.mouse.move(x+12,y+45,{steps:8});await p.mouse.up();
-   assert.ok(await panel.isVisible());
+   const confirm=panel.locator('[data-online=confirm]'),cancel=panel.locator('[data-back]');
+   const left=await confirm.boundingBox(),right=await cancel.boundingBox();
+   assert.ok(left.x+left.width<right.x && left.width>right.width*1.9);
+   assert.equal(left.height,68);
+   assert.equal(await cancel.evaluate(b=>getComputedStyle(b).backgroundColor),'rgb(255, 225, 229)');
+   for(const button of [confirm,cancel]){
+     await p.keyboard.press('Tab');
+     assert.ok(await button.evaluate(b=>b===document.activeElement));
+   }
+   for(const button of [confirm,cancel]){
+     const {x,y}=await button.boundingBox();
+     await p.mouse.move(x+12,y+12);await p.mouse.down();await p.mouse.move(x+12,y+45,{steps:8});await p.mouse.up();
+     assert.ok(await panel.isVisible());
+   }
+   await cancel.click();
+ }
+ for(const [width,height] of [[320,568],[740,360]]){
+   await p.setViewportSize({width,height});
+   await p.evaluate(()=>window.sample(4,[5,5,5,5,5],true,true));
+   const box=await panel.locator('[data-online=confirm]').boundingBox();
+   assert.equal(box.height,height<400?56:68);
+   assert.ok(box.y>=0&&box.y+box.height<=height);
+   assert.ok(await panel.evaluate(d=>d.scrollWidth===d.clientWidth));
    await panel.locator('[data-back]').click();
  }
  assert.deepEqual(errors,[]);
