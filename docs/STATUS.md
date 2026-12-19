@@ -1,10 +1,12 @@
 # Yahtzee Live status
 
-## Resume and cold-start sound · 0.28.0 candidate
+## Resume and cold-start sound · 0.28.0 live
 
 [Plan](superpowers/plans/2026-12-19-resume-sound.md). A verified active pass resumes the same seat. A different invitation asks once and can be dismissed. Installed root launches check the last confirmed player link. Installation is optional in the game menu. The Offline Solo manifest is scoped to offline.html. Audio starts on a visible table or opening draw and offers Enable sound when playback is blocked.
 
 Local checks include separate emulator sessions for returning players, cancellation, links and audio. Simulated Chrome device tests do not establish Samsung link dispatch or iPhone audio policy. The broader Physical picker test stops at Sky. Both the previous release and candidate fail to open its settings because the shared finish editor expects missing dot controls. A separate run excluding that step passed the Physical score handoff and reload. No picker change is included.
+
+[Pages run 50480784629](https://github.com/BerlinoPotato/yahtzee/actions/runs/50480784629) published 9a3b96e. All 162 local automated checks passed alongside invitation, cold-start, offline, WebGL and QR browser checks. Production verification matched ten client assets and the worker audio fingerprint, tested the deployed pass with sample seats and played the robot clip offline after reload. Two HTML health replies preceded a successful HTTP 200 JSON response from the unchanged 0.12.0 service.
 
 ## Player passes and audio recovery · client 0.27.0 live
 
