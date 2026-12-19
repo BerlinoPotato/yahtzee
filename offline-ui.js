@@ -182,6 +182,11 @@ function loadProfile() {
   finishEditor.load(player.diceSet,player);
   el('robot-status').textContent = '';
 }
+el('finish-match').onclick=()=>{
+  if(busy||!confirm('Finish this match with the current standings?'))return;
+  settings.close();
+  act({type:'finish'});
+};
 function openSettings(playerId) {
   if (settings.open || !game) return;
   clearTimeout(timer);
@@ -193,6 +198,7 @@ function openSettings(playerId) {
   settings.classList.toggle('profile-only',profileOnly);
   el('offline-settings-heading').textContent=profileOnly?(game.players[Number(playerId)].robot?'Robot profile':'Player profile'):'Settings';
   el('close-settings').textContent=profileOnly?'Cancel':'Close';
+  el('finish-match').hidden=profileOnly||game.status!=='round-complete'||viewRound!==game.round;
   settings.showModal();
   settings.scrollTop = 0;
 }
@@ -288,16 +294,12 @@ function drawRound(replay=false) {
   presented=key;
   const extend=game.round===game.rounds;
   const actions=finished?'<button data-podium-action="new" id="new-match">New match</button>':
-    (extend?'<label>Additional rounds <input type="number" name="additional" value="1" min="1" max="50" required></label>':'')+
-    '<button data-podium-action="next">Next round</button><button data-podium-action="finish" id="finish-match">Finish match</button>';
+    '<button data-podium-action="next">Next Round</button>';
   roundUI.showResults({game,round:game.round,finished,own:'0',replay,actions,dismiss:()=>roundUI.closeResults(),
     onAction:async action=>{
       if(busy)return;
       if(action==='new'){roundUI.closeResults();replacing=true;draw();return}
-      if(action==='finish'&&!confirm('Finish this match with the current standings?'))return;
-      const field=document.querySelector('.result-layer [name=additional]');
-      if(action==='next'&&field&&!field.reportValidity())return;
-      const change=action==='next'&&extend?{type:'extend',rounds:Number(field.value)}:{type:action};
+      const change=extend?{type:'extend',rounds:1}:{type:'next'};
       roundUI.closeResults();
       presented=null;
       await act(change);

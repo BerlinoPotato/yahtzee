@@ -16,7 +16,7 @@ try {
   await page.route('**/*',async route=>{
     const path=new URL(route.request().url()).pathname.slice('/yahtzee/'.length);
     if(path==='health')return route.fulfill({json:{invitationCodes:true}});
-    if(path==='invite/issue')return route.fulfill({json:{code,pin:'0032',game:'Friday <Night>',player:'Bee & B',expires:Date.now()+86400000}});
+    if(path==='invite/issue')return route.fulfill({json:{code,rounds:code==='012345'?6:undefined,pin:'0032',game:'Friday <Night>',player:'Bee & B',expires:Date.now()+86400000}});
     if(path==='config.js')return route.fulfill({contentType:'text/javascript',body:"export const ONLINE_ENDPOINT='/yahtzee'"});
     if(path==='admin-auth.js')return route.fulfill({contentType:'text/javascript',body:"export const getAdminUser=()=>({getIdToken:()=>''})"});
     if(path==='index.html'||!path)return route.fulfill({contentType:'text/html',body:(await readFile('index.html','utf8')).replace('./app.js','./invite-ui.js')});
@@ -25,7 +25,7 @@ try {
   await page.goto(root+'index.html?private=1#online/admin/'+'a'.repeat(32));
   await page.waitForSelector('html.invitation-codes');
   await page.evaluate(()=>{
-    document.body.insertAdjacentHTML('beforeend','<button data-online="issue-code" data-id="1" data-rounds="6">Invite badge</button>');
+    document.body.insertAdjacentHTML('beforeend','<button data-online="issue-code" data-id="1" data-rounds="3">Invite badge</button>');
     Object.defineProperty(navigator,'clipboard',{value:{writeText:t=>window.copied=t}});
     navigator.canShare=()=>true;
     navigator.share=({files,text})=>window.shared=[files[0].type,text];
@@ -49,6 +49,13 @@ try {
   if(process.env.JSQR_PATH){
     await page.addScriptTag({path:process.env.JSQR_PATH});
     assert.equal(await dialog.locator('canvas').evaluate(c=>window.jsQR(c.getContext('2d').getImageData(0,0,c.width,c.height).data,c.width,c.height).data),root+'#join/'+code);
+    assert.equal(await dialog.locator('canvas').evaluate(source=>{
+      const c=document.createElement('canvas');
+      c.width=420;c.height=566;
+      const ctx=c.getContext('2d');
+      ctx.drawImage(source,0,0,c.width,c.height);
+      return window.jsQR(ctx.getImageData(0,0,c.width,c.height).data,c.width,c.height)?.data;
+    }),root+'#join/'+code);
   }
   await dialog.getByText('Close').click();
   await page.waitForFunction(()=>!document.querySelector('#issued-invite canvas'));

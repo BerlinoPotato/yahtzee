@@ -83,7 +83,9 @@ form.onsubmit=async e=>{
   try {
     const result=await request('find',credentials());
     if(turn!==revision)return;
-    confirm.querySelector('h2').textContent=result.game;confirm.querySelector('p').textContent='Join as '+result.player+'?';
+    confirm.querySelector('h2').textContent=result.game;
+    const length=Number.isInteger(result.rounds)?result.rounds+(result.rounds===1?' round · ':' rounds · '):'';
+    confirm.querySelector('p').textContent=length+'Join as '+result.player+'?';
     form.hidden=true;confirm.hidden=false;confirm.querySelector('[data-claim]').focus();
   } catch(error){if(turn===revision)status.textContent=error.message;}
   finally{if(turn===revision)button.disabled=false;}
@@ -129,7 +131,7 @@ document.addEventListener('click',async event=>{
     if(route.mode==='online'){
       try{
         const {boardingPass}=await import('./boarding-pass.js');
-        const pass=await boardingPass(result,Number(button.dataset.rounds));
+        const pass=await boardingPass(result,result.rounds??Number(button.dataset.rounds));
         if(location.hash!==original||!dialog.open||seq!==issueSequence)return;
         dialog.querySelector('[data-pass]').replaceChildren(pass);
         dialog.querySelector('[data-details]').hidden=true;

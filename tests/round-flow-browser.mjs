@@ -21,6 +21,7 @@ await p.getByRole('group',{name:'Robot opponents'}).getByRole('radio',{name:'3'}
 await p.getByRole('button',{name:'Start match'}).click();
 await p.waitForSelector('.gridroll [data-draw]');
 assert.equal(await p.locator('.gridroll button').count(),4);
+await p.waitForSelector('.gridroll canvas');
 await p.reload();
 const state=()=>p.evaluate(async()=> (await import('./offline-game.js')).loadOfflineGame());
 for(let n=0;n<20;n++){
@@ -31,6 +32,8 @@ for(let n=0;n<20;n++){
  if(start)break;
 }
 await p.waitForSelector('[data-dice-action=roll][data-roll-unavailable=false]',{timeout:24000});
+assert.equal((await p.locator('.dice-throw-right').boundingBox()).height,(await p.locator('.dice-tray').boundingBox()).height);
+assert.ok(await p.evaluate(()=>clips.length>0));
 await p.click('[data-dice-action=roll]');
 const cell=p.locator('[data-online=select]:enabled').first();
 await cell.click();
@@ -47,10 +50,11 @@ await p.click('.confirm-layer [data-back]');
 assert.deepEqual(await state(),before);
 await cell.click();
 assert.equal((await panel.boundingBox()).y,moved.y);
-await panel.locator('[data-center]').click();
-assert.equal((await panel.boundingBox()).y,pos.y);
-await panel.locator('[data-auto]').click();
-assert.notEqual((await panel.boundingBox()).y,pos.y);
+assert.equal(await panel.locator('button').count(),2);
+const hand=await panel.locator('.hand3').boundingBox();
+await p.mouse.move(hand.x+100,hand.y+35);
+await p.mouse.down();await p.mouse.move(hand.x+100,hand.y-10,{steps:6});await p.mouse.up();
+assert.ok(Math.abs((await panel.boundingBox()).y-moved.y+45)<1);
 await p.click('.confirm-layer [data-online=confirm]');
 await p.waitForFunction(async()=> (await import('./offline-game.js')).loadOfflineGame().then(g=>g.players[0].scores.length===1));
 await p.waitForSelector('[data-dice-action=roll][data-roll-unavailable=false]',{timeout:24000});

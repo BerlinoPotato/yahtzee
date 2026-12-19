@@ -1,6 +1,6 @@
 import {escape as html} from './js/html.js';
 import {scoreOptions,scoreTotals,scoresForRound,gameTotals} from './js/dice-scoring.mjs';
-import {offlineDiceSetId} from './js/dice-sets.mjs';
+import {diceSetFor,offlineDiceSetId} from './js/dice-sets.mjs';
 import {scoringDice} from './dice-model.js';
 import {createDiceAudio} from './dice-audio.js';
 import {CATEGORIES} from './views.js';
@@ -34,6 +34,16 @@ const angles=[[0,0],[0,90],[90,0],[-90,0],[0,-90],[0,180]];
 return '<span class="solid '+(muted?'muted':'')+'" data-face="'+(n||0)+'" role="img" aria-label="'+(n||'Unrolled')+(muted?', excluded':'')+'"><span class="block">'+faces3.map((v,i)=>'<span class="face" style="transform:rotateX('+angles[i][0]+'deg) rotateY('+angles[i][1]+'deg) translateZ(calc(var(--edge) / 2))">'+(v?['','5','19','159','1379','13579','134679'][v].split('').map(k=>'<i style="grid-area:'+Math.ceil(k/3)+'/'+(1+(k-1)%3)+'"></i>').join(''):'<em>?</em>')+'</span>').join('')+'</span></span>'
 }
 
+function reward(amount,label){
+  if(!amount)return '';
+  return `<span class="reward" role="img" aria-label="${label} +${amount}">
+    <svg preserveAspectRatio="none" viewBox="0 0 170 114" aria-hidden="true"><defs><linearGradient id="awardBlue${amount}" x2=".22" y2="1"><stop stop-color="#2584f3"/><stop offset=".6" stop-color="#1758d7"/><stop offset="1" stop-color="#123799"/></linearGradient></defs>
+    <path fill="url(#awardBlue${amount})" d="M9 57Q36 52 17 28Q47 42 39 13Q63 32 68 5Q80 29 98 4Q98 29 129 10Q117 34 153 24Q133 47 164 51Q141 61 158 82Q130 73 136 100Q111 84 107 110Q91 88 78 110Q72 89 46 106Q54 82 21 94Q42 71 9 76Q33 61 9 57Z"/>
+    <path fill="#1166d3" d="M21 44L2 37L18 47Z M37 24L29 7L40 22Z M107 14L117 0L112 14Z M146 41L169 31L149 44Z M145 87L164 101L143 91Z M63 99L58 114L67 101Z M24 83L7 91L20 81Z"/>
+    <path fill="#72caff" d="M18 64L1 71L20 68Z M55 19L50 5L59 18Z M149 69L169 76L148 73Z M131 20L147 4L136 20Z M106 95L118 112L112 94Z"/></svg>
+    <b>+${amount}</b></span>`;
+}
+
 const key='yahtzee.confirm.position';
 function movable(panel,row) {
   const grip=panel.querySelector('h2');
@@ -56,19 +66,33 @@ function movable(panel,row) {
     try{localStorage.setItem(key,JSON.stringify(pos))}catch{}
   }
   function remember(){save({x:panel.offsetLeft,y:panel.offsetTop})}
-  grip.onpointerdown=e=>{
-    if(e.button!==0||!e.isPrimary)return;
-    start={x:e.clientX-panel.offsetLeft,y:e.clientY-panel.offsetTop};
-    grip.setPointerCapture(e.pointerId);
+  let moved=false;
+  panel.onpointerdown=e=>{
+    if(start||e.button!==0||!e.isPrimary)return;
+    panel.classList.remove('keyboard');
+    moved=false;
+    start={id:e.pointerId,x:e.clientX,y:e.clientY,left:panel.offsetLeft,top:panel.offsetTop};
+    e.target.setPointerCapture(e.pointerId);
   };
-  grip.onpointermove=e=>{if(start&&grip.hasPointerCapture(e.pointerId))place(e.clientX-start.x,e.clientY-start.y)};
-  grip.onlostpointercapture=()=>{if(start)remember();start=null};
+  panel.onpointermove=e=>{
+    if(!start||start.id!==e.pointerId)return;
+    const dx=e.clientX-start.x,dy=e.clientY-start.y;
+    if(!moved&&Math.hypot(dx,dy)<6)return;
+    moved=true;place(start.left+dx,start.top+dy);
+  };
+  panel.onlostpointercapture=e=>{
+    if(!start||start.id!==e.pointerId)return;
+    if(moved)remember();
+    start=null;
+  };
+  panel.addEventListener('click',e=>{
+    if(moved&&e.detail){e.preventDefault();e.stopImmediatePropagation();moved=false}
+  },true);
+  panel.addEventListener('keydown',()=>panel.classList.add('keyboard'));
   grip.onkeydown=e=>{
     const delta={ArrowUp:[0,-12],ArrowDown:[0,12],ArrowLeft:[-12,0],ArrowRight:[12,0]}[e.key];
     if(delta){e.preventDefault();place(panel.offsetLeft+delta[0],panel.offsetTop+delta[1]);remember()}
   };
-  panel.querySelector('[data-center]').onclick=()=>{save(null);restore()};
-  panel.querySelector('[data-auto]').onclick=()=>{save({auto:true});restore()};
   restore();
   window.addEventListener('resize',restore);
   return ()=>window.removeEventListener('resize',restore);
@@ -78,11 +102,18 @@ export function createRoundUI(){
   let storage;
   try {storage=localStorage} catch {}
   const sound=createDiceAudio({storage});
-  const unlock=()=>sound.unlock();
+  let keyboard=false;
+  const unlock=e=>{
+    if(e)keyboard=e.type==='keydown';
+    return sound.unlock();
+  };
   const events=new AbortController();
   for(const event of ['pointerdown','keydown'])document.addEventListener(event,unlock,{capture:true,signal:events.signal});
-  function play(cue){
+  function syncSound(){
     try{const prefs=JSON.parse(storage?.getItem('yahtzee.live.audio'));if(prefs)sound.set(prefs)}catch{}
+  }
+  function play(cue){
+    syncSound();
     return sound.play(cue);
   }
   let confirmation,opening,results,resultSound;
@@ -106,16 +137,14 @@ export function createRoundUI(){
     play('select-cell');
     const d=dialog('confirm-layer','Confirm score');
     const title=CATEGORIES[category].label;
-    const bonus=(text,value)=>value?'<div class="earned">'+text+'<b>+'+value+'</b></div>':'';
-    d.innerHTML='<h2 tabindex="0" title="Drag to move">'+html(title)+(category===11&&v.yahtzee?'!':'')+'</h2>'+
+    if(keyboard)d.classList.add('keyboard');
+    const awards=reward(v.upper,'Upper bonus')+reward(v.extra,'Yahtzee bonus');
+    d.innerHTML='<h2 tabindex="0">'+html(title)+(category===11&&v.yahtzee?'!':'')+'</h2>'+
       (v.yahtzee&&category!==11?'<strong>Yahtzee!</strong>':'')+
       '<div class="cell-points'+(!v.value?' zero':'')+'">'+v.value+'</div>'+
       '<div class="hand3" data-player-rail>'+v.dice.map((face,i)=>solid(face,i>=v.used)).join('')+'</div>'+
-      '<p>'+(!v.value?'No scoring dice · This closes the cell':v.used===5?'All five dice count':v.used===1?'1 die counts':v.used+' dice count')+'</p>'+
-      bonus('Upper bonus · '+(v.subtotal-v.value)+' → '+v.subtotal,v.upper)+bonus('Yahtzee bonus',v.extra)+
-      '<b>Round total &nbsp; '+v.previous+' → '+v.total+'</b>'+
-      '<footer><button data-back>Cancel</button><button class="primary" data-online="confirm" data-id="'+category+'">Confirm '+v.value+'</button></footer>'+
-      '<div class="position-options"><button data-center>Center</button><button data-auto>Auto</button></div>';
+      (awards?'<div class="gains">'+awards+'</div>':'')+
+      '<footer><button data-back>Cancel</button><button class="primary" data-online="confirm" data-id="'+category+'">Confirm '+v.value+'</button></footer>';
     d.showModal();
     const scenes=[];
     confirmation={d,scenes,version:game.version,release:movable(d,row)};
@@ -134,11 +163,69 @@ export function createRoundUI(){
         const host=document.createElement('div');
         host.className='score-model'+(excluded?' muted-model':'');
         hand.append(host);
-        const scene=createDiceScene(host,{scale:1.24,onFrame:()=>{},onUnavailable:()=>hand.classList.remove('live3')});
+        const scene=createDiceScene(host,{scale:1.46,onFrame:()=>{},onUnavailable:()=>hand.classList.remove('live3')});
         scenes.push(scene);scene.setDiceSet(game.history?offlineDiceSetId(player.diceSet):player.diceSet,player);scene.show(values,[]);
       }
       hand.classList.add('live3');
     }).catch(()=>hand.querySelectorAll('.score-model').forEach(el=>el.remove()));
+  }
+
+  let stage,scene,paint,heard;
+  function clearStage(){
+    paint=null;
+    scene?.destroy(); scene=null;
+    stage?.remove(); stage=null; heard=null;
+  }
+  function fallbackOpening(){
+    opening?.querySelectorAll('.opening-die').forEach(node=>node.remove());
+    stage?.remove();
+    scene?.destroy();
+    scene=null;
+  }
+  function drawModels(createDiceScene,seats,player,face,rolling,duration,endsAt,attempt){
+    if(!stage){
+      // The middle slot uses the same camera, throw physics and finish as a normal roll.
+      stage=document.createElement('div');
+      stage.setAttribute('data-player-rail','');
+      stage.style.cssText='position:fixed;left:-2000px;top:0;width:476px;height:140px;pointer-events:none';
+      document.body.append(stage);
+      scene=createDiceScene(stage,{scale:1.38,onUnavailable:fallbackOpening,onFrame:frames=>{
+          const source=stage.querySelector('canvas');
+          if(!paint||!source||!frames[2])return;
+          const ctx=paint.getContext('2d'),size=source.height;
+          ctx.clearRect(0,0,paint.width,paint.height);
+          ctx.drawImage(source,(source.width-size)/2,0,size,size,0,0,paint.width,paint.height);
+          paint.dataset.top=frames[2].face;
+      }});
+    }
+    if(!scene)return;
+    // Paint settled dice first and keep the single WebGL scene animating the active die.
+    const tiles=[...opening.querySelectorAll('.gridroll button')];
+    const ordered=seats.filter(id=>id!==rolling);
+    if(rolling)ordered.push(rolling);
+    for(const id of ordered){
+      if(!scene)return;
+      const tile=tiles[seats.indexOf(id)],p=player(id);
+      const die=tile.querySelector('.solid');
+      const blank=!face(id);
+      const slot=document.createElement('span');
+      slot.className='opening-die'+(blank?' unrolled':'');
+      slot.style.setProperty('--body',diceSetFor(p.diceSet).body);
+      slot.style.setProperty('--pip',diceSetFor(p.diceSet).pip);
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=320;
+      canvas.setAttribute('aria-hidden','true');
+      slot.append(canvas);
+      die.after(slot);
+      paint=null;
+      scene.setDiceSet(p.diceSet,p);
+      paint=canvas;
+      const moving=rolling===id&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+      scene.show([0,0,face(id)||1,0,0],[],moving?{
+        roll:[2],seed:'draw-'+attempt+'-'+id,
+        timing:{duration,elapsed:Math.max(0,Date.now()+duration-endsAt),endsAt}
+      }:{});
+    }
   }
 
   function showOpening({game,own,enabled,remaining,duration,roll,advance,manage,message}){
@@ -176,6 +263,17 @@ export function createRoundUI(){
     if(opening.content===markup)return;
     opening.content=markup;
     opening.innerHTML=markup;
+    const rollKey=attempt+'-'+rolling;
+    if(rolling&&heard!==rollKey){
+      heard=rollKey;
+      syncSound();
+      sound.playRecording('roll');
+    }
+    const grid=opening.querySelector('.gridroll');
+    const endsAt=Date.now()+remaining;
+    import('./dice-scene.js').then(({createDiceScene})=>{
+      if(grid.isConnected)drawModels(createDiceScene,seats,player,face,rolling,duration,endsAt,attempt);
+    }).catch(()=>{if(grid.isConnected)fallbackOpening()});
     opening.style.setProperty('--time',duration+'ms');
     opening.style.setProperty('--delay',Math.min(0,remaining-duration)+'ms');
     opening.onclick=e=>{
@@ -184,7 +282,7 @@ export function createRoundUI(){
       if(e.target.closest('[data-advance]'))advance(tie);
     };
   }
-  function closeOpening(){opening?.close();opening?.remove();opening=null}
+  function closeOpening(){clearStage();opening?.close();opening?.remove();opening=null}
   function closeResults(){
     if(resultSound){resultSound.stop();resultSound=null}
     results?.close();results?.remove();results=null;
@@ -206,11 +304,11 @@ export function createRoundUI(){
     }).join('');
     const rest=ranked.slice(3).map(r=>'<div><span>'+rank(r)+'. '+html(r.name)+'</span><b>'+r.points+'</b><small>('+r.total+')</small></div>').join('');
     d.innerHTML='<section><h2>'+html(title)+'</h2><div class="praise">'+html(phrases[index]||phrases[0])+'</div><div class="podium">'+podium+'</div>'+
-      '<div class="rankline">'+rest+'</div><small>Round score &nbsp; (Total)</small><footer><button data-podium-action="dismiss">View scorecard</button>'+actions+'</footer><p role="status" class="podium-status"></p></section>';
+      '<div class="rankline">'+rest+'</div><small>Round score &nbsp; (Total)</small><footer>'+(finished||!actions?'<button data-podium-action="dismiss">View scorecard</button>':'')+actions+'</footer><p role="status" class="podium-status"></p></section>';
     d.oncancel=e=>{e.preventDefault();dismiss()};
     d.onclick=e=>{
       const action=e.target.closest('[data-podium-action]')?.dataset.podiumAction;
-      if(action==='dismiss')dismiss();
+      if(action==='dismiss'||(!finished&&e.target===d))dismiss();
       else if(action)onAction(action);
     };
     d.showModal();

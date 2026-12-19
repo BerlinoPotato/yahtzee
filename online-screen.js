@@ -220,7 +220,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '') {
       const ready=s.game.status==='intermission'&&(s.game.readyRounds||s.readySupported);
       const next=ready?s.role==='player':summary.canContinue;
       const actions=summary.finished?'<button data-podium-action="new">New match</button>':
-        next?'<button data-podium-action="continue">Next round</button>':'';
+        next?'<button data-podium-action="continue">Next Round</button>':'';
       podiumDialog=roundUI.showResults({...summary,game:s.game,own:s.role==='player'?s.slot:null,
         replay:s.replayRound===summary.round,actions,dismiss,onAction:async action=>{
           if(action==='new'){dismiss();location.hash=route.solo?'#solo':'#online';return}

@@ -59,15 +59,16 @@ try {
   });
   await isolated.evaluate(()=>localStorage.setItem('yahtzee.live.audio', JSON.stringify({enabled:true,volume:0.25})));
   await isolated.reload();
-  await isolated.click('[data-podium-action=dismiss]');
+  assert.deepEqual(await isolated.locator('.result-layer button').allTextContents(),['Next Round']);
+  await isolated.keyboard.press('Escape');
   await isolated.getByRole('button',{name:'Settings',exact:true}).click();
   await isolated.getByRole('button',{name:'Play Yahtzee!'}).click();
   await isolated.waitForFunction(()=>window.previewStarts.includes(0.25),{},{timeout:3000});
   await isolated.getByRole('button',{name:'Close',exact:true}).click();
-  await isolated.click('#round-results');
+  await isolated.getByRole('button',{name:'Settings',exact:true}).click();
   isolated.once('dialog',prompt=>prompt.dismiss());
   await isolated.getByRole('button',{name:'Finish match'}).click();
-  await isolated.locator('.result-layer').waitFor();
+  await isolated.locator('#offline-settings[open]').waitFor();
   isolated.once('dialog',prompt=>prompt.accept());
   await isolated.getByRole('button',{name:'Finish match'}).click();
   await isolated.locator('.result-layer #new-match').waitFor();
@@ -144,12 +145,12 @@ try {
   }
   await page.locator('.result-layer').waitFor();
   assert.equal(await card.locator('[data-score-key]').count(),52);
-  await page.getByLabel('Additional rounds').fill('50');
-  await page.getByRole('button',{name:'Next round'}).click();
+  assert.deepEqual(await page.locator('.result-layer button').allTextContents(),['Next Round']);
+  await page.getByRole('button',{name:'Next Round'}).click();
   await startAsHuman(page);
-  await page.waitForFunction(()=>document.querySelector('#offline-progress').textContent.includes('Round 2 of 51'));
+  await page.waitForFunction(()=>document.querySelector('#offline-progress').textContent.includes('Round 2 of 2'));
   await page.reload();
-  await page.waitForFunction(()=>document.querySelector('#offline-progress').textContent.includes('Round 2 of 51'));
+  await page.waitForFunction(()=>document.querySelector('#offline-progress').textContent.includes('Round 2 of 2'));
   await roll.click();
   await choice.click();
   const currentSelection = await page.locator('.confirm-layer [data-online="confirm"]').getAttribute('data-id');
@@ -180,9 +181,9 @@ try {
   assert.equal(await version(),heldVersion,'History pauses robot commands');
   await back.click();
   await page.waitForFunction(async v=>(await (await import('./offline-game.js')).loadOfflineGame()).version > v,heldVersion);
-  assert.equal(await page.getByText('Round 2 of 51',{exact:false}).count(),1);
+  assert.equal(await page.getByText('Round 2 of 2',{exact:false}).count(),1);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.deepEqual(errors,[]);
   assert.deepEqual(cloud,[]);
-  console.log('PASS offline Solo setup, isolated save, held reroll + reload, 3 robot turns, complete round, 51-round extension and history; finish/cancel/reload/replace finished save.');
+  console.log('PASS offline Solo setup, isolated save, held reroll + reload, 3 robot turns, complete round, one-round extension and history; finish/cancel/reload/replace finished save.');
 } finally { await browser.close(); }

@@ -177,7 +177,7 @@ try {
     await page.reload();
     assert.equal(await page.evaluate(()=>window.spokenScores),0);
     if (width===430) {
-      await page.click('[data-podium-action=dismiss]');
+      await page.locator('.result-layer').waitFor();await page.keyboard.press('Escape');
       await page.getByRole('button',{name:'Settings',exact:true}).click();
       assert.equal(await s.getByRole('button',{name:'Bottom',exact:true}).getAttribute('aria-pressed'),'true');
       await s.getByRole('button',{name:'Top',exact:true}).click();

@@ -6,6 +6,10 @@ const site='http://127.0.0.1:'+(Number(process.env.SITE_PORT)||4175)+'/yahtzee/'
 const browser=await chromium.launch({channel:'chrome'});
 try {
   const [host,a,b]=await Promise.all(Array.from({length:3},()=>browser.newPage({viewport:{width:390,height:844}})));
+  if(process.env.TEST_API_PORT)for(const page of [host,a,b])await page.route('**/config.js',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,body:(await response.text()).replace('127.0.0.1:8790','127.0.0.1:'+Number(process.env.TEST_API_PORT))});
+  });
   const online=process.env.INVITE_MODE==='online';
   const attr=online?'data-online-form':'data-action';
   await host.goto(site+(online?'#online':''));await loginAdmin(host);
@@ -44,6 +48,7 @@ try {
     await page.getByLabel('Verification PIN').fill(pin);
     await page.getByRole('button',{name:'Find my seat'}).click();
     await page.getByText('Join as Beee?').waitFor();
+    if(online&&process.env.TEST_API_PORT)await page.getByText(/\d+ rounds? · Join as Beee/).waitFor();
   }
   await Promise.all([a,b].map(p=>p.locator('[data-claim]').click()));
   await Promise.any([a,b].map(p=>p.waitForURL(/#(?:online\/)?play\//)));

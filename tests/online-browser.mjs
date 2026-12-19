@@ -222,20 +222,20 @@ try {
     if (turn % 26 === 0) {
       const round=turn/26;
       stage='readiness after round '+round;
-      await a.locator('[data-podium-action="dismiss"]').waitFor();
+      await a.locator('[data-podium-action="continue"]').waitFor();
       assert.ok(!readyCalls.get(a).includes(round));
       if(round===1){
-        await b.locator('[data-podium-action="dismiss"]').waitFor();
+        await b.locator('[data-podium-action="continue"]').waitFor();
         await b.context().setOffline(true);
-        await a.locator('[data-podium-action="dismiss"]').click();
+        await a.locator('[data-podium-action="continue"]').click();
         await a.locator('.ready-panel li strong').filter({hasText:'Ready'}).waitFor();
         await action(a,'round-results').click();
-        await a.locator('[data-podium-action="dismiss"]').click();
+        await a.locator('[data-podium-action="continue"]').click();
         assert.equal(readyCalls.get(a).filter(n=>n===1).length,1);
         await b.context().setOffline(false);
       }
-      if(round!==1)await a.locator('[data-podium-action="dismiss"]').click();
-      await b.locator('[data-podium-action="dismiss"]').click();
+      if(round!==1)await a.locator('[data-podium-action="continue"]').click();
+      await b.locator('[data-podium-action="continue"]').click();
       await drawStarter();
       for(const page of [a,b])assert.equal(readyCalls.get(page).filter(n=>n===round).length,1);
       for(const page of [host,main])assert.deepEqual(readyCalls.get(page),[]);

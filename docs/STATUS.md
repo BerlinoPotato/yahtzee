@@ -1,5 +1,13 @@
 # Yahtzee Live status
 
+## Round polish and boarding pass · 0.26.0 client and 0.14.1 service candidate
+
+[Implementation plan](superpowers/plans/2026-12-19-round-polish.md). The compact confirmation card shows the score, five dice and only newly earned bonuses. Drag anywhere, including the buttons. The tray button uses the full safe height. Roll to start reuses the dice renderer and recorded roll sound. Next Round advances or adds one Offline round. Tap outside the results and open Settings to finish an Offline match. Final results and Physical play retain their controls.
+
+Online hosts can issue a private boarding pass. The code travels in the URL fragment and the PIN is separate on the pass. The client can use the fixed room length on older services. The updated service also returns the round count after PIN verification.
+
+December 19 local verification covered both invitation modes, a two-round Online game with separate host, MAIN and player sessions, all seven multiplayer emulator tests, ten Firebase rules tests, 260 layouts and eight safe-area configurations. A four-player opening at each speed matched the saved faces and respected mute. QR decoding passed at original size and at 420 pixels. Native sharing was simulated.
+
 ## Round flow · client 0.25.0 live · trusted service 0.14.0 pending
 
 [Approved interactive design](superpowers/specs/2026-12-19-round-flow.html) and [implementation plan](superpowers/plans/2026-12-19-round-flow.md). A single opening die decides the starter in each new Offline Solo round and newly created multiplayer rooms on the updated service. Established turns and older Online rooms retain their existing order. Connected Solo keeps its existing opening. Physical rules are unchanged. The service deployment is still pending.
