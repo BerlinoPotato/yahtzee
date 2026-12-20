@@ -421,21 +421,21 @@ export function soloScorecard(game, human, round, currentCell, showRound = false
     return {player, entries, latest:latestScore(player.scores), total:totals(entries),
       running:gameTotals(game,player.scores.filter(score => score.round <= round)).grand};
   });
-  const rollingId = physical ? game.activeSlot : offline && round === game.round ? game.turn?.slot : undefined;
-  const columnGroup = offline || together ? '<colgroup><col>' + columns.map(({player}) =>
-    player.id === rollingId ? '<col class="rolling-column">' : '<col>').join('') + '</colgroup>' : '';
+  const rollingId = physical ? game.activeSlot : round === game.round ? game.turn?.slot : undefined;
+  const columnGroup = '<colgroup><col>' + columns.map(({player}) =>
+    player.id === rollingId ? '<col class="rolling-column">' : '<col>').join('') + '</colgroup>';
   const headings = columns.map(({player}) => '<th scope="col"' +
     (profileAccess?.(player) ? ' data-profile-seat="'+escape(player.id)+'" tabindex="0" aria-haspopup="dialog"' : '') +
     (player.id === rollingId ? ' aria-current="true"' : '') +
     (offline || together ? ' title="' + escape(playerName(player)) + '"' : '') + '>' + diceSetIcon(player) + avatarMarkup(player) + escape(playerName(player)) +
     (offline || physical ? '' : '<small>' + (player.id === human.id ? 'You' : 'Robot') + '</small>') + '</th>').join('');
-  const rows = CATEGORIES.map((rules,category) => '<tr>' + categoryHeading(rules,category,offline) +
+  const rows = CATEGORIES.map((rules,category) => '<tr>' + categoryHeading(rules,category,true) +
     columns.map(({player,entries,latest}) => scoringCell(entries.find(entry => entry.category === category),
       category,round,game,null,false,player.id === human.id && currentCell,latest,player.id,offline)).join('') + '</tr>');
   const sum = (label,value,style = '') => '<tr class="sum ' + style + '"><th scope="row">' + label +
     '</th>' + columns.map(column => '<td>' + value(column) + '</td>').join('') + '</tr>';
   const header = columnGroup + '<thead><tr><th scope="col">Category / dice</th>' + headings + '</tr></thead>';
-  const upper = rows.slice(0,6).join('') + sum('Upper subtotal',c => c.total.upper) + sum(offline && !together ? 'Bonus (63) + 35' : 'Upper bonus +35',c => c.total.upperBonus);
+  const upper = rows.slice(0,6).join('') + sum('Upper subtotal',c => c.total.upper) + sum('Bonus (63) + 35',c => c.total.upperBonus);
   const lower = rows.slice(6).join('') + sum('Lower subtotal',c => c.total.lower) + sum('Yahtzee bonus',c => c.total.extra) +
     sum('Round total',c => c.total.grand) + sum('Running total',c => c.running,'grand-total');
   const wrapRows = content => header + '<tbody>' + content + '</tbody>';
@@ -491,7 +491,7 @@ function scorecard(game, player, model, editable = false) {
   });
   const markup = '<thead><tr><th scope="col">Category / dice</th>' + rounds.map(round => roundHeading(game, round)).join('') +
     '<th scope="col">Total</th></tr></thead><tbody>' + section('Upper section') + rows.slice(0, 6).join('') +
-    sumRow('Upper subtotal', 'upper') + sumRow('Upper bonus +35', 'upperBonus') +
+    sumRow('Upper subtotal', 'upper') + sumRow('Bonus (63) + 35', 'upperBonus') +
     section('Lower section') + rows.slice(6).join('') + sumRow('Lower subtotal', 'lower') +
     sumRow('Yahtzee bonus', 'extra') + (column ? sumRow('Round total','grand') : '') +
     sumRow('Running total', 'grand', 'grand-total',runningTotals) + '</tbody>';
@@ -592,8 +592,9 @@ export function trayPositionControl() {
 
 export function teamMenu(game, label, controls) {
   return '<div class="team-menu"><details class="score-settings"><summary aria-label="Game menu"><span class="team-menu-label">' + escape(label) +
-    '</span><span aria-hidden="true">▾</span></summary><div class="team-menu-panel"><strong>' + escape(game.name) +
-    ' · Round ' + Number(game.round) + '</strong>' + languageChoice() + controls + '<button type="button" data-install-game>Add to Home Screen</button><a href="#">Games</a></div></details></div>';
+    '</span></summary><div class="team-menu-panel"><strong>' + escape(game.name) +
+    ' · Round ' + Number(game.round) + '</strong>' + languageChoice() +
+    '<button type="button" hidden data-device-alerts>Turn alerts</button><span role="status" data-alert-status></span>'+controls + '<button type="button" data-install-game>Add to Home Screen</button><a href="#">Games</a></div></details></div>';
 }
 
 function physicalBoard(model,game,player){

@@ -183,6 +183,9 @@ try {
   await action(host,'show-opening').click();
   await host.locator('.opening-layer').waitFor();
   await drawStarter();
+  await a.locator('.turn-badge [data-dismiss]').click();
+  assert.equal(await b.locator('.turn-badge').count(),0);
+  assert.equal(await main.locator('.turn-badge').count(),0);
   const nextName=(await b.locator('.together-board thead th').nth(1).innerText()).includes('Alice')?'Alice':'Bo';
   await a.locator('[data-profile-seat]').first().click();
   await a.locator('.profiles-dialog [data-close]').click();
@@ -213,8 +216,10 @@ try {
   await Promise.all([watcher(a,nextName).waitFor(),active(b).waitFor(),watcher(main,nextName).waitFor()]);
   console.log('PASS setup, rejected request retry, profile close, foreground player, host start, explicit confirmation and live controls');
   stage = 'complete rounds';
+  await b.locator('.turn-badge [data-dismiss]').click();
   for (const p of [a,b]) {
-    await p.locator('.team-menu > details > summary').click();
+    if(p===b)await rollButton(p).click({delay:600});
+    else await p.locator('.team-menu > details > summary').click();
     await p.locator('.team-menu [data-one-tap-scoring]').check();
     await p.locator('.team-menu > details > summary').click();
   }
@@ -243,7 +248,8 @@ try {
     stage='turn '+turn;
     const p = turn%2 ? b : a;
     await active(p).waitFor();
-    await rollButton(p).click();
+    if(turn===1)await rollButton(p).click();
+    else await p.locator('.turn-badge [data-first-roll]').click();
     const choice = p.locator('[data-online="select"]:enabled').first();
     await choice.click();
   }

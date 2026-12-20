@@ -4,7 +4,7 @@ import {loginAdmin} from './live.mjs';
 import {capturePlayerLink} from './link-check.mjs';
 
 const site='http://127.0.0.1:'+(process.env.SITE_PORT||4173)+'/yahtzee/';
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
+const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome',args:['--enable-unsafe-swiftshader']});
 const newPage=()=>browser.newPage({viewport:{width:390,height:844},hasTouch:true});
 try{
   const [host,a,b,main]=await Promise.all(Array.from({length:4},newPage));
@@ -32,6 +32,9 @@ try{
   await a.waitForURL(url=>url.href===copied);
   assert.ok(await a.locator('#transfer-seat').isHidden());
   await loginAdmin(main);await submit(host,'advance').click();
+  await a.locator('.turn-badge [data-dismiss]').click();
+  assert.equal(await b.locator('.turn-badge').count(),0);
+  assert.equal(await main.locator('.turn-badge').count(),0);
   const dock=a.locator('.team-menu [data-tray-position]');
   await a.locator('.team-menu summary').first().click();
   await dock.selectOption('bottom');
@@ -63,6 +66,7 @@ try{
     const board=p.locator('.physical-board');await board.locator('[data-score-player="0"] .locked-mark').filter({hasText:'17'}).waitFor();
     assert.equal(await board.locator('thead th').count(),3);
   }
+  await b.locator('.turn-badge [data-dismiss]').click();
   await b.getByRole('button',{name:'Enter Fives score',exact:true}).click();
   const die=b.locator('.physical-picker .hand button').nth(1);
   await die.tap();assert.equal(await b.locator('#physical-points').inputValue(),'5');

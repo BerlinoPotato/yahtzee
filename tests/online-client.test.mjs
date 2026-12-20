@@ -108,7 +108,7 @@ test('the active player previews and confirms in the unused current-round cell o
     turn:{...raw.turn,selection:{category:12,value:15,extra:0}}});
   const s = {game,route:{kind:'play'},...player,now:3000,form:{},links:{},scope:'all'};
   const html = renderOnline(s);
-  const row = html.slice(html.indexOf('class="panel physical-board')).match(/<tr><th scope="row"><span class="category">Chance<\/span>.*?<\/tr>/)[0];
+  const row = html.slice(html.indexOf('class="panel physical-board')).match(/<tr><th scope="row"><button [^>]*data-category-help=[^>]*><span class="category">Chance<\/span>.*?<\/tr>/)[0];
   const cells = [...row.matchAll(/<td\b[^>]*>(.*?)<\/td>/g)].map(m=>m[1]);
   assert.match(cells[0],/>CONFIRM<\/button>/);
   assert.match(cells[0],/15 points/);

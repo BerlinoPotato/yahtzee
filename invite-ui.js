@@ -1,3 +1,4 @@
+import {setPushKey} from './js/device-alerts.js';
 import {languageChoice} from './js/language-ui.js';
 import {ONLINE_ENDPOINT} from './config.js';
 import {getAdminUser} from './admin-auth.js';
@@ -15,31 +16,51 @@ async function seatStore() {
     open.onerror=()=>reject(open.error);
   });
 }
-export async function rememberSeat(url) {
+export async function rememberSeat(url,record='last') {
   const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(url));
   const db=await seatStore();
   try {await new Promise((resolve,reject)=>{
-    const tx=db.transaction('seat','readwrite');tx.objectStore('seat').put({key,iv,data},'last');
+    const tx=db.transaction('seat','readwrite');tx.objectStore('seat').put({key,iv,data},record);
     tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
   });} finally {db.close();}
 }
-async function lastSeat() {
+async function lastSeat(record='last') {
   const db=await seatStore();
   try {
     const row=await new Promise((resolve,reject)=>{
-      const get=db.transaction('seat').objectStore('seat').get('last');get.onsuccess=()=>resolve(get.result);get.onerror=()=>reject(get.error);
+      const get=db.transaction('seat').objectStore('seat').get(record);get.onsuccess=()=>resolve(get.result);get.onerror=()=>reject(get.error);
     });
     if(row)return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:row.iv},row.key,row.data));
   } finally {db.close();}
 }
-export async function savedPlayerHash(){
+export async function savedPlayerHash(record='last'){
   try {
-    const hash=playerInviteHash(await lastSeat(),location.href);
+    const hash=playerInviteHash(await lastSeat(record),location.href);
     return hash && readRoute(hash).kind==='play' ? hash : '';
   } catch {return '';}
 }
+export async function forgetUnavailableSeat(hash){
+  if(!hash || await savedPlayerHash()!==hash)return;
+  const db=await seatStore();
+  try{
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction('seat','readwrite');
+      tx.objectStore('seat').delete('last');
+      tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
+    });
+  }finally{db.close();}
+}
+// A valid direct player link can bypass the invitation screen.
+export function rememberVerifiedSeat(route) {
+  if(route.kind!=='play'||route.solo||!route.secret)return;
+  const url=new URL('./',location.href);
+  url.hash=location.hash;
+  if(playerInviteHash(url.href,location.href)===url.hash)
+    rememberSeat(url.href).catch(()=>{}); // Private browsing can deny storage.
+}
+
 let prefill='',home=false,available=false,device='',revision=0;
 
 async function request(action,body,token) {
@@ -68,6 +89,7 @@ export async function updateCodeEntry(join) {
   } catch { /* Storage is optional. */ }
 }
 if(ONLINE_ENDPOINT)fetch(ONLINE_ENDPOINT+'/health').then(r=>r.json()).then(data=>{
+  setPushKey(data.turnPushKey);
   if(data.invitationCodes===true){
     available=true;document.documentElement.classList.add('invitation-codes');updateCodeEntry(home);
   }

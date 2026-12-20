@@ -4,7 +4,7 @@ import {capturePlayerLink} from './link-check.mjs';
 import {loginAdmin} from './live.mjs';
 
 const site='http://127.0.0.1:'+(Number(process.env.SITE_PORT)||4175)+'/yahtzee/';
-const browser=await chromium.launch({channel:'chrome'});
+const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome'});
 try {
   const [host,a,b]=await Promise.all(Array.from({length:3},()=>browser.newPage({viewport:{width:390,height:844}})));
   if(process.env.TEST_API_PORT)for(const page of [host,a,b])await page.route('**/config.js',async route=>{
@@ -52,7 +52,10 @@ try {
     assert.ok(await a.locator('.guest-pass').evaluate(el=>el.getBoundingClientRect().right<=innerWidth && el.getBoundingClientRect().bottom<=innerHeight));
     await a.getByText('START GAME',{exact:true}).click();
     await a.waitForURL(/#(?:online\/)?play\//);
-    if(!online)await a.getByLabel('Game menu',{exact:true}).click();
+    if(!online){
+      await a.click('.turn-badge [data-dismiss]');
+      await a.getByLabel('Game menu',{exact:true}).click();
+    }
     await a.locator('#app').getByText('Sunday Table',{exact:false}).first().waitFor();
     if(!online){
       assert.ok(a.url().endsWith(oldLink.secret));
@@ -96,6 +99,7 @@ try {
   const winner=a.url().includes('/play/')||a.url().includes('#play/')?a:b, other=winner===a?b:a;
   await other.getByText('Check the invitation details',{exact:false}).waitFor();
   if(!online){
+    if(winner===b)await winner.locator('.turn-badge [data-dismiss]').click();
     await winner.getByLabel('Game menu',{exact:true}).click();
     await issued.getByText('Close').click();
     assert.ok((await savedLink()).secret===oldLink.secret,'Issuing a badge preserves the existing player link');

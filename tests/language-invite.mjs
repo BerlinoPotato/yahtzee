@@ -3,7 +3,7 @@ import {chromium} from 'playwright';
 import {loginAdmin} from './live.mjs';
 
 const root='http://127.0.0.1:4173/yahtzee/';
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--mute-audio']});
+const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome',args:['--enable-unsafe-swiftshader','--mute-audio']});
 try {
   for(const online of [false,true]){
     const errors=[];
@@ -44,7 +44,10 @@ try {
     await transfer.waitForSelector(online?'[name=displayName]':'.together-board');
     assert.equal(await transfer.locator('html').getAttribute('lang'),'th');
     assert.equal(new URL(transfer.url()).search,'');
-    if(!online)await transfer.click('.team-menu summary');
+    if(!online){
+      await transfer.click('.turn-badge [data-dismiss]');
+      await transfer.click('.team-menu summary');
+    }
     await transfer.click('#app [data-language=en]');
     await transfer.goto(direct);
     await transfer.waitForSelector(online?'[name=displayName]':'.together-board');
@@ -68,6 +71,9 @@ try {
       await mom.waitForSelector('.physical-cell');
       assert.equal(await mom.locator('.together-board .category').nth(11).innerText(),'ยัตเซ');
       assert.equal(await mom.locator('.together-board thead th').nth(1).innerText(),'Chance');
+      assert.equal(await mom.locator('#turn-name').innerText(),'Chance');
+      assert.equal(await mom.locator('#turn-cue').innerText(),'ถึงตาคุณแล้ว');
+      await mom.click('.turn-badge [data-dismiss]');
       await mom.click('.physical-cell[data-id="4"]');
       await mom.click('.choices button[value="15"]');
       assert.equal(await mom.locator('.physical-picker [type=submit]').innerText(),'ยืนยัน 15 คะแนน');

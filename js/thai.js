@@ -1,5 +1,12 @@
 // Fixed player-facing copy. Names and numbers are supplied separately.
 export const thai = {
+  "Turn alerts": "แจ้งเตือนเมื่อถึงตา", "Turn alerts on": "เปิดแจ้งเตือนเมื่อถึงตาแล้ว", "Turn alerts off": "ปิดแจ้งเตือนเมื่อถึงตาแล้ว",
+  "Notifications are blocked. In-game alerts still work.": "การแจ้งเตือนถูกปิดอยู่ แต่ยังแจ้งเตือนในเกมได้",
+  "Turn alerts unavailable. In-game alerts still work.": "แจ้งเตือนบนอุปกรณ์ไม่ได้ แต่ยังแจ้งเตือนในเกมได้",
+  "Use a supported browser. On iPhone or iPad, open the game from the Home Screen.": "ใช้เบราว์เซอร์ที่รองรับ หากใช้ iPhone หรือ iPad ให้เปิดเกมจากหน้าจอโฮม",
+  "It’s your turn": "ถึงตาคุณแล้ว",
+  "Roll your physical dice, then enter your score.": "ทอยลูกเต๋าจริงแล้วกรอกคะแนน",
+  "Got it": "เข้าใจแล้ว",
   "Each round gives everyone a fresh 13-category scorecard. You can add rounds after the last one.": "แต่ละรอบมีใบบันทึกคะแนนใหม่ 13 หมวด เมื่อจบรอบสุดท้ายแล้วเพิ่มรอบได้",
   "Enter a score in one open category. Enter 0 to cross it out.": "ลงคะแนนในช่องว่าง 1 หมวด ถ้าจะตัดหมวดนั้นให้ใส่ 0",
   "Finish this match with the current standings?": "จบเกมตามอันดับคะแนนตอนนี้เลยไหม",

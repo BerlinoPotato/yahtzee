@@ -206,7 +206,7 @@ function table(s, menuOptions) {
     '<small data-clock-label>Turn time</small></div>' + railScores + '</div><progress data-clock-progress' + (turn.deadlineAt ? '' : ' hidden') + ' max="1" value="1" aria-label="Time remaining"></progress>';
   if (menuOptions) {
     const showRoll = controls.active && turn.rolls < 3;
-    const menu = teamMenu(game,showRoll ? '' : display(active)+' · Menu',
+    const menu = teamMenu(game,showRoll ? 'Menu' : display(active)+' · Menu',
       hud+menuOptions+compareButton+personalReview(game,own,scorecard(game,own,{scope:'all',tableOnly:true,draft:{}}),false));
     return '<section class="online-turn together-tray team-dice-row'+(showRoll?'':' menu-only')+
       '" data-player-rail><div data-online-table></div>'+menu+'</section>';
@@ -337,7 +337,8 @@ export function renderOnline(s) {
   if(play && !game.solo && game.status==='playing' && game.turn){
     const ownTurn=onlineControls(game,s,s.now).active;
     const previous=completedRound(game);
-    const options=trayPositionControl()+scorePreferenceControl()+(previous?button('Round '+previous+' results','round-results'):'')+
+    const options=trayPositionControl()+
+      '<label>Roll button position <select data-roll-position><option value="">Free placement</option><option value="tray-left">Tray left</option><option value="tray-right">Tray right</option><option value="top-left">Top left</option><option value="top-right">Top right</option><option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option></select></label>'+scorePreferenceControl()+(previous?button('Round '+previous+' results','round-results'):'')+
       '<button type="button" data-open-dice>Show dice</button>';
     return feedback(s)+'<div class="together-game online-together'+(ownTurn?' own-turn':'')+'">'+table(s,options)+history(s)+'</div>';
   }

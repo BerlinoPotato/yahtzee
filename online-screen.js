@@ -1,3 +1,7 @@
+import {deviceSeat} from './js/device-alerts.js';
+import {syncTurn,clearTurn} from './js/turn-alerts.js';
+import {rememberVerifiedSeat} from './invite-ui.js';
+import {mountTeamPlacement} from './offline-placement.js';
 import {mountDiceFocus} from './dice-focus.js';
 import {soloSeats} from './lobby.js';
 import {createRoundUI} from './round-ui.js';
@@ -147,7 +151,11 @@ export function mountOnline(root, route, endpoint, accountEmail = '', setPassRes
       if (!current() || !tableNode) return;
       const together=Boolean(tableNode.closest('.online-together'));
       renderer = mountDiceTable(tableNode,{focusOpener:false,
-        onSettings:together?()=>{const panel=root.querySelector('.team-menu details');if(panel)panel.open=true;}:undefined, allowOneTap:!s.game.solo,
+        mountPlacement:together?mountTeamPlacement:undefined,
+        onSettings:together?()=>{
+          const panel=root.querySelector('.team-menu details');
+          if(panel){ panel.open=true; panel.querySelector('summary').focus({preventScroll:true}); }
+        }:undefined, allowOneTap:!s.game.solo,
         onThrow:() => play('roll'), onSelect:index => play('hold',index),
         onRollingChange:rolling => {
           if (current() && s.rolling !== rolling) { s.rolling = rolling; queueMicrotask(draw); }
@@ -340,6 +348,13 @@ export function mountOnline(root, route, endpoint, accountEmail = '', setPassRes
     syncPodium();
     syncOpening();
     arrive();
+    deviceSeat(route.kind==='play' && !route.solo && s.role==='player' && s.game?.status==='playing' ?
+      {mode:'virtual',slot:s.slot,gameId:s.game.id,user:()=>service.login()}:null);
+    const turnId=s.game?.turn?.id;
+    const valid=()=>current() && !s.denied && navigator.onLine && s.game?.turn?.id===turnId &&
+      !s.game?.turn?.rolls && onlineControls(s.game,s,serverNow()).roll;
+    syncTurn(route.kind==='play' && !route.solo && {mode:'virtual',game:s.game,slot:s.slot,role:s.role,
+      name:s.game?.players.find(p=>p.id===s.slot)?.name,live:valid(),valid,roll:()=>play('roll')});
   }
 
   function accept(raw, silent = false) {
@@ -418,6 +433,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '', setPassRes
       s.diceSetsEnabled = session.diceSetsSupported === true;
       s.role = session.role; s.slot = session.slot == null ? null : String(session.slot);
       s.online = true; s.connection = 'Live'; if (!s.pending) s.notice = '';
+      if(!s.game && s.role==='player' && session.public.status!=='finished' && current())rememberVerifiedSeat(route);
       accept(session.public,true);
       if (document.hidden) return;
       service.watch(raw => {
@@ -681,6 +697,7 @@ export function mountOnline(root, route, endpoint, accountEmail = '', setPassRes
   refresh();
   const timer = setInterval(tick,250);
   return () => {
+    clearTurn();
     closed = true; clearTimeout(openingTimer); roundUI.destroy(); profileDialog?.close(); clearInterval(timer); clearTimeout(retryHandle); clearConfirmation(); events.abort(); focusTray?.destroy(); renderer?.destroy(); service?.close();
     root.classList.remove('online-screen');
   };

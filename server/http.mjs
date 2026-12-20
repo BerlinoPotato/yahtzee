@@ -39,7 +39,7 @@ async function readJson(request, maxBody) {
   throw new GameError(400, 'Expected a JSON object.');
 }
 
-export function onlineServer({ store, verifyIdToken, allowedOrigins, retentionSecret, onError = () => {} }) {
+export function onlineServer({ turnSender, store, verifyIdToken, allowedOrigins, retentionSecret, onError = () => {} }) {
   const consume = userLimit();
   const sweepKey = retentionSecret?.length >= 32 ? Buffer.from('Bearer ' + retentionSecret) : null;
   let sweeping = false;
@@ -63,7 +63,7 @@ export function onlineServer({ store, verifyIdToken, allowedOrigins, retentionSe
       response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     }
     const route = request.url;
-    if (request.method === 'GET' && route === '/health') return send(200, { ok: true, version:manifest.version, roundPodium: true, invitationCodes: true, autoReadySupported: true, openingRollSupported: true });
+    if (request.method === 'GET' && route === '/health') return send(200, { ok: true, version:manifest.version, turnPushKey:turnSender?.publicKey, roundPodium: true, invitationCodes: true, autoReadySupported: true, openingRollSupported: true });
     if (route === '/maintenance/retention' && sweepKey) {
       if (request.method !== 'POST') return send(405, { error:'POST required.' });
       const supplied = Buffer.from(request.headers.authorization ?? '');
@@ -75,7 +75,7 @@ export function onlineServer({ store, verifyIdToken, allowedOrigins, retentionSe
       finally { sweeping = false; }
     }
     const inviteRoute=['/invite/issue','/invite/find','/invite/claim'].includes(route);
-    if (!inviteRoute && !['/online/session','/online/actions','/online/profiles','/online/list','/online/delete','/online/invite'].includes(route)) return send(404, { error: 'Not found.' });
+    if (!(turnSender && route==='/turn-alerts') && !inviteRoute && !['/online/session','/online/actions','/online/profiles','/online/list','/online/delete','/online/invite'].includes(route)) return send(404, { error: 'Not found.' });
     if (request.method === 'OPTIONS') return send(204);
     if (request.method !== 'POST') {
       response.setHeader('Allow', 'POST, OPTIONS');
@@ -99,6 +99,7 @@ export function onlineServer({ store, verifyIdToken, allowedOrigins, retentionSe
       }
       consume(claims.uid);
       const body = await readJson(request, route === '/online/profiles' ? 340 * 1024 : route === '/online/actions' ? 20 * 1024 : 8192);
+      if (route==='/turn-alerts') return send(200,await turnSender.register(claims.uid,body));
       if (route === '/online/profiles' && body.action !== 'profiles') throw new GameError(400,'Expected profile changes.');
       const {admin, solo} = await store.access(claims);
       if (route === '/invite/issue') {

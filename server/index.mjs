@@ -2,6 +2,7 @@ import { applicationDefault, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getDatabase } from 'firebase-admin/database';
 import { firebaseStore, watchDeadlines } from './firebase-store.mjs';
+import {configuredSender} from './turn-push.mjs';
 import { onlineServer } from './http.mjs';
 
 const {
@@ -29,9 +30,11 @@ const auth = getAuth(app);
 const store = firebaseStore(getDatabase(app));
 const onError = () => console.error('A trusted Online game operation could not reach Firebase.');
 const allowedOrigins = new Set(YAHTZEE_ALLOWED_ORIGINS.split(',').map(origin => origin.trim()).filter(Boolean));
-const http = onlineServer({ store, allowedOrigins, onError, retentionSecret:process.env.YAHTZEE_RETENTION_SECRET,
+const turnSender=configuredSender(getDatabase(app),process.env,()=>console.error('Turn notification delivery failed.'));
+const http = onlineServer({ turnSender, store, allowedOrigins, onError, retentionSecret:process.env.YAHTZEE_RETENTION_SECRET,
   verifyIdToken: token => auth.verifyIdToken(token) });
 
 const stop = watchDeadlines(store, onError);
 http.on('close', stop);
+if(turnSender)http.on('close',turnSender.close);
 http.listen(Number(PORT), YAHTZEE_BIND, () => console.log('Yahtzee Online listening on port ' + PORT));

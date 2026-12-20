@@ -43,7 +43,7 @@ test('locked upper scores compare with three matching dice, and lower scores hav
   const values=[1,6,12,0,25,12,27];
   const scores=values.map((value,category)=>({round:2,category,value,crossed:category===3}));
   const table=grid(render({players:[{...players[0],scores}]}));
-  const rows=table.match(/<tr><th scope="row"><span class="category">.*?<\/tr>/g);
+  const rows=table.match(/<tr><th scope="row"><button [^>]*data-category-help=[^>]*><span class="category">.*?<\/tr>/g);
   for (const [i,delta] of ['-2',null,'+3','-12','+10','-6',null].entries()) {
     if (delta) assert.ok(rows[i].includes('>'+delta+'</span>'), 'difference for category '+i);
     else assert.doesNotMatch(rows[i],/score-delta/);
@@ -63,7 +63,7 @@ test('solo round compares all players and limits dice choices to the current hum
   assert.match(cells[2],/class="locked-mark">3<\/span>/);
   assert.match(cells[3],/class="empty"/);
   assert.equal((table.match(/data-online="confirm"/g) || []).length,1);
-  assert.match(table,/Upper bonus.*Yahtzee bonus.*Round total.*Running total/);
+  assert.match(table,/Bonus \(63\) \+ 35.*Yahtzee bonus.*Round total.*Running total/);
 });
 
 test('past rounds and robot turns stay read-only and multiplayer keeps personal review', () => {
@@ -124,7 +124,7 @@ test('offline cards have focusable category help and numeric confirmed zeros eve
   assert.doesNotMatch(card,/choice-key|data-compare|aria-label="Crossed"/);
 });
 
-test('only the player taking the live offline turn gets the highlighted column and accessible current heading', () => {
+test('only the player taking the live turn gets the highlighted column and accessible current heading', () => {
   const players = ['Bee','Pip','Dot','Ace'].map((name,i)=>({id:String(i),name,scores:[]}));
   const game = {players,round:2,ruleset:'column13',turn:{slot:'2'}};
   const card = (round,offline)=>soloScorecard(game,players[0],round,null,false,{offline});
@@ -132,7 +132,7 @@ test('only the player taking the live offline turn gets the highlighted column a
   assert.match(card(2,true), /<th scope="col" aria-current="true" title="Dot">/);
   assert.doesNotMatch(card(2,true), /<small>(?:You|Robot)/);
   assert.doesNotMatch(card(1,true), /rolling-column| \u00b7 Rolling/);
-  assert.doesNotMatch(card(2,false), /rolling-column| \u00b7 Rolling/);
+  assert.match(card(2,false), /<col class="rolling-column">/);
   game.turn = null;
   assert.doesNotMatch(card(2,true), /rolling-column| \u00b7 Rolling/);
 });

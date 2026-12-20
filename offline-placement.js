@@ -1,9 +1,14 @@
-const placementKey = 'yahtzee.offline.placement';
+export function mountTeamPlacement(root,options) {
+  return createOfflinePlacement(root.ownerDocument,true)(root,options);
+}
 const corners = ['top-left','top-right','bottom-left','bottom-right'];
 const steps = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
 
-export function createOfflinePlacement(doc) {
-  const win = doc.defaultView, picker = doc.getElementById('offline-roll-position');
+export function createOfflinePlacement(doc,team=false) {
+  const placementKey=team?'yahtzee.together.placement':'yahtzee.offline.placement';
+  const railSelector=team?'.team-dice-row':'#offline-rail';
+  const lifecycle=new AbortController();
+  const win = doc.defaultView, picker = team?doc.querySelector('[data-roll-position]'):doc.getElementById('offline-roll-position');
   let storage, restoreButton;
   let dock='top', corner='', side='right', point;
   try {
@@ -27,25 +32,28 @@ export function createOfflinePlacement(doc) {
       control.setAttribute('aria-pressed',String(dock===control.dataset.dock));
     }
   }
-  updateDock();
+  if(!team)updateDock();
   const pickerValue = ()=>side ? 'tray-'+side : corner;
   picker.value = pickerValue();
-  doc.getElementById('offline-settings').addEventListener('click',event=>{
+  if(!team)doc.getElementById('offline-settings').addEventListener('click',event=>{
     const next=event.target.closest('button[data-dock]')?.dataset.dock;
     if (next==='top' || next==='bottom') { dock=next; updateDock(); restoreButton?.(); save(); }
   });
-  picker.addEventListener('change',()=>{
-    const value=picker.value;
-    const rect=doc.querySelector('#offline-rail .dice-throw-right')?.getBoundingClientRect();
-    const tray=doc.querySelector('#offline-rail .dice-play-area')?.getBoundingClientRect();
+  (team?doc:picker).addEventListener('change',event=>{
+    if(team && !event.target.matches('[data-roll-position],[data-tray-position]'))return;
+    if(team)dock=doc.documentElement.dataset.togetherDock||'top';
+    if(team && event.target.matches('[data-tray-position]')){restoreButton?.();return;}
+    const value=event.target.value;
+    const rect=doc.querySelector(railSelector+' .dice-throw-right')?.getBoundingClientRect();
+    const tray=doc.querySelector(railSelector+' .dice-play-area')?.getBoundingClientRect();
     point=!value && rect && tray ? [rect.left,dock==='top' ? tray.bottom+6 : tray.top-rect.height-6] : undefined;
     side=value==='tray-left' ? 'left' : value==='tray-right' ? 'right' : '';
     corner=corners.includes(value) ? value : '';
     restoreButton?.(); save();
-  });
+  },{signal:lifecycle.signal});
 
   return (root,{onSettings}) => {
-    const rail = root.closest('#offline-rail');
+    const rail = team?root:root.closest(railSelector);
     const area = root.querySelector('.dice-play-area');
     const button = root.querySelector('.dice-throw-right');
     const opener = root.querySelector('.offline-dice-opener');
@@ -53,7 +61,7 @@ export function createOfflinePlacement(doc) {
     const listen = (target,type,fn,capture=false) =>
       target?.addEventListener(type,fn,{signal:events.signal,capture});
     function syncRailHeight() {
-      doc.body.style.setProperty('--tray-space',rail.offsetHeight+'px');
+      if(!team)doc.body.style.setProperty('--tray-space',rail.offsetHeight+'px');
     }
     function position(x,y) {
       const style=win.getComputedStyle(button);
@@ -76,6 +84,7 @@ export function createOfflinePlacement(doc) {
     }
     function restore() {
       if (press?.moved) return;
+      if(team) dock=doc.documentElement.dataset.togetherDock||'top';
       button.dataset.corner=corner;
       button.toggleAttribute('data-snapped',Boolean(side));
       button.style.removeProperty('left');
@@ -94,7 +103,8 @@ export function createOfflinePlacement(doc) {
         }
       }
       area.dataset.slot=occupied;
-      picker.value=pickerValue();
+      const control=team?doc.querySelector('[data-roll-position]'):picker;
+      if(control)control.value=pickerValue();
     }
     restoreButton=restore;
     restore();
@@ -181,7 +191,7 @@ export function createOfflinePlacement(doc) {
       win.clearTimeout(revealTimer);
       revealTimer=win.setTimeout(()=>root.removeAttribute('data-reveal'),2400);
     }
-    listen(doc,'pointerdown',event=>{
+    if(!team) listen(doc,'pointerdown',event=>{
       root.removeAttribute('data-keyboard');
       const row=event.target.closest('#offline-card tbody tr');
       if (opener?.contains(event.target) || row && [...doc.querySelectorAll('#offline-card tbody tr')].slice(-4).includes(row)) reveal();
@@ -197,7 +207,8 @@ export function createOfflinePlacement(doc) {
       win.clearTimeout(holdTimer);
       win.clearTimeout(revealTimer);
       restoreButton=undefined;
-      doc.body.style.removeProperty('--tray-space');
+      lifecycle.abort();
+      if(!team)doc.body.style.removeProperty('--tray-space');
     };
   };
 }

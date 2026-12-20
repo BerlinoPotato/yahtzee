@@ -1,6 +1,8 @@
+import {deviceSeat} from './js/device-alerts.js';
+import {syncTurn,clearTurn} from './js/turn-alerts.js';
 import {installLanguage,setAdminView,languageChoice,setLanguage} from './js/language-ui.js';
 import {language,translate} from './js/language.js';
-import {updateCodeEntry,setPassResolver,rememberSeat,savedPlayerHash} from './invite-ui.js';
+import {updateCodeEntry,setPassResolver,rememberSeat,forgetUnavailableSeat,rememberVerifiedSeat,savedPlayerHash} from './invite-ui.js';
 import './js/score-compare.js';
 import { scoreOptions, scoresForRound } from './js/dice-scoring.mjs';
 import { FirebaseGame, createFirebaseClient, clearPhysicalInvites, listPhysicalGames, deletePhysicalGame } from './firebase-provider.js';
@@ -10,9 +12,10 @@ import {rosterChanges} from './profile.js';
 import { adminAccess, soloAccess, getAdminUser } from './admin-auth.js';
 import * as config from './config.js';
 import { getOneTapScoring, setOneTapScoring, deliverLink, playerInviteHash, gameLibrary, requiresAdmin, readRoute, reconcileScore, scoreRequest } from './client-state.js';
-import { CATEGORIES, escape, gameCatalog, lineSignInHandoff, loginView, preserveScoreFade, render, revealScorecardColumn, scorecardColumn } from './views.js';
+import { installOfflineCategoryHelp, CATEGORIES, escape, gameCatalog, lineSignInHandoff, loginView, preserveScoreFade, render, revealScorecardColumn, scorecardColumn } from './views.js';
 
 const app = document.querySelector('#app');
+installOfflineCategoryHelp(app);
 const adminBar = document.querySelector('#admin-bar');
 const catalog = document.querySelector('#admin-catalog');
 function trayPosition() {
@@ -94,6 +97,11 @@ function draw() {
     if (remaining <= 0) state.dismissedPodium = game.round;
     else state.podiumTimer = setTimeout(() => { if (isCurrent(state)) draw(); },Math.min(remaining,1000));
   } else state.countdownSeconds = undefined;
+  const player=state.data?.player;
+  const valid=()=>isCurrent(state) && !state.denied && !state.busy && !state.pendingScore &&
+    state.connection==='Live' && state.data?.game===game && navigator.onLine;
+  syncTurn(player && {game,mode:'physical',name:player.name,slot:player.id,
+    role:state.route.kind==='play'?'player':null,live:valid(),valid});
   const html = render(current);
   if (html === lastHTML) return;
   const focused = document.activeElement;
@@ -112,6 +120,8 @@ function draw() {
   const wasShowingPodium = Boolean(app.querySelector('.round-podium[open]'));
   const finishFade = preserveScoreFade(app);
   app.innerHTML = html;
+  deviceSeat(state.route.kind==='play' && player && game?.status==='playing' && !state.denied ?
+    {mode:'physical',slot:String(player.id),gameId:game.id,user:()=>state.provider.identity()}:null);
   finishFade();
   lastHTML = html;
   const settings = app.querySelector('.score-settings');
@@ -289,8 +299,21 @@ function showPlayerEntry(route) {
   transferSeat.open=handoff;
 }
 
+let notificationTarget='';
 function openRoute() {
   const url=new URL(location.href);
+  const targetSeat=/^#return\/(physical|virtual)\/([a-f0-9]{32})\/(\d{1,2})$/.exec(location.hash);
+  if(targetSeat){
+    const original=location.hash;
+    savedPlayerHash('alerts').then(hash=>{
+      if(location.hash!==original)return;
+      let expected;
+      try{expected=localStorage.getItem('yahtzee.turnDevice');}catch{}
+      notificationTarget=hash && expected===targetSeat.slice(1).join('/')?hash:'';
+      location.replace(notificationTarget?'#pass/'+notificationTarget.slice(1):'#');
+    });
+    return;
+  }
   const thai=url.searchParams.get('lang')==='th';
   let route = readRoute(location.hash);
   if(thai){
@@ -321,6 +344,8 @@ function openRoute() {
   confirmedPaste='';
   const previous=current?.route.kind==='play' && current.route.secret ? current.hash : '';
   clearTimeout(current?.podiumTimer);
+  clearTurn();
+  deviceSeat(null);
   current?.provider?.close();
   setPassResolver(null);
   current = undefined;
@@ -345,6 +370,8 @@ function openRoute() {
       return {game,player:Object.values(game.players||{}).find(p=>p && String(p.id)===String(session.slot))};
     };
     const target='#'+state.hash.slice('#pass/'.length);
+    const fromAlert=notificationTarget===target;
+    notificationTarget='';
     Promise.all([import('./boarding-pass.js'),savedPlayerHash()]).then(([{showGuestPass},saved])=>{
       if(!active())return;
       const prior=previous || (saved!==target?saved:'');
@@ -358,7 +385,12 @@ function openRoute() {
         if(active())location.replace(target);
       };
       const onValid=()=>{if(thai&&saved!==target&&previous!==target)setLanguage('th');};
-      return showGuestPass(app,read,active,start,{pasted,resume:(previous||saved)===target,cancel,onValid});
+      const onUnavailable=async()=>{
+        try{await forgetUnavailableSeat(target);}catch{/* Storage may be unavailable. */}
+        if(active())location.replace('#');
+      };
+      return showGuestPass(app,read,active,start,{pasted,resume:fromAlert||(previous||saved)===target,cancel,onValid,
+        onUnavailable:fromAlert||saved===target?onUnavailable:undefined});
     }).catch(()=>{if(active())app.textContent='Could not load your pass. Reconnect and reload this page.';});
     return;
   }
@@ -416,6 +448,7 @@ function acceptData(state, data) {
   const old = state.data;
   state.data = data;
   if (state.route.kind === 'play') {
+    if(!old && data.player && data.game.status!=='finished')rememberVerifiedSeat(state.route);
     if (old?.game.round !== data.game.round || old?.game.status !== data.game.status ||
         (data.game.ruleset === 'column13' ? old?.game.ordinal !== data.game.ordinal || old?.game.activeSlot !== data.game.activeSlot : data.player.scores.some(s => s.round === data.game.round))) state.draft = emptyDraft();
     if (state.pendingScore) {
@@ -768,6 +801,7 @@ app.addEventListener('cancel', event => {
 }, true);
 
 function resume(event) {
+  if(document.hidden)clearTurn();
   if (!current || current.gated || current.route.mode === 'online') return;
   if (document.hidden) { current.provider.stopWatching(); return; }
   if (!current.busy) refresh(current);
@@ -829,7 +863,7 @@ async function launch(){
   if(standalone())document.documentElement.classList.add('app-installed');
   // Only an icon launch at the app root resumes. Games and explicit routes still work.
   if(standalone() && !location.hash && !location.search){
-    const saved=await savedPlayerHash();
+    const saved=await Promise.race([savedPlayerHash(),new Promise(resolve=>setTimeout(()=>resolve(''),2500))]);
     if(current || location.hash)return;
     if(saved){location.replace('#pass/'+saved.slice(1));return;}
   }

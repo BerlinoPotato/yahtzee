@@ -43,25 +43,27 @@ export function mountFinishEditor(form) {
   const prints = [...new Set(['none','daisy','blossom','hibiscus','cat','tabby','panda','monkey','dragon','elephant',...Object.keys(offlinePrints)])];
   let color, print, dotStyle, light;
   const slider = form.querySelector('#dot-light');
-  const examples = dotStyles.map(style=>{
+  const examples = slider ? dotStyles.map(style=>{
     const button=document.createElement('button');
     button.type='button';
     button.setAttribute('aria-label',style[0].toUpperCase()+style.slice(1));
     button.onclick=()=>{ dotStyle=style; renderSelection(); };
     form.querySelector('#dot-styles').append(button);
     return button;
-  });
-  slider.oninput=()=>{light=Number(slider.value); renderSelection();};
+  }) : [];
+  if(slider)slider.oninput=()=>{light=Number(slider.value); renderSelection();};
 
   function renderSelection() {
     for (const button of form.querySelectorAll('[data-finish]')) {
       button.setAttribute('aria-pressed',String(button.value === (button.dataset.finish === 'color' ? color : print)));
     }
     const theme = diceSetFor(makeOfflineDiceSet(color,print));
-    slider.value=light;
-    slider.disabled=dotStyle==='classic';
-    slider.style.setProperty('--progress',(light+12)/24*100+'%');
-    slider.setAttribute('aria-valuetext',light===0?'Center':Math.abs(light)+(light<0?' steps left':' steps right'));
+    if(slider){
+      slider.value=light;
+      slider.disabled=dotStyle==='classic';
+      slider.style.setProperty('--progress',(light+12)/24*100+'%');
+      slider.setAttribute('aria-valuetext',light===0?'Center':Math.abs(light)+(light<0?' steps left':' steps right'));
+    }
     examples.forEach((button,i)=>{
       button.setAttribute('aria-pressed',String(dotStyles[i]===dotStyle));
       button.innerHTML=faceMarkup(theme,3,dotStyles[i],light,'example-'+i);

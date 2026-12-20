@@ -8,6 +8,13 @@
 .physical-picker .finish-grid{display:flex;gap:4px;flex-wrap:wrap}.physical-picker .finish-grid button{width:42px;height:42px;min-height:42px;padding:6px}.physical-picker [data-finish=color]::after{content:'';display:block;background:var(--swatch);border-radius:50%;height:24px;width:24px;border:1px solid #99a8af}.physical-picker svg{width:100%}.physical-picker .finish-result{display:flex;margin-top:8px}.physical-picker .finish-result svg{width:16%}
 .physical-board .score-scroll{overflow:auto}.physical-board .solo-score-table{width:100%;min-width:0}.physical-board th,.physical-board td{text-align:center}.physical-board th:first-child{text-align:left}.physical-board .physical-cell{min-width:32px;min-height:38px;background:#d3e8fb;color:#193d59;padding:4px 9px}.physical-board h2{font-size:1.15rem}.physical-board .seat-settings{color:#193d59;background:#d3e8fb;min-height:36px;padding:4px 10px}
 
+.solo-score-table .category-help{display:block;text-align:start;font:inherit;line-height:1;padding:0;min-height:0;border:0;border-radius:0;background:transparent;color:inherit;width:100%}
+.solo-score-table .category-help .dice{display:flex;gap:1px;margin-top:1px}
+.solo-score-table .category-tooltip{position:fixed;z-index:15;max-width:min(250px,90vw);padding:9px 12px;border-radius:9px;background:#183650;color:white;white-space:normal;font:15px/1.4 system-ui}
+.solo-score-table th:has(.category-tooltip:not([hidden])){z-index:10}
+.solo-score-table .offline-compare-target{display:none}
+[data-comparing] .solo-score-table .offline-compare-target{display:inline;font-size:.75rem}
+.solo-score-table .category-help:focus-visible{outline:2px solid #2261d8}
 .together-game {display:flex;flex-direction:column;min-width:0;color:#203747}
 #app:has(.together-game){max-width:1100px;padding:0 max(4px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px,env(safe-area-inset-left));margin:auto}
 #app:has(.together-game)>.feedback:has(.live):not(:has(.notice)){display:none}
@@ -61,9 +68,34 @@ html[data-together-dock=bottom] .team-menu-panel {top:auto;bottom:100%}
 html[data-comparing] .team-menu-panel {opacity:.12}
 .together-board .solo-score-table {min-width:calc(var(--seats) * 3.35rem)}
 .together-board .solo-score-table .sum td {font-size:1rem;white-space:nowrap}
-.online-together .together-board .solo-score-table {height:max(490px,calc(100dvh - 92px))}
+.online-together .together-board .solo-score-table {height:100%}
 
-.team-dice-row:not(.menu-only) .team-menu > details > summary {width:32px;padding:0;font-size:1.1rem}
+/* Hold the active Roll control for settings. Keep the keyboard entry available. */
+.team-dice-row:not(.menu-only):has(.dice-throw-right:enabled) .team-menu:has(>details:not([open])){
+ position:absolute;right:5px;top:5px;margin:0;
+}
+.team-dice-row:not(.menu-only):has(.dice-throw-right:enabled) .team-menu>details:not([open])>summary:not(:focus-visible){
+ position:absolute;clip-path:inset(50%);width:1px;height:1px;min-height:0;padding:0;overflow:hidden
+}
+.team-dice-row .team-menu:has(details[open]){z-index:12}
+.team-dice-row .team-menu-panel{z-index:12}
+#app .online-together .team-dice-row:not(.menu-only) .dice-play-area[data-slot]{
+ --slot-width:clamp(86px,27vw,132px);--float-height:76px;padding-inline:3px 5px;gap:5px
+}
+#app:has(.together-board){display:flex;flex-direction:column;height:100dvh;box-sizing:border-box}
+#app .together-game:has(.together-board){flex:1;min-height:0}
+.together-game .together-tray{flex:none}
+.together-game .together-board{flex:1;min-height:0}
+.together-game .together-board>.score-scroll{height:100%;overflow:auto}
+.together-game .together-board .solo-score-table{height:100%}
+@media(max-height:800px){
+ .online-together [data-player-rail] .offline-dice-table .dice-tray{height:clamp(76px,12.4dvh,88px)}
+ .together-game .together-board .score-table :is(td,th){padding-block:0}
+ .together-game .together-board .score-table .category{font-size:14px}
+ .together-game .together-board .score-table .die{width:11px;height:11px}
+ .together-game .together-board .score-table :is(.physical-cell,.score-square){height:30px;width:34px}
+ .together-game .together-board .score-table .sum{height:17px}
+}
 @media(max-width:480px) {
   .team-dice-row:not(.menu-only) .dice-play-area {--roll-width:clamp(48px,14vw,68px);padding-inline:3px;gap:2px}
 }
@@ -71,6 +103,8 @@ html[data-comparing] .team-menu-panel {opacity:.12}
 .team-menu-panel .online-hud p {color:#425765}
 
 .team-menu-panel {grid-template-columns:minmax(0,1fr)}
+[data-device-alerts][hidden], [data-alert-status]:empty{display:none}
+[data-device-alerts][aria-pressed=true]{background:#c3ebd7;color:#143649}
 .team-menu-panel > * {min-width:0}
 .team-menu-label {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .team-menu-label:empty {display:none}

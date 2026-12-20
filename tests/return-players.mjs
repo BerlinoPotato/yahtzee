@@ -3,7 +3,7 @@ import {chromium} from 'playwright';
 import {loginAdmin} from './live.mjs';
 
 const site='http://127.0.0.1:'+(process.env.SITE_PORT||4173)+'/yahtzee/';
-const browser=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required']});
+const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome',args:['--autoplay-policy=no-user-gesture-required']});
 const phone={viewport:{width:390,height:844},hasTouch:true,isMobile:true};
 const host=await browser.newPage(phone);
 try{
@@ -27,7 +27,21 @@ try{
   }
   await host.waitForFunction(()=>[...document.querySelectorAll('.arrival')].every(x=>x.textContent==='Ready'));
   await host.click('[data-online=start]');
-  await host.getByText('Player links',{exact:true}).waitFor();
+  await host.locator('[data-manage-opening]').waitFor();
+  // Let the trusted draw choose the active seat, including ties.
+  for(let attempt=0;attempt<100 && !await players[0].locator('.team-dice-row').count();attempt++){
+    for(const p of players){
+      const draw=p.locator('[data-draw]');
+      if(await draw.count())await draw.click();
+    }
+    await host.waitForTimeout(200);
+  }
+  await Promise.all(players.map(p=>p.locator('.team-dice-row').waitFor({timeout:8000})));
+  const active=(await Promise.all(players.map(p=>p.locator('.own-turn').count()))).findIndex(Boolean);
+  assert.ok(active>=0);
+  const originalNames=['Mom','Keng','Bee'];
+  [players[0],players[active]]=[players[active],players[0]];
+  [originalNames[0],originalNames[active]]=[originalNames[active],originalNames[0]];
   const url=players[2].url(),pass=url.replace('#','#pass/');
   await players[2].context().close();
   async function observer(policy){
@@ -53,7 +67,7 @@ try{
   }
   const [cold,blocked,muted]=await Promise.all(['auto','block','mute'].map(observer));
   const roll=players[0].locator('.rail-rolls:visible').first();
-  await roll.click();
+  await players[0].locator('.turn-badge [data-first-roll]').click();
   await cold.waitForTimeout(1600);
   const counts=()=>Promise.all([cold,blocked,muted].map(p=>p.evaluate(()=>window.clips)));
   assert.deepEqual(await counts(),[1,0,0],'first remote roll after a cold launch');
@@ -72,9 +86,9 @@ try{
   await fresh.locator('.together-board').waitFor();
   await fresh.goto(pass);
   await fresh.locator('.together-board').waitFor();
-  assert.equal(await fresh.locator('.together-board thead th').nth(1).innerText(),'Bee');
+  assert.equal(await fresh.locator('.together-board thead th').nth(1).innerText(),originalNames[2]);
   await fresh.goto(players[1].url().replace('#','#pass/'));
-  await fresh.getByText('You’ll play as Keng.').waitFor();
+  await fresh.getByText('You’ll play as '+originalNames[1]+'.').waitFor();
   await fresh.getByRole('button',{name:'Cancel'}).click();
   await fresh.waitForURL(u=>u.href===url);
   await fresh.locator('.together-board').waitFor();
@@ -96,7 +110,7 @@ try{
   await transferred.getByText('Join with invite',{exact:true}).click();
   await transferred.getByLabel('Private player link').fill(players[1].url().replace('#','#pass/'));
   await transferred.getByRole('button',{name:'Join game'}).click();
-  await transferred.getByText('You’ll play as Keng.').waitFor();
+  await transferred.getByText('You’ll play as '+originalNames[1]+'.').waitFor();
   await transferred.getByRole('button',{name:'Cancel'}).click();
   await transferred.waitForURL(u=>u.href===url);
   await transferred.goto('about:blank');

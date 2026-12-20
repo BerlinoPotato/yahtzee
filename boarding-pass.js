@@ -146,6 +146,7 @@ export async function showGuestPass(app,read,active,start,options={}) {
     const {game,player}=await Promise.race([read(),new Promise((_,reject)=>{timer=setTimeout(reject,18000);})]);
     if(!active())return;
     if(!player || player.robot)throw {status:403};
+    if(game.status==='finished' && options.onUnavailable)return options.onUnavailable();
     if(game.status==='finished')return message('This game has ended. Ask the host for a new game invitation.');
     options.onValid?.();
     if(options.pasted){
@@ -190,6 +191,7 @@ export async function showGuestPass(app,read,active,start,options={}) {
     dismissible();
   }catch(error){
     if(!active())return;
+    if([403,404].includes(error.status)&&options.onUnavailable)return options.onUnavailable();
     if([401,403,404].includes(error.status))message('This player link is no longer available. Ask the host for a fresh badge.');
     else if(error.status===429)message('Too many attempts. Wait a moment, then try again.',true);
     else message(navigator.onLine?'The game server isn’t responding. Try again in a moment.':'You’re offline. Reconnect to open your game.',true);

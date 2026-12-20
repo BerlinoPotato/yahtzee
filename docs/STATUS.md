@@ -1,5 +1,11 @@
 # Yahtzee Live status
 
+## December 20 · 0.30.0 client and 0.15.0 server · local candidate
+
+Shared Solo scorecard, fitted viewport and square starter dice, draggable count/name roll control with long-press menu, verified player return and bilingual turn prompts. Local Edge checks cover simulated mini and phone dimensions, physical and virtual play, invitation language, seat returns and opening dice. Unit run passed 215 tests. Local Firebase emulator checks used a simulated push transport. No live release or physical iPad verification.
+
+Optional device alerts default off. Only enable on a verified trusted sender with YAHTZEE_TURN_PUSH=enabled, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT in server configuration. Never publish private values. Use the player menu to opt in on a supported browser or installed iPad Home Screen app. The server binds one seat per subscription, expires inactive registrations after seven days, and suppresses sends during visible heartbeats. Visibility races, a sleeping service and provider failures can delay or miss alerts. Before enabling live delivery test background, closed app, denial, opt-out and notification return on hardware. No change to billing or database rules.
+
 ## Thai player language · 0.29.0 live
 
 [Plan](superpowers/plans/2026-12-19-thai.md). The client offers a per-browser Thai preference, a Thai invitation and separate result file language. The admin dashboard remains English. Offline assets include Noto Sans Thai under the SIL Open Font License. No rules, service or scoring change.
