@@ -34,6 +34,26 @@ try{
  await owner.evaluate(()=>offer('2'));
  assert.equal(await owner.evaluate(()=>window.rolls),1);
  assert.equal(await owner.locator('.turn-badge').count(),0);
+ await owner.evaluate(async()=>{
+  const {syncTurn}=await import('./js/turn-alerts.js');
+  const d=document.body.appendChild(document.createElement('dialog'));
+  d.showModal();
+  let current;
+  for(const name of ['Old','Updated']){
+    const game=current={id:'sample',status:'playing',ruleset:'column13',activeSlot:'0',round:1,ordinal:2};
+    syncTurn({game,mode:'physical',name,slot:'0',role:'player',live:true,valid:()=>game===current});
+  }
+  d.close();
+ });
+ await owner.waitForSelector('#turn-name',{timeout:1500});
+ assert.equal(await owner.innerText('#turn-name'),'Updated');
+ assert.ok(await owner.evaluate(()=>{
+  const name=document.querySelector('#turn-name'),button=document.querySelector('.turn-badge button');
+  name.textContent='ณัฐกาญจน์ ทดสอบชื่อยาวมาก';
+  return name.scrollWidth<=name.clientWidth+1 && button.clientHeight>=60 &&
+    parseFloat(getComputedStyle(name).fontSize)>parseFloat(getComputedStyle(document.querySelector('#turn-cue')).fontSize);
+ }));
+ await owner.locator('[data-dismiss]').tap();
  const scope=await owner.evaluate(async()=>{
   const reg=await navigator.serviceWorker.register('./turn-sw.js',{scope:'./turn-notifications/'});
   const location=reg.scope;

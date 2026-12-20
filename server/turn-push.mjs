@@ -18,6 +18,7 @@ export function validSubscription(sub){
 export function eligibleTurn(data,{mode,slot,uid}){
   if(mode==='virtual'){
     const game=data?.public,t=game?.turn;
+    if(t?.deadlineAt>0 && t.deadlineAt<=Date.now() && game.settings?.timeoutPolicy!=='warning')return null;
     return data?.owners?.[slot]===uid && game?.status==='playing' && !game.solo &&
       t && String(t.slot)===slot && t.rolls===0 ? t.id:null;
   }
@@ -46,6 +47,14 @@ export function createTurnSender(db,{publicKey,send,onError}){
     const {mode,gameId,slot,subscription}=body;
     if(!['physical','virtual'].includes(mode)||!validGameId(gameId)||typeof slot!=='string'||
        !/^\d{1,2}$/.test(slot)||!validSubscription(subscription))throw new GameError(400,'Invalid subscription.');
+    const tab=typeof body.tab==='string' && /^[a-f0-9]{32}$/.test(body.tab)?'t'+body.tab:'default';
+    function presence(row){
+      const now=Date.now();
+      const tabs=Object.fromEntries(Object.entries(row?.tabs||{}).filter(([,until])=>until>now).slice(-31));
+      if(body.action==='hidden')delete tabs[tab];
+      else tabs[tab]=now+45000;
+      return {tabs,visibleUntil:Math.max(0,...Object.values(tabs)),expires:now+lifetime};
+    }
     const seat={mode,gameId,slot,uid};
     const data=(await db.ref(locationFor(seat)).get()).val();
     if(!await authorized(seat,data))throw new GameError(403,'Player access required.');
@@ -54,15 +63,14 @@ export function createTurnSender(db,{publicKey,send,onError}){
     if(body.action==='enable'){
       const {endpoint,keys:{auth,p256dh}}=subscription;
       await ref.set({...seat,binding:randomUUID(),subscription:{endpoint,keys:{auth,p256dh}},
-        language:body.language==='th'?'th':'en',expires:Date.now()+lifetime,
-        visibleUntil:Date.now()+45000,last:eligibleTurn(data,seat)});
+        language:body.language==='th'?'th':'en',...presence(),last:eligibleTurn(data,seat)});
     }else{
       if(!['disable','visible','hidden'].includes(body.action))throw new GameError(400,'Unknown action.');
       const result=await ref.transaction(row=>{
         if(!row)return row;
         if(row.uid!==uid||row.gameId!==gameId||row.mode!==mode||row.slot!==slot)return;
         if(body.action==='disable')return null;
-        return {...row,visibleUntil:body.action==='visible'?Date.now()+45000:0,expires:Date.now()+lifetime};
+        return {...row,...presence(row)};
       });
       if(!result.committed || (body.action!=='disable'&&!result.snapshot.exists()))
         throw new GameError(409,'Turn alerts are off for this seat.');

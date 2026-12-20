@@ -4,6 +4,7 @@ import {language} from './language.js';
 // This registration never controls the game pages or the Offline Solo cache.
 const scope='./turn-notifications/';
 const preference='yahtzee.turnDevice';
+const tab=globalThis.crypto?.randomUUID?.().replaceAll('-','');
 let key,seat,subscription,heartbeat,working=false;
 const supported=()=>window.isSecureContext && 'Notification' in window &&
   'serviceWorker' in navigator && 'PushManager' in window;
@@ -27,7 +28,7 @@ async function post(s,action,sub){
   const token=await (await s.user()).getIdToken();
   const response=await fetch(ONLINE_ENDPOINT+'/turn-alerts',{
     method:'POST',keepalive:action==='hidden',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
-    body:JSON.stringify({mode:s.mode,gameId:s.gameId,slot:s.slot,subscription:sub,action,language:language.get()})
+    body:JSON.stringify({mode:s.mode,gameId:s.gameId,slot:s.slot,subscription:sub,action,tab,language:language.get()})
   });
   if(!response.ok)throw Object.assign(new Error('Turn alerts unavailable'),{status:response.status});
 }
@@ -99,9 +100,14 @@ document.addEventListener('click',async e=>{
     url.hash=location.hash;
     const {rememberSeat}=await import('../invite-ui.js');
     if(seat!==s)return;
-    await rememberSeat(url.href,'alerts');
-    localStorage.setItem(preference,binding(s));
     await post(s,'enable',sub);
+    try{
+      await rememberSeat(url.href,'alerts');
+      localStorage.setItem(preference,binding(s));
+    }catch(error){
+      await post(s,'disable',sub);
+      throw error;
+    }
     if(seat===s){monitor(sub);status.textContent='Turn alerts on';}
   }catch{status.textContent='Turn alerts unavailable. In-game alerts still work.';}
   finally{working=false;display();}

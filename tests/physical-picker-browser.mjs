@@ -39,6 +39,12 @@ try{
   await a.locator('.team-menu summary').first().click();
   await dock.selectOption('bottom');
   await a.locator('.team-menu summary').first().click();
+  for(const [width,height] of [[744,1101],[1133,712],[390,844]]){
+    await a.setViewportSize({width,height});
+    const end=await a.locator('.together-board .grand-total').boundingBox();
+    const tray=await a.locator('.physical-tray').boundingBox();
+    assert.ok(end.y+end.height<=tray.y+1 && tray.y+tray.height<=height+1,JSON.stringify({width,end,tray}));
+  }
   const geometry=await a.locator('.together-game').evaluate(el=>({
     tray:el.querySelector('.physical-tray').getBoundingClientRect().top,
     board:el.querySelector('.physical-board').getBoundingClientRect().bottom,

@@ -1,5 +1,6 @@
 // Fixed player-facing copy. Names and numbers are supplied separately.
 export const thai = {
+  "Menu": "เมนู",
   "Turn alerts": "แจ้งเตือนเมื่อถึงตา", "Turn alerts on": "เปิดแจ้งเตือนเมื่อถึงตาแล้ว", "Turn alerts off": "ปิดแจ้งเตือนเมื่อถึงตาแล้ว",
   "Notifications are blocked. In-game alerts still work.": "การแจ้งเตือนถูกปิดอยู่ แต่ยังแจ้งเตือนในเกมได้",
   "Turn alerts unavailable. In-game alerts still work.": "แจ้งเตือนบนอุปกรณ์ไม่ได้ แต่ยังแจ้งเตือนในเกมได้",

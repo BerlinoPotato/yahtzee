@@ -207,7 +207,7 @@ export function createOfflinePlacement(doc,team=false) {
       win.clearTimeout(holdTimer);
       win.clearTimeout(revealTimer);
       restoreButton=undefined;
-      lifecycle.abort();
+      if(team)lifecycle.abort();
       if(!team)doc.body.style.removeProperty('--tray-space');
     };
   };

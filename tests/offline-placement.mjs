@@ -130,6 +130,13 @@ try {
   await settings.getByRole('button',{name:'Close',exact:true}).click();
   assert.ok((await roll.boundingBox()).y+(await roll.boundingBox()).height<=(await tray.boundingBox()).y);
   assert.equal(await roll.locator('.rail-rolls').innerText(),'2');
+  await roll.press('Shift+F10');
+  await settings.locator('#restart-game').click();
+  await page.locator('#cancel-new').click();
+  await roll.press('Shift+F10');
+  await settings.locator('#offline-roll-position').selectOption('tray-left');
+  await settings.getByRole('button',{name:'Close',exact:true}).click();
+  await assertSide('left');
   console.log('PASS dock over free point, arrow relocation, cancelled touch drag, long press and free preset');
   console.log('PASS saved corner and free-point migration, five tappable dice');
   console.log('PASS left/right snap, roll count, reload, rotation, keyboard placement, dock change and release');

@@ -113,7 +113,10 @@
 .solo-round-history select { width:auto; max-width:60%; }
 
 /* Size the score and its square or circle together, including browser font enlargement. */
-:is(#offline-card,.together-board) .solo-score-table :is(.score-square,.locked-mark,.physical-cell) {
+.online-screen .solo-scorecards .solo-score-table col.rolling-column {background:white}
+.online-screen .solo-scorecards .solo-score-table col:not(:first-child,:where(.rolling-column)) {background:#f0efec}
+.online-screen .solo-scorecards .solo-score-table th[aria-current] {background:#deedf6}
+:is(#offline-card,.together-board,.solo-scorecards) .solo-score-table :is(.score-square,.locked-mark,.physical-cell) {
   font-size:1.2rem;line-height:1;font-weight:720;font-variant-numeric:tabular-nums;
   display:inline-grid;place-content:center;box-sizing:border-box;white-space:nowrap;overflow-wrap:normal;
   width:1.8em;height:1.8em;min-width:max-content;min-height:0;padding:0;

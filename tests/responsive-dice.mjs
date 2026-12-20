@@ -1,6 +1,6 @@
-import { chromium } from 'playwright';
+import { chromium,webkit } from 'playwright';
 import assert from 'node:assert/strict';
-const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',args:['--enable-unsafe-swiftshader']});
+const browser=process.env.TEST_WEBKIT_PATH?await webkit.launch({executablePath:process.env.TEST_WEBKIT_PATH}):await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',args:['--enable-unsafe-swiftshader']});
 try {
  const p=await browser.newPage({viewport:{width:744,height:1101},isMobile:true,hasTouch:true});
  await p.route('**/app.js',r=>r.fulfill({contentType:'text/javascript',body:''}));
@@ -15,10 +15,12 @@ try {
  await p.waitForSelector('.opening-die canvas');
  for(const [width,height] of [[744,1101],[1133,712],[390,844],[844,390],[320,568],[568,320],[820,1180],[1180,820],[1366,768],[768,1366]]){
   await p.setViewportSize({width,height});
-  assert.ok(await p.evaluate(()=>[...document.querySelectorAll('.gridroll button')].every(b=>{
+  assert.ok(await p.evaluate(()=>{
+   const buttons=[...document.querySelectorAll('.gridroll button')];
+   return buttons.length===4 && new Set(buttons.map(b=>b.querySelector('canvas').clientWidth)).size===1 && buttons.every(b=>{
    const c=b.querySelector('canvas'),r=c.getBoundingClientRect();
    return getComputedStyle(b).gridTemplateColumns.endsWith('px')&&r.width===r.height&&r.width<=b.clientWidth-15&&r.width>=70;
-  })),String(width));
+  })}),String(width));
  }
  await p.setViewportSize({width:744,height:1101});
  await p.evaluate(async()=>{
@@ -34,10 +36,15 @@ try {
  for(const [width,height] of [[744,1101],[1133,712],[390,844]]){
   await p.setViewportSize({width,height});
   await p.waitForTimeout(200);
-  const r=await end.boundingBox();
-  assert.ok(r.y+r.height<=height,'bottom '+(r.y+r.height)+' at '+width);
+  for(const dock of ['bottom','top']){
+   await p.evaluate(dock=>document.documentElement.dataset.togetherDock=dock,dock);
+   const r=await end.boundingBox();
+   const rail=await p.locator('.team-dice-row').boundingBox();
+   assert.ok(r.y+r.height<=(dock==='bottom'?rail.y:height)+1 && rail.y+rail.height<=height+1,JSON.stringify({width,dock,r,rail}));
+  }
  }
  assert.equal(await btn.innerText(),'2\nMini');
+ assert.ok((await btn.boundingBox()).height>=76);
  assert.ok(Math.abs((await btn.boundingBox()).width-105)<1);
  assert.ok((await p.locator('.team-menu > details > summary').boundingBox()).width<=1);
  await btn.dragTo(p.locator('.dice-play-area'),{targetPosition:{x:30,y:30}});
@@ -50,5 +57,14 @@ try {
  await p.evaluate(()=>document.querySelector('.team-menu details').open=false);
  await btn.tap();
  assert.equal(await p.evaluate(()=>window.rolls),1);
+ await p.evaluate(async()=>{
+   const {soloScorecard}=await import('./views.js');
+   const app=document.querySelector('#app');
+   app.classList.add('online-screen');
+   app.innerHTML=soloScorecard({...sample,solo:true},sample.players[0],1,null);
+ });
+ const color=selector=>p.locator(selector).first().evaluate(el=>getComputedStyle(el).backgroundColor);
+ assert.equal(await color('.solo-scorecards th[aria-current]'),'rgb(222, 237, 246)');
+ assert.notEqual(await color('col.rolling-column'),await color('col:last-child'));
  console.log('PASS opening sizes, totals, drag, hold, tap');
 } finally {await browser.close()}

@@ -85,7 +85,7 @@ export async function updateCodeEntry(join) {
   if(!join)return;
   try {
     const hash=playerInviteHash(await lastSeat(),location.href);
-    if(hash&&home){resume.href=hash;resume.hidden=false;}
+    if(hash&&home){resume.href=hash.startsWith('#pass/')?hash:'#pass/'+hash.slice(1);resume.hidden=false;}
   } catch { /* Storage is optional. */ }
 }
 if(ONLINE_ENDPOINT)fetch(ONLINE_ENDPOINT+'/health').then(r=>r.json()).then(data=>{

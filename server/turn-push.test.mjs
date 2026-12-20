@@ -15,6 +15,11 @@ test('virtual delivery requires a live seat and a new unrolled turn',()=>{
  const target={uid:'one',mode:'virtual',slot:'0'};
  assert.equal(eligibleTurn(data,target),'r1');
  assert.equal(eligibleTurn(data,{...target,slot:'1'}),null);
+ data.public.turn.deadlineAt=Date.now()-1;
+ data.public.settings={timeoutPolicy:'admin'};
+ assert.equal(eligibleTurn(data,target),null);
+ data.public.settings.timeoutPolicy='warning';
+ assert.equal(eligibleTurn(data,target),'r1');
  data.public.turn.rolls=1;
  assert.equal(eligibleTurn(data,target),null);
  data.public.turn.rolls=0;
