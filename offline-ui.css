@@ -246,15 +246,16 @@ body[data-dock=bottom] #offline-match:has([data-player-rail]) #offline-card {
 body[data-dock] #offline-card .sum {height:calc(var(--row) * .76)}
 body[data-layout=tray][data-dock] #offline-match:has([data-player-rail]) #offline-card {--row:calc(var(--card-height) / 17.2)}
 body[data-layout=tray][data-dock] #offline-card .sum {height:calc(var(--row) * .56)}
-body[data-dock] #offline-rail {--stage-height:76px; --stage-inset:0px}
-@media (min-width:721px) { body[data-dock] #offline-rail {--stage-height:129px} }
-body[data-layout=tray][data-dock] #offline-rail {--stage-height:clamp(76px,14dvh,150px)}
+body[data-dock] {--stage-height:76px; --stage-inset:0px; --offline-roll-width:98px}
+body[data-dock] #offline-rail {--float-height:var(--stage-height)}
+@media (min-width:721px) { body[data-dock] {--stage-height:129px} }
+body[data-layout=tray][data-dock] {--stage-height:clamp(76px,14dvh,150px)}
 body[data-dock=bottom] #offline-rail {--stage-inset:env(safe-area-inset-bottom)}
 body[data-dock=bottom] #offline-rail .dice-play-area {padding-bottom:0; border-bottom:0}
 body[data-dock] #offline-rail .dice-tray {height:calc(var(--stage-height) + var(--stage-inset))}
 @media (orientation:landscape) and (max-height:600px) {
-  body[data-dock] #offline-rail {--stage-height:clamp(48px,16dvh,88px)}
-  body[data-layout=tray][data-dock] #offline-rail {--stage-height:clamp(52px,19dvh,96px)}
+  body[data-dock] {--stage-height:clamp(48px,16dvh,88px)}
+  body[data-layout=tray][data-dock] {--stage-height:clamp(52px,19dvh,96px)}
   #offline-card .solo-score-table thead th:first-child {font-size:.8125rem}
   body[data-layout][data-dock] #offline-card .sum {height:calc(var(--row) * .49)}
 }

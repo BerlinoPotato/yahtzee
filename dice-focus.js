@@ -23,7 +23,10 @@ export function mountDiceFocus(opener, {onThrow, onSelect, onSettings, onOpenerM
   const playerLabel = doc.createElement('small');
   if (onSettings) {
     tray.classList.add('offline-dice-focus');
-    grip.prepend(playerLabel);
+    grip.classList.add('solo-roll');
+    remaining.className = 'rail-rolls';
+    playerLabel.className = 'roll-player';
+    grip.replaceChildren(remaining,playerLabel);
     grip.title = 'Tap to roll. Drag to move. Hold for Settings.';
     grip.setAttribute('aria-haspopup', 'dialog');
     opener.classList.add('offline-dice-opener');
@@ -273,10 +276,18 @@ export function mountDiceFocus(opener, {onThrow, onSelect, onSettings, onOpenerM
         Array.from(face.children).forEach((pip,n)=>pip.classList.toggle('is-pip',FACE_PIPS[value]?.includes(n)));
       }
     }
-    playerLabel.textContent = state.activeName || '';
-    if (!onSettings) grip.setAttribute('aria-disabled',String(!state.canRoll || moving));
-    grip.setAttribute('aria-label','Roll dice, '+(onSettings && state.activeName ? state.activeName+', ' : '')+state.rollsRemaining+' left');
-    remaining.textContent = state.rollsRemaining+' left';
+    const rolls = state.rollsRemaining;
+    if (onSettings) {
+      playerLabel.textContent = state.activeName || '';
+      remaining.textContent = String(rolls);
+      grip.toggleAttribute('data-empty',rolls === 0);
+      grip.setAttribute('aria-label',['Roll dice',state.activeName,
+        rolls + (rolls === 1 ? ' roll left' : ' rolls left')].filter(Boolean).join(', '));
+    } else {
+      grip.setAttribute('aria-disabled',String(!state.canRoll || moving));
+      grip.setAttribute('aria-label','Roll dice, '+rolls+' left');
+      remaining.textContent = rolls+' left';
+    }
     caption.hidden = Boolean(onSettings);
     caption.textContent = moving ? 'Rolling dice…' : !faces.length ? 'Roll to begin your turn' :
       onSettings ? '' : state.rollsRemaining ? 'Tap dice to keep · Swipe up to score' : 'Swipe up to choose a score';

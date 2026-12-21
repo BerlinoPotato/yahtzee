@@ -54,6 +54,38 @@ test('Solo Roll shows count above player and keeps its full accessible name at z
   assert.equal(await roll.getAttribute('aria-label'),'Roll dice, Mia and Jasper, 0 rolls left');
   assert.equal(await roll.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(217, 230, 239)');
 });
+test('Offline floating and expanded Roll match both responsive docks',async t=>{
+  const page=await fixture(t);
+  await page.addStyleTag({url:'/offline-ui.css'});
+  await page.evaluate(()=>{
+    document.querySelector('[data-player-rail]').id='offline-rail';
+    widget.render(Object.assign(state,{activeName:'Bee',rollsRemaining:2}));
+  });
+  const roll=page.locator('.dice-throw-right'), grip=page.locator('.dice-focus-grip');
+  const size=el=>el.evaluate(b=>[b.offsetWidth,b.offsetHeight]);
+  for(const [dock,layout,width,height] of [['top','totals',430,874],['bottom','tray',390,844],['bottom','totals',844,390]]){
+    await page.setViewportSize({width,height});
+    await page.evaluate(({dock,layout})=>{
+      Object.assign(document.body.dataset,{dock,layout});
+      document.querySelector('.dice-play-area').dataset.slot='right';
+      document.querySelector('.dice-throw-right').toggleAttribute('data-snapped',true);
+    },{dock,layout});
+    const docked=await size(roll);
+    await roll.evaluate(b=>{b.removeAttribute('data-snapped');b.parentElement.dataset.slot=''});
+    assert.deepEqual(await size(roll),docked);
+    await page.locator('.dice-focus-open').evaluate(b=>b.click());
+    assert.deepEqual(await size(grip),docked);
+    assert.deepEqual((await grip.innerText()).split(/\s+/),['2','Bee']);
+    assert.equal(await grip.getAttribute('aria-label'),'Roll dice, Bee, 2 rolls left');
+    await page.locator('.dice-focus-dismiss').click();
+  }
+  await page.locator('.dice-focus-open').evaluate(b=>b.click());
+  await page.evaluate(()=>widget.render({...state,rollsRemaining:0,activeName:'Very long player name'}));
+  assert.equal(await grip.getAttribute('aria-label'),'Roll dice, Very long player name, 0 rolls left');
+  assert.equal(await grip.evaluate(b=>getComputedStyle(b).backgroundColor),'rgb(217, 230, 239)');
+  await grip.click();
+  assert.equal(await page.evaluate(()=>rolls),0);
+});
 test('locked Roll opens Settings on hold and a short tap respects eligibility',async t=>{
   const page=await fixture(t);
   const roll=page.locator('.dice-throw-right');

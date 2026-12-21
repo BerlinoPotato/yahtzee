@@ -104,10 +104,13 @@ body[data-dock] #app [data-keyboard] button.offline-dice-opener:not([hidden]):fo
   background:#a9d6ff; color:#183650;
   border:1px solid #b5c7d8; box-shadow:0 2px 0 #a8b4bf,1px 4px 5px #26384648;
 }
-.offline-dice-focus button.dice-focus-grip { gap:1px; font-size:clamp(15px,2vw,22px); }
+.offline-dice-focus button.dice-focus-grip {
+  width:var(--offline-roll-width,98px); height:var(--stage-height,76px);
+  padding:2px; border-radius:13px;
+}
+.offline-dice-focus button.dice-focus-grip:focus-visible {outline:1px solid CanvasText}
 .offline-dice-focus .dice-focus-grip small {
-  max-width:95%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
-  font-size:clamp(17px,2.7vw,27px); font-weight:750;
+  max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
 
 /* Offline players can score through the space between the expanded dice. */
@@ -117,5 +120,4 @@ dialog.offline-dice-focus {
 .offline-dice-focus :is(.dice-focus-die,.dice-focus-die:disabled,.dice-focus-grip,.dice-focus-options,.dice-focus-dismiss) {
   pointer-events:auto;
 }
-.offline-dice-focus button:is(.dice-focus-dismiss,.dice-focus-grip),
-.offline-dice-focus .dice-focus-grip small { font-size:20px; }
+.offline-dice-focus button.dice-focus-dismiss {font-size:20px}

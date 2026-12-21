@@ -399,7 +399,7 @@ button.dice-tap[aria-pressed="true"]:hover { background: transparent; }
 }
 
 :is(body[data-dock] #offline-rail,.online-together .team-dice-row:not(.menu-only)) .dice-table {container-type:normal}
-:is(body[data-dock] #offline-rail,.online-together .team-dice-row:not(.menu-only)) .dice-play-area {position:relative; --slot-width:98px; grid-template:"tray" auto / minmax(0,1fr)}
+:is(body[data-dock] #offline-rail,.online-together .team-dice-row:not(.menu-only)) .dice-play-area {position:relative; --slot-width:var(--offline-roll-width,98px); grid-template:"tray" auto / minmax(0,1fr)}
 :is(body[data-dock] #offline-rail,.online-together .team-dice-row:not(.menu-only)) .dice-play-area[data-slot="left"] {grid-template:"slot tray" auto / var(--slot-width) minmax(0,1fr)}
 :is(body[data-dock] #offline-rail,.online-together .team-dice-row:not(.menu-only)) .dice-play-area[data-slot="right"] {grid-template:"tray slot" auto / minmax(0,1fr) var(--slot-width)}
 :is(body[data-dock] #offline-rail,.online-together .team-dice-row:not(.menu-only)) .dice-throw-right[data-snapped] {
@@ -421,15 +421,16 @@ body[data-dock=bottom] #offline-rail .dice-throw-right {top:calc(100dvh - var(--
 :is(body[data-dock] #offline-rail,.online-together .team-dice-row:not(.menu-only)) .dice-throw-right[data-corner^="top-"] {top:var(--roll-top)}
 :is(body[data-dock] #offline-rail,.online-together .team-dice-row:not(.menu-only)) .dice-throw-right[data-corner^="bottom-"] {top:var(--roll-bottom)}
 :is(body[data-dock] #offline-rail,.online-together .team-dice-row:not(.menu-only)) .dice-throw-right:active {cursor:grabbing}
-[data-player-rail] .offline-dice-table .dice-throw-right.solo-roll {
+[data-player-rail] .offline-dice-table .dice-throw-right.solo-roll,
+.offline-dice-focus button.dice-focus-grip.solo-roll {
   container-type:size; gap:0;
 }
-[data-player-rail] .offline-dice-table .solo-roll .rail-rolls {
+:is([data-player-rail] .offline-dice-table,.offline-dice-focus) .solo-roll .rail-rolls {
   font-size:min(39px,67cqh); line-height:1.04; font-weight:800;
 }
-[data-player-rail] .offline-dice-table .solo-roll .roll-player {
+:is([data-player-rail] .offline-dice-table,.offline-dice-focus) .solo-roll .roll-player {
   font-size:min(15px,28cqh); line-height:1.05; font-weight:650;
 }
-[data-player-rail] .offline-dice-table .solo-roll[data-empty] {
+:is([data-player-rail] .offline-dice-table,.offline-dice-focus) .solo-roll[data-empty] {
   background:#d9e6ef; color:#52687c;
 }

@@ -1,5 +1,9 @@
 # Yahtzee Live status
 
+## December 21 - Offline Solo 0.30.1 verified locally
+
+Floating Roll on the scorecard and expanded dice uses the docked size and shows the count above the player's name. Local headless Edge reproduced 65 px versus 76 px before the change. Afterward, tests/offline-dice-controls.mjs passed 12/12 including both docks, larger tray, landscape, long names and zero rolls. tests/offline-placement.mjs and tests/offline-cold-launch.mjs passed drag, rotation, saved placement and offline resume with a held die. tests/offline-install.test.mjs passed 3/3. Thai sample at 430 x 874 showed 2 above Bee at 98 x 76 in both views with a translated accessible action. No live deployment or physical phone checks yet.
+
 ## December 20 · 0.30.0 client live · 0.15.0 server pending
 
 [Pages run 50590264027](https://github.com/BerlinoPotato/yahtzee/actions/runs/50590264027) published 4d67ad6 on December 20. All 18 changed static files matched Git and their fingerprints appeared in the new offline worker. On the published site, headless Edge passed a sample turn prompt with a single tap, Offline Solo reload without network, square opening dice, totals with both tray positions, drag, hold and tap. Multiplayer layout checks used sample data. No production game was created. The service returned HTTP 200 with version 0.12.0 and no push capability. Render access is needed for the server update. No database rules or billing changes.
