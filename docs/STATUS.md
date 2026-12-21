@@ -1,8 +1,10 @@
 # Yahtzee Live status
 
-## December 21 - Offline Solo 0.30.1 verified locally
+## December 21 - Offline Solo 0.30.1 live
 
-Floating Roll on the scorecard and expanded dice uses the docked size and shows the count above the player's name. Local headless Edge reproduced 65 px versus 76 px before the change. Afterward, tests/offline-dice-controls.mjs passed 12/12 including both docks, larger tray, landscape, long names and zero rolls. tests/offline-placement.mjs and tests/offline-cold-launch.mjs passed drag, rotation, saved placement and offline resume with a held die. tests/offline-install.test.mjs passed 3/3. Thai sample at 430 x 874 showed 2 above Bee at 98 x 76 in both views with a translated accessible action. No live deployment or physical phone checks yet.
+[Pages run 50745276141](https://github.com/BerlinoPotato/yahtzee/actions/runs/50745276141) published dcd2b8b. All four changed app assets matched Git and their fingerprints were present in the live offline worker. In isolated headless Edge at 430 × 874, a Thai sample showed 2 above Bee at 98 × 76 px at both docks, floating and with expanded dice. After offline reload, a tap in the expanded view reduced the count to 1 and returning to the scorecard preserved it. No physical phone test or backend changes.
+
+Local headless Edge reproduced 65 px versus 76 px before the change. Afterward, tests/offline-dice-controls.mjs passed 12/12 including both docks, larger tray, landscape, long names and zero rolls. tests/offline-placement.mjs and tests/offline-cold-launch.mjs passed drag, rotation, saved placement and offline resume with a held die. tests/offline-install.test.mjs passed 3/3. The local Pages build also passed offline cold launch and tests/offline-table-preferences.mjs.
 
 ## December 20 · 0.30.0 client live · 0.15.0 server pending
 
